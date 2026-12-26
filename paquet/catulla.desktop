@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Catulla
+GenericName=Logiciel d’écriture
+Comment=Écrire, découper et réorganiser un long texte
+Exec=catulla %f
+Icon=catulla
+Terminal=false
+Categories=Office;WordProcessor;
+Keywords=roman;manuscrit;écriture;texte;

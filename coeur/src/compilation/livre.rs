@@ -1,0 +1,852 @@
+//! Représentation intermédiaire du livre, et son assemblage depuis le projet. Les sept rendus partent d'ici.
+use super::{aspect, format::*, variables::{self, Compteurs, Faits}, Demande, Barre, Alerte, Source};
+use crate::modele::*;
+use regex::Regex;
+use serde_json::Value;
+use std::collections::{HashMap, HashSet};
+use uuid::Uuid;
+
+pub const ITALIQUE: u16 = 1;
+pub const GRAS: u16 = 2;
+pub const SOULIGNE: u16 = 4;
+pub const BARRE: u16 = 8;
+pub const EXPOSANT: u16 = 16;
+pub const INDICE: u16 = 32;
+pub const CAPITALES: u16 = 64;
+pub const CODE: u16 = 128;
+pub const MARQUES: [(&str, u16); 8] = [
+    ("italique", ITALIQUE),
+    ("gras", GRAS),
+    ("souligne", SOULIGNE),
+    ("barre", BARRE),
+    ("exposant", EXPOSANT),
+    ("indice", INDICE),
+    ("capitales", CAPITALES),
+    ("code", CODE)
+];
+#[derive(Clone, Debug, PartialEq)]
+pub enum Span { Texte {
+    t: String,
+    m: u16,
+    lien: Option<String>,
+    langue: Option<String>
+}, Saut, /// Numéro et texte de la note.
+    Note(usize, Vec<Span>),
+    /// Borne d'un commentaire à exporter (DOCX, ODT) : son numéro, et si le passage commence ou finit.
+    Commentaire(usize, bool) }
+impl Span { pub fn texte(t: impl Into<String>) -> Self { Span::Texte { t: t.into(), m: 0, lien: None, langue: None } } }
+#[derive(Clone, Debug, PartialEq)]
+pub struct Titre { pub niveau: u8, pub lignes: Vec<String>, pub mep: usize, pub ancre: String, pub blancs: u8 }
+impl Titre { /// Sur une ligne, pour les tables, les en-têtes et Markdown.
+    pub fn ligne(&self) -> String { self.lignes.join(" – ") } }
+#[derive(Clone, Debug, PartialEq)]
+pub enum Bloc {
+    Titre(Titre),
+    /// `tete` et `queue` : premier et dernier d'une suite de même style.
+    Para { style: &'static str, mep: usize, spans: Vec<Span>, premier: bool, tete: bool, queue: bool },
+    /// Vide : une ligne blanche.
+    Separateur(String),
+    Table,
+}
+#[derive(Clone, Copy, Debug, PartialEq)] pub enum Zone { Liminaire, Corps, Finale }
+/// Suite de blocs qui commence sur une nouvelle page (ou au début du livre).
+#[derive(Clone, Debug)]
+pub struct Partie { pub zone: Zone, pub saut: Saut, pub titre: String, pub blocs: Vec<Bloc>, pub page_de_titre: bool }
+#[derive(Clone, Debug, Default)]
+pub struct Meta {
+    pub titre: String,
+    pub titre_court: String,
+    pub sous_titre: String,
+    pub auteur: String,
+    pub editeur: String,
+    pub isbn: String,
+    pub langue: String,
+    pub description: String,
+    pub sujets: Vec<String>,
+    pub droits: String,
+    pub date: String,
+    pub id: String
+}
+#[derive(Clone, Debug)]
+pub struct Image { pub ext: String, pub octets: Vec<u8> }
+#[derive(Clone)]
+pub struct Livre { pub meta: Meta, pub format: Format, pub parties: Vec<Partie>, pub notes: PlaceNotes, pub couverture: Option<Image>, pub faits: Faits, pub alertes: Vec<Alerte>, pub sections: usize, /// Texte et date des commentaires demandés, dans l'ordre de leurs numéros.
+    pub commentaires: Vec<(String, i64)> }
+impl Livre {
+    pub fn titres(&self) -> impl Iterator<Item = &Titre> {
+        let n = self.format.table.niveaux;
+        self.parties.iter().flat_map(|p| &p.blocs).filter_map(move |b| match b {
+            Bloc::Titre(t) if t.niveau > 0 && t.niveau <= n => Some(t),
+            _ => None
+        })
+    }
+    pub fn mep(&self, i: usize) -> Option<&MiseEnPage> { self.format.mises_en_page.get(i) }
+}
+
+pub const PARTIE: &str = "partie";
+pub const CHAPITRE: &str = "chapitre";
+pub const SCENE: &str = "scene";
+pub const LIMINAIRE: &str = "liminaire";
+/// Type de section d'un document : choix manuel, sinon table du projet par niveau, sinon rôle dans l'arbre.
+pub fn type_de(
+    d: &Document,
+    n: &Noeud,
+    niveau: usize,
+    reglages: &serde_json::Map<String, Value>,
+    genre: impl Fn(Uuid) -> Genre
+) -> String {
+    let types = reglages.get("typesSection").and_then(Value::as_array);
+    let connu = |id: &str| types.is_some_and(|l| l.iter().any(|x| x["id"] == id));
+    if let Some(t) = d.type_section.as_deref().filter(|t| connu(t)) { return t.into() }
+    let dossier = d.genre == Genre::Dossier;
+    let table = &reglages.get("structure").cloned().unwrap_or(Value::Null)[if dossier { "dossiers" } else { "textes" }];
+    if let Some(l) = table.as_array() {
+        if let Some(t) = l.get(niveau.clamp(1, l.len().max(1)) - 1)
+            .and_then(Value::as_str)
+            .filter(|t| connu(t)) { return t.into() }
+    }
+    match (dossier, niveau) {
+        (true, 1) if n.enfants.iter().any(|e| genre(e.id) == Genre::Dossier) => PARTIE,
+        (true, 1 | 2) | (false, 1) => CHAPITRE,
+        _ => SCENE
+    }.into()
+}
+
+struct Regle(Regex, String);
+struct Ctx<'a> { d: &'a Demande, f: &'a Format, regles: Vec<Regle>, notes: usize, faits: Faits, noms: HashMap<String, String>, alertes: Vec<Alerte>, source: &'a Source, commentaires: Vec<(String, i64)>, /// Commentaire du document en cours : numéro (0 : pas commencé), morceaux de texte encore à venir.
+    suivis: HashMap<String, (usize, usize)> }
+struct Section<'a> { doc: &'a Document, type_: String, emis: bool }
+
+fn regles(l: &[Remplacement], alertes: &mut Vec<Alerte>) -> Vec<Regle> {
+    l.iter().filter(|r| r.actif && !r.de.is_empty()).filter_map(|r| {
+        let m = if r.regex { r.de.clone() } else { regex::escape(&r.de) };
+        let m = if r.mot_entier { format!(r"(?:\b{{start}}|^)(?:{m})(?:\b{{end}}|$)") } else { m };
+        match regex::RegexBuilder::new(&m).case_insensitive(!r.casse).size_limit(1 << 20).build() {
+            Ok(x) => Some(Regle(x, if r.regex { r.par.clone() } else { r.par.replace('$', "$$") })),
+            Err(_) => { alertes.push(Alerte::nouvelle("remplacement_invalide", &r.de)); None }
+        }
+    }).collect()
+}
+/// Applique les remplacements à travers les changements de mise en forme ; le texte mis à la place prend celle de son début.
+fn remplacer(v: &mut Vec<Span>, regles: &[Regle]) {
+    for Regle(re, par) in regles {
+        let mut i = 0;
+        while i < v.len() {
+            if !matches!(v[i], Span::Texte { .. }) { i += 1; continue }
+            let j = (i..v.len()).find(|j| !matches!(v[*j], Span::Texte { .. })).unwrap_or(v.len());
+            let tout: String = v[i..j].iter()
+                .map(|s| if let Span::Texte { t, .. } = s { t.as_str() } else { "" })
+                .collect();
+            if !re.is_match(&tout) { i = j; continue }
+            let mut coupes = vec![];
+            let mut p = 0;
+            for s in &v[i..j] {
+                if let Span::Texte { t, .. } = s { coupes.push((p, p + t.len(), s.clone())); p += t.len(); }
+            }
+            let mut sortie: Vec<Span> = vec![]; let mut ajoute = |a: usize, b: usize, neuf: Option<String>| {
+                if let Some(n) = neuf {
+                    if n.is_empty() { return }
+                    let s = &coupes.iter().find(|c| a < c.1).or(coupes.last()).unwrap().2;
+                    if let Span::Texte {
+                        m,
+                        lien,
+                        langue,
+                        ..
+                    } = s {
+                        sortie.push(Span::Texte { t: n, m: *m, lien: lien.clone(), langue: langue.clone() })
+                    }
+                    return
+                }
+                for (x, y, s) in &coupes {
+                    let (d, f) = (a.max(*x), b.min(*y));
+                    if d < f {
+                        if let Span::Texte {
+                            m,
+                            lien,
+                            langue,
+                            ..
+                        } = s {
+                            sortie.push(Span::Texte {
+                                t: tout[d..f].into(),
+                                m: *m,
+                                lien: lien.clone(),
+                                langue: langue.clone()
+                            })
+                        }
+                    }
+                }
+            };
+            let mut fin = 0;
+            for c in re.captures_iter(&tout) {
+                let m = c.get(0).unwrap();
+                if m.is_empty() { continue }
+                ajoute(fin, m.start(), None);
+                let mut n = String::new();
+                c.expand(par, &mut n);
+                ajoute(m.start(), m.end(), Some(n));
+                fin = m.end();
+            }
+            ajoute(fin, tout.len(), None);
+            let l = sortie.len(); v.splice(i..j, sortie); i += l;
+        }
+    }
+}
+/// Réunit les morceaux de même mise en forme.
+fn souder(v: Vec<Span>) -> Vec<Span> {
+    let mut r: Vec<Span> = vec![];
+    for s in v {
+        if let (Some(Span::Texte { t: a, m, lien, langue }), Span::Texte {
+            t,
+            m: m2,
+            lien: l2,
+            langue: g2
+        }) = (r.last_mut(), &s) {
+            if m == m2 && lien == l2 && langue == g2 { a.push_str(t); continue }
+        }
+        if matches!(&s, Span::Texte { t, .. } if t.is_empty()) { continue }
+        r.push(s)
+    }
+    r
+}
+fn blanc(c: char) -> bool { matches!(c, ' ' | '\t' | '\n' | '\r') }
+pub fn brut(v: &[Span], notes: bool) -> String {
+    v.iter().map(|s| match s {
+        Span::Texte { t, .. } => t.clone(),
+        Span::Saut => "\n".into(),
+        Span::Note(_, n) => if notes { brut(n, false) } else { String::new() },
+        Span::Commentaire(..) => String::new()
+    }).collect()
+}
+
+impl Ctx<'_> {
+    fn spans(&mut self, c: &Value, dans_note: bool, sec: Option<&Section>) -> Vec<Span> {
+        let mut v = vec![]; let o = &self.d.options;
+        for x in c.as_array().map_or(&[][..], |v| v) {
+            match x["type"].as_str() {
+                Some("saut_ligne") => v.push(Span::Saut),
+                Some("note") if dans_note || o.sans_notes => {}
+                Some("note") => {
+                    self.notes += 1;
+                    let n = self.notes;
+                    let s = self.spans(&x["content"], true, sec);
+                    if brut(&s, false).trim().is_empty() { self.notes -= 1 } else { v.push(Span::Note(n, s)) }
+                }
+                _ => {
+                    let Some(t) = x["text"].as_str() else { continue };
+                    let (mut m, mut lien, mut langue) = (0, None, None);
+                    let mut finis = vec![];
+                    if !dans_note { for k in x["marks"].as_array().map_or(&[][..], |v| v).iter().filter(|k| k["type"] == "commentaire") { let Some((n, reste)) = k["attrs"]["id"].as_str().and_then(|i| self.suivis.get_mut(i)) else { continue };
+                        if *n == 0 {
+                            self.commentaires.push((
+                                k["attrs"]["texte"].as_str().unwrap_or("").into(),
+                                k["attrs"]["date"].as_i64().unwrap_or(0)
+                            ));
+                            *n = self.commentaires.len();
+                            v.push(Span::Commentaire(*n, true))
+                        } *reste -= 1;
+                        if *reste == 0 { finis.push(Span::Commentaire(*n, false)) } } }
+                    for k in x["marks"].as_array().map_or(&[][..], |v| v) {
+                        match k["type"].as_str().unwrap_or("") {
+                            "lien" => lien = k["attrs"]["href"].as_str()
+                                .filter(|h| crate::echange::markdown::lien_permis(h))
+                                .map(str::to_string),
+                            "langue" => langue = k["attrs"]["code"].as_str().map(str::to_string),
+                            "caractere" => m |= k["attrs"]["id"].as_str()
+                                .and_then(|i| aspect::style_du_livre(self.f, i))
+                                .filter(|s| s.caractere)
+                                .map_or(0, |s| accents(&s.allure)),
+                            n => if let Some(b) = MARQUES.iter().find(|x| x.0 == n) { m |= b.1 }
+                        }
+                    }
+                    if m & BARRE != 0 {
+                        match o.barre {
+                            Barre::Garder => {}
+                            Barre::Supprimer => { v.append(&mut finis); continue }
+                            Barre::Normal => m &= !BARRE
+                        }
+                    }
+                    if o.sans_liens { lien = None }
+                    if o.souligne_en_italique && m & SOULIGNE != 0 {
+                        m = m & !SOULIGNE | ITALIQUE
+                    } else if o.italique_en_souligne && m & ITALIQUE != 0 {
+                        m = m & !ITALIQUE | SOULIGNE
+                    }
+                    v.push(Span::Texte { t: t.into(), m, lien, langue }); v.append(&mut finis)
+                }
+            }
+        }
+        remplacer(&mut v, &self.regles); let mut v = souder(v);
+        for s in &mut v {
+            if let Span::Texte {
+                t,
+                m,
+                ..
+            } = s {
+                if *m & CODE == 0 && t.contains('{') { *t = self.remplir(t, sec, None) }
+            }
+        }
+        v
+    }
+    fn remplir(&mut self, t: &str, sec: Option<&Section>, n: Option<usize>) -> String {
+        let locales = |cle: &str| -> Option<String> {
+            let d = sec?.doc;
+            Some(match cle {
+                "section" => d.titre.clone(),
+                "synopsis" => d.synopsis.clone(),
+                "statut" => d.statut.as_ref().map(|x| self.noms.get(x).unwrap_or(x).clone()).unwrap_or_default(),
+                "etiquette" => d.etiquette.as_ref().map(|x| self.noms.get(x).unwrap_or(x).clone()).unwrap_or_default(),
+                _ => return None
+            })
+        };
+        let (r, inconnues) = variables::remplir(t, &self.faits, n, locales);
+        for i in inconnues { self.alerte("variable_inconnue", &i) }
+        r
+    }
+    fn alerte(&mut self, code: &'static str, detail: &str) {
+        if let Some(a) = self.alertes.iter_mut().find(|a| a.code == code && a.detail == detail) {
+            a.n += 1
+        } else {
+            self.alertes.push(Alerte::nouvelle(code, detail))
+        }
+    }
+}
+/// Style d'un paragraphe ; un style retiré du projet redevient du corps.
+fn style(f: &Format, s: &str) -> &'static str {
+    aspect::PARAGRAPHES.into_iter()
+        .find(|x| *x == s)
+        .or_else(|| aspect::style_du_livre(f, s).filter(|x| !x.caractere).map(|x| x.id))
+        .unwrap_or("corps")
+}
+/// Accents d'un style de caractères, écrits comme ceux posés à la main : les cinq sorties les connaissent.
+fn accents(a: &Allure) -> u16 {
+    [
+        (a.gras, GRAS),
+        (a.italique, ITALIQUE),
+        (a.capitales, CAPITALES),
+        (a.souligne, SOULIGNE),
+        (Some(a.police.as_deref() == Some("fixe")), CODE)
+    ].iter().filter(|x| x.0 == Some(true)).map(|x| x.1).sum()
+}
+fn casse(t: &str, c: Casse) -> String { if c == Casse::Majuscules { t.to_uppercase() } else { t.into() } }
+/// Les premiers mots en petites capitales ; ponctuation et guillemets d'ouverture ne comptent pas.
+fn premiers_mots(v: Vec<Span>, n: u8) -> Vec<Span> {
+    let mut reste = n as usize; let mut r = vec![];
+    for s in v { match s { Span::Texte { t, m, lien, langue } if reste > 0 && m & CODE == 0 => {
+        let mut coupe = t.len(); let mut dans = false;
+        for (i, c) in t.char_indices() {
+            if c.is_whitespace() {
+                if dans { reste -= 1; dans = false; if reste == 0 { coupe = i; break } }
+            } else if c.is_alphanumeric() {
+                dans = true
+            }
+        }
+        r.push(Span::Texte { t: t[..coupe].into(), m: m | CAPITALES, lien: lien.clone(), langue: langue.clone() });
+        r.push(Span::Texte { t: t[coupe..].into(), m, lien, langue });
+    } s => r.push(s) } } souder(r)
+}
+
+struct Assemble { parties: Vec<Partie>, /// Du texte de section attend, dans la partie en cours, un éventuel séparateur.
+    texte_avant: bool, attente: Option<String>, premier: bool }
+impl Assemble {
+    fn pousser(&mut self, b: Bloc) {
+        if self.parties.is_empty() {
+            self.parties.push(Partie {
+                zone: Zone::Corps,
+                saut: Saut::Aucun,
+                titre: String::new(),
+                blocs: vec![],
+                page_de_titre: false
+            })
+        }
+        self.parties.last_mut().unwrap().blocs.push(b)
+    }
+    fn para(&mut self, style: &'static str, mep: usize, spans: Vec<Span>) {
+        // Un séparateur n'est posé qu'entre deux textes : jamais en tête ni en fin de chapitre, jamais deux de suite.
+        if let Some(s) = self.attente.take() {
+            if self.texte_avant { self.pousser(Bloc::Separateur(s)); self.premier = true }
+        }
+        let premier = std::mem::take(&mut self.premier);
+        self.pousser(Bloc::Para { style, mep, spans, premier, tete: true, queue: true });
+        self.texte_avant = true;
+    }
+    fn separer(&mut self, s: &str) {
+        match &self.attente { Some(a) if !a.is_empty() => {} _ => self.attente = Some(s.into()) }
+    }
+    fn partie(&mut self, zone: Zone, saut: Saut, titre: String) {
+        self.parties.push(Partie { zone, saut, titre, blocs: vec![], page_de_titre: false });
+        self.texte_avant = false;
+        self.attente = None;
+        self.premier = true
+    }
+}
+
+pub fn assembler(source: &Source, d: &Demande, f: &Format) -> Livre {
+    let f = &Format { feuille: aspect::feuille(source.reglages.get("styles"), f), ..f.clone() };
+    let mut alertes = vec![];
+    let mut l: Vec<Remplacement> = d.remplacements.clone();
+    l.extend(f.remplacements.iter().cloned());
+    let regles = regles(&l, &mut alertes);
+    let mut c = Ctx {
+        d,
+        f,
+        regles,
+        notes: 0,
+        faits: Faits::default(),
+        noms: source.noms.clone(),
+        alertes,
+        source,
+        commentaires: vec![],
+        suivis: HashMap::new()
+    };
+    // ——— Ce qui entre dans le livre ———
+    let corps = c.sections(); let (lim, fin) = (c.annexes(d.liminaires), c.annexes(d.finales));
+    let r = &d.livre;
+    let ou = |a: &str,
+    b: &str| if a.trim().is_empty() { b.trim().to_string() } else { a.trim().to_string() };
+    let titre = ou(&r.titre, &source.titre);
+    let meta = Meta {
+        titre_court: ou(&r.titre_court, &titre),
+        titre,
+        sous_titre: ou(&r.sous_titre, ""),
+        auteur: ou(&r.auteur, &source.auteur),
+        editeur: ou(&r.editeur, ""),
+        isbn: ou(&r.isbn, ""),
+        langue: ou(&r.langue, "fr"),
+        description: ou(&r.description, ""),
+        sujets: r.sujets.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
+        droits: ou(&r.droits, ""),
+        date: ou(&r.date, ""),
+        id: source.id.to_string()
+    };
+    let (mut mots, mut signes) = (0, 0);
+    for s in corps.iter().filter(|s| s.emis) { let (a, b) = compter(&s.doc.corps()); mots += a; signes += b }
+    c.faits = Faits::nouveaux(&meta, &r.coordonnees, mots, signes);
+    if meta.auteur.is_empty() { c.alerte("sans_auteur", "") }
+    if !corps.iter().any(|s| s.emis) { c.alerte("livre_vide", "") }
+    // ——— Assemblage ———
+    let mut a = Assemble { parties: vec![], texte_avant: false, attente: None, premier: true };
+    let mut comptes = Compteurs::default();
+    if !d.options.sans_page_de_titre && f.page_de_titre != PageTitre::Aucune && d.contenu.entier() {
+        page_de_titre(&mut a, &mut c, f.page_de_titre, &meta, &r.coordonnees)
+    }
+    for (i, s) in lim.iter().enumerate() { section(&mut a, &mut c, s, Zone::Liminaire, &mut comptes, i == 0); }
+    let table = d.options.table.unwrap_or(f.table.active) && d.contenu.entier();
+    if table && !f.table.fin { a.partie(Zone::Liminaire, Saut::Page, f.table.titre.clone()); a.pousser(Bloc::Table) }
+    let mut premiere = true;
+    for s in &corps { section(&mut a, &mut c, s, Zone::Corps, &mut comptes, premiere); if s.emis { premiere = false } }
+    if !f.fin.trim().is_empty() && d.contenu.entier() {
+        let t = c.remplir(&f.fin, None, None);
+        a.attente = Some(String::new());
+        a.para("centre", usize::MAX, vec![Span::texte(t)])
+    }
+    let mut premiere = true;
+    for s in &fin { section(&mut a, &mut c, s, Zone::Finale, &mut comptes, premiere); premiere = false }
+    if table && f.table.fin { a.partie(Zone::Finale, Saut::Page, f.table.titre.clone()); a.pousser(Bloc::Table) }
+    a.parties.retain(|p| !p.blocs.is_empty());
+    for p in &mut a.parties {
+        let st: Vec<Option<&'static str>> = p.blocs.iter()
+            .map(|b| if let Bloc::Para { style, .. } = b { Some(*style) } else { None })
+            .collect();
+        for (i, b) in p.blocs.iter_mut().enumerate() {
+            if let Bloc::Para {
+                tete,
+                queue,
+                ..
+            } = b {
+                *tete = i == 0 || st[i - 1] != st[i];
+                *queue = st.get(i + 1) != Some(&st[i])
+            }
+        }
+    }
+    if let Some(p) = a.parties.first_mut() { p.saut = Saut::Aucun }
+    let couverture = d.couverture.and_then(|i| {
+        let x = source.image(i);
+        if x.is_none() { c.alerte("couverture_absente", "") }
+        x
+    });
+    // Les en-têtes sont vérifiés avant tout rendu : une variable inconnue se voit avant l'export.
+    let e = &f.entetes;
+    for t in e.tete.iter().chain(&e.pied).chain(if f.page.vis_a_vis {
+        [&e.tete_paire, &e.pied_paire].map(|x| x.as_slice())
+    } else {
+        [&[][..]; 2]
+    }.into_iter().flatten()) {
+        let (_, inc) = variables::remplir(
+            t,
+            &c.faits,
+            None,
+            |k| ["page", "pages", "chapitre"].contains(&k).then(String::new)
+        );
+        for i in inc { c.alerte("variable_inconnue", &i) }
+    }
+    let sections = corps.iter().filter(|s| s.emis).count() + lim.len() + fin.len();
+    let mut l = Livre {
+        meta,
+        format: f.clone(),
+        parties: a.parties,
+        notes: d.options.notes.unwrap_or(f.notes),
+        couverture,
+        faits: c.faits,
+        alertes: c.alertes,
+        sections,
+        commentaires: c.commentaires
+    };
+    if d.options.guillemets_droits { droits(&mut l) } l
+}
+/// Guillemets et apostrophes droits partout où le livre s'imprime : texte, notes, titres, en-têtes. L'espace collée au guillemet français s'en va avec lui.
+fn droits(l: &mut Livre) {
+    let r: Vec<Regle> = [
+        ("«[\u{a0}\u{202f}\u{2009} ]?|[\u{a0}\u{202f}\u{2009} ]?»|[“”„‟]", "\""),
+        ("[‘’‚‛]", "'")
+    ].map(|(a, b)| Regle(Regex::new(a).unwrap(), b.into())).into();
+    let mot = |t: &mut String| for Regle(re, p) in &r {
+        if re.is_match(t) { *t = re.replace_all(t, p.as_str()).into_owned() }
+    };
+    fn va(v: &mut Vec<Span>, r: &[Regle]) {
+        for s in v.iter_mut() { if let Span::Note(_, n) = s { va(n, r) } }
+        remplacer(v, r);
+        *v = souder(std::mem::take(v))
+    }
+    for p in &mut l.parties {
+        mot(&mut p.titre);
+        for b in &mut p.blocs {
+            match b {
+                Bloc::Titre(t) => t.lignes.iter_mut().for_each(mot),
+                Bloc::Para { spans, .. } => va(spans, &r),
+                Bloc::Separateur(t) => mot(t),
+                Bloc::Table => {}
+            }
+        }
+    }
+    l.faits.0.values_mut().for_each(mot);
+    let e = &mut l.format.entetes;
+    for v in [&mut e.tete, &mut e.pied, &mut e.tete_paire, &mut e.pied_paire] { v.iter_mut().for_each(mot) }
+    mot(&mut l.format.table.titre)
+}
+
+impl<'a> Ctx<'a> {
+    fn mep_de(&self, type_: &str) -> Option<String> {
+        let nom = self.noms.get(type_).map(|n| n.to_lowercase()).unwrap_or_default();
+        let id = self.d.associations.get(type_)
+            .or_else(|| self.f.associations.get(type_))
+            .or_else(|| self.f.associations.get(&nom))?;
+        self.f.mise_en_page(id).map(|m| m.id.clone())
+    }
+    /// Tout le manuscrit dans l'ordre, chaque section marquée « émise » ou seulement comptée.
+    fn sections(&mut self) -> Vec<Section<'a>> {
+        let s = self.source;
+        let p = &self.d.contenu;
+        let choix: HashSet<Uuid> = p.ids.iter().copied().collect();
+        let mut v = vec![];
+        let mut medias = 0;
+        // Documents de travail : ni la compilation ni les types de section ne les concernent.
+        if p.quoi == "documents" {
+            fn va<'a>(s: &'a Source, n: &Noeud, v: &mut Vec<Section<'a>>) {
+                for e in &n.enfants {
+                    if let Some(d) = s.docs.get(&e.id).filter(|d| !matches!(
+                        d.genre,
+                        Genre::Separateur | Genre::Media
+                    )) {
+                        v.push(Section { doc: d, type_: SCENE.into(), emis: true })
+                    }
+                    va(s, e, v)
+                }
+            }
+            if let Some(m) = &s.manuscrit { va(s, m, &mut v) }
+            return v
+        }
+        fn va<'a>(
+            s: &'a Source,
+            p: &super::Contenu,
+            choix: &HashSet<Uuid>,
+            n: &Noeud,
+            niveau: usize,
+            herite: bool,
+            v: &mut Vec<Section<'a>>,
+            medias: &mut usize
+        ) {
+            for e in &n.enfants {
+                let Some(d) = s.docs.get(&e.id) else { continue }; let vise = choix.contains(&e.id);
+                let emis = p.tout() || herite || (vise && (
+                    p.quoi == "selection" || p.conteneur || e.enfants.is_empty()
+                ));
+                if d.inclure_compilation && d.genre != Genre::Separateur {
+                    if d.genre == Genre::Media {
+                        if emis { *medias += 1 }
+                    } else {
+                        v.push(Section {
+                            doc: d,
+                            type_: type_de(
+                                d,
+                                e,
+                                niveau,
+                                &s.reglages,
+                                |i| s.docs.get(&i).map_or(Genre::Texte, |d| d.genre)
+                            ),
+                            emis
+                        })
+                    }
+                }
+                va(
+                    s,
+                    p,
+                    choix,
+                    e,
+                    niveau + 1,
+                    herite || (vise && (p.quoi != "selection" || p.sous_documents)),
+                    v,
+                    medias
+                )
+            }
+        }
+        if p.quoi == "collection" {
+            self.collection(&choix, &mut v, &mut medias)
+        } else if let Some(m) = &s.manuscrit {
+            va(s, p, &choix, m, 1, choix.contains(&m.id), &mut v, &mut medias)
+        }
+        if medias > 0 { self.alerte("medias_ignores", &medias.to_string()) }
+        if p.a_part { v.retain(|x| x.emis) } v
+    }
+    /// Dans l'ordre de la collection. Un document qu'elle cite garde son rang à elle, même rangé sous un dossier qu'elle cite aussi.
+    fn collection(&mut self, choix: &HashSet<Uuid>, v: &mut Vec<Section<'a>>, medias: &mut usize) {
+        let s = self.source;
+        let p = &self.d.contenu;
+        let mut places: HashMap<Uuid, (&'a Noeud, usize)> = HashMap::new();
+        fn reperer<'a>(n: &'a Noeud, niveau: usize, m: &mut HashMap<Uuid, (&'a Noeud, usize)>) {
+            for e in &n.enfants { m.insert(e.id, (e, niveau)); reperer(e, niveau + 1, m) }
+        }
+        if let Some(m) = &s.manuscrit { reperer(m, 1, &mut places) }
+        #[allow(clippy::too_many_arguments)]
+        fn poser<'a>(
+            s: &'a Source,
+            e: &'a Noeud,
+            niveau: usize,
+            tete: bool,
+            sous: bool,
+            choix: &HashSet<Uuid>,
+            v: &mut Vec<Section<'a>>,
+            medias: &mut usize
+        ) {
+            if !tete && choix.contains(&e.id) { return } let Some(d) = s.docs.get(&e.id) else { return };
+            if d.inclure_compilation && d.genre != Genre::Separateur {
+                if d.genre == Genre::Media {
+                    *medias += 1
+                } else {
+                    v.push(Section {
+                        doc: d,
+                        type_: type_de(d, e, niveau, &s.reglages, |i| s.docs.get(&i).map_or(Genre::Texte, |d| d.genre)),
+                        emis: true
+                    })
+                }
+            }
+            if sous { for x in &e.enfants { poser(s, x, niveau + 1, false, sous, choix, v, medias) } }
+        }
+        let (mut vus, mut dehors) = (HashSet::new(), 0);
+        for i in p.ids.iter().filter(|i| vus.insert(**i)) {
+            match places.get(i) {
+                Some((e, n)) => poser(s, e, *n, true, p.sous_documents, choix, v, medias),
+                None => dehors += 1
+            }
+        }
+        if dehors > 0 { self.alerte("hors_manuscrit", &dehors.to_string()) }
+    }
+    fn annexes(&self, id: Option<Uuid>) -> Vec<Section<'a>> {
+        let s = self.source;
+        let mut v = vec![];
+        let Some(n) = id.filter(|_| self.d.contenu.entier()).and_then(|i| s.annexes.get(&i)) else { return v };
+        fn va<'a>(s: &'a Source, n: &Noeud, v: &mut Vec<Section<'a>>) {
+            for e in &n.enfants {
+                if let Some(d) = s.docs.get(&e.id).filter(|d| d.inclure_compilation && !matches!(
+                    d.genre,
+                    Genre::Media | Genre::Separateur
+                )) {
+                    let t = d.type_section.clone().filter(|t| s.noms.contains_key(t)).unwrap_or(LIMINAIRE.into());
+                    v.push(Section { doc: d, type_: t, emis: true })
+                }
+                va(s, e, v)
+            }
+        }
+        va(s, n, &mut v); v
+    }
+}
+
+fn section(a: &mut Assemble, c: &mut Ctx, s: &Section, zone: Zone, comptes: &mut Compteurs, premiere: bool) {
+    let id = c.mep_de(&s.type_); let f = c.f;
+    let i = match &id { Some(i) => f.mises_en_page.iter().position(|m| m.id == *i).unwrap(), None => usize::MAX };
+    let nu = MiseEnPage::default();
+    let m = f.mises_en_page.get(i).unwrap_or(&nu);
+    if id.is_none() && s.emis {
+        let n = c.noms.get(&s.type_).cloned().unwrap_or_else(|| s.type_.clone());
+        c.alerte("type_sans_mise_en_page", &n)
+    }
+    let numero = comptes.suivant(m); if !s.emis { return }
+    // ——— Titre ———
+    let mut lignes: Vec<String> = vec![];
+    if m.a_un_titre() {
+        let t = if m.titre { s.doc.titre.trim() } else { "" };
+        let (pre, suf) = (c.remplir(&m.prefixe, Some(s), numero), c.remplir(&m.suffixe, Some(s), numero));
+        // Un préfixe qui finit par un saut de ligne ne laisse pas de ligne vide devant un titre absent.
+        lignes = format!("{pre}{t}{suf}").split('\n')
+            .map(|l| casse(l.trim(), m.casse))
+            .filter(|l| !l.is_empty())
+            .collect();
+        if m.titre && t.is_empty() && lignes.is_empty() {
+            c.alerte("titre_vide", &s.doc.corps().trim().chars().take(40).collect::<String>())
+        }
+    }
+    // Une section qui n'a rien à montrer n'ouvre pas de page blanche.
+    let contenu = if m.texte { c.suivre(&s.doc.contenu); c.blocs(&s.doc.contenu, s) } else { vec![] }; c.suivis.clear();
+    let (syn, notes) = (
+        m.synopsis && !s.doc.synopsis.trim().is_empty(),
+        m.notes && !texte_blocs(&s.doc.notes).trim().is_empty()
+    );
+    if lignes.is_empty() && contenu.is_empty() && !syn && !notes && !m.metadonnees { return }
+    let titre = Titre {
+        niveau: m.niveau,
+        lignes,
+        mep: i,
+        ancre: format!("s{}", s.doc.id.simple()),
+        blancs: if m.saut == Saut::Aucun { 0 } else { m.blancs }
+    };
+    let nouvelle = m.saut != Saut::Aucun
+        || (premiere && !a.parties.is_empty())
+        || a.parties.last().is_some_and(|p| p.zone != zone);
+    if nouvelle || a.parties.is_empty() {
+        a.partie(
+            zone,
+            if m.saut == Saut::Aucun { Saut::Page } else { m.saut },
+            if titre.lignes.is_empty() { s.doc.titre.trim().into() } else { titre.ligne() }
+        )
+    }
+    if !titre.lignes.is_empty() || (nouvelle && titre.blancs > 0) {
+        a.attente = None;
+        a.texte_avant = false;
+        a.premier = true;
+        a.pousser(Bloc::Titre(titre))
+    }
+    else if a.texte_avant {
+        match m.entre {
+            Entre::Rien => {}
+            Entre::Blanc => a.separer(""),
+            Entre::Texte => { let t = c.remplir(&m.separateur, Some(s), numero); a.separer(&t) }
+        }
+    }
+    // ——— Contenu ———
+    if m.metadonnees { for (k, v) in [("statut", &s.doc.statut), ("etiquette", &s.doc.etiquette)] {
+        if let Some(v) = v {
+            let n = c.noms.get(v).cloned().unwrap_or_default();
+            if !n.is_empty() {
+                a.para("metadonnee", i, vec![Span::texte(format!(
+                    "{} : {n}",
+                    if k == "statut" { "Statut" } else { "Étiquette" }
+                ))])
+            }
+        }
+    }
+        let k: Vec<String> = s.doc.mots_cles.iter().filter_map(|x| c.noms.get(x).cloned()).collect();
+        if !k.is_empty() { a.para("metadonnee", i, vec![Span::texte(format!("Mots-clés : {}", k.join(", ")))]) }
+        a.para("metadonnee", i, vec![Span::texte(format!("{} mots", variables::milliers(compter(&s.doc.corps()).0)))]) }
+    if syn {
+        for l in s.doc.synopsis.trim().split('\n').map(str::trim).filter(|l| !l.is_empty()) {
+            a.para("synopsis", i, vec![Span::texte(l)])
+        }
+    }
+    if notes { for b in c.blocs(&s.doc.notes, s) { if let Some((_, v)) = b { a.para("notes", i, v) } } }
+    let mut debut = true;
+    for b in contenu { match b {
+        None => { let t = f.separateur.clone(); a.separer(&t) }
+        Some((_, v)) if v.is_empty() => a.separer(""),
+        Some((st, mut v)) => {
+            if debut && m.premiers_mots > 0 && st == "corps" { v = premiers_mots(v, m.premiers_mots) }
+            debut = false;
+            a.para(st, i, v)
+        }
+    } }
+}
+impl Ctx<'_> {
+    /// Commentaires du texte qui vient : combien de morceaux chacun couvre. Un commentaire dont le passage a disparu n'en a aucun.
+    fn suivre(&mut self, l: &[Value]) {
+        self.suivis.clear();
+        if !self.d.options.commentaires || !matches!(self.d.sortie, super::Sortie::Docx | super::Sortie::Odt) { return }
+        for x in l.iter()
+            .flat_map(|b| b["content"].as_array().map_or(&[][..], |v| v))
+            .filter(|x| x["text"].is_string()) {
+                for k in x["marks"].as_array().map_or(&[][..], |v| v).iter().filter(|k| k["type"] == "commentaire") {
+                    if let Some(i) = k["attrs"]["id"].as_str() { self.suivis.entry(i.into()).or_default().1 += 1 }
+                }
+            }
+    }
+    /// Paragraphes nettoyés ; `None` est un séparateur de scène, une suite vide une ligne blanche. Rien de vide aux extrémités.
+    fn blocs(&mut self, l: &[Value], s: &Section) -> Vec<Option<(&'static str, Vec<Span>)>> {
+        let mut v = vec![];
+        for b in l {
+            if b["type"] == "separateur" { v.push(None); continue }
+            let st = style(self.f, b["attrs"]["style"].as_str().unwrap_or("corps"));
+            let mut x = self.spans(&b["content"], false, Some(s));
+            while x.last().is_some_and(|y| matches!(y, Span::Saut)) { x.pop(); }
+            // Petites capitales et souligné d'un style de paragraphe : portés par le texte lui-même.
+            if let Some(e) = aspect::style_du_livre(self.f, st).map(|s| accents(&Allure {
+                capitales: s.allure.capitales,
+                souligne: s.allure.souligne,
+                ..Default::default()
+            })).filter(|e| *e != 0) {
+                for y in &mut x { if let Span::Texte { m, .. } = y { *m |= e } }
+            }
+            if aspect::origine(self.f, st) != "code" {
+                let borne = |s: &&mut Span| !matches!(s, Span::Commentaire(..));
+                if let Some(Span::Texte { t, .. }) = x.iter_mut().find(borne) {
+                    *t = t.trim_start_matches(blanc).into()
+                }
+                if let Some(Span::Texte { t, .. }) = x.iter_mut().rev().find(borne) {
+                    *t = t.trim_end_matches(blanc).into()
+                }
+            }
+            let x = souder(x); v.push(Some((st, x)));
+        }
+        let vide = |x: &Option<(&str, Vec<Span>)>| matches!(x, Some((_, v)) if v.is_empty());
+        while v.first().is_some_and(vide) { v.remove(0); } while v.last().is_some_and(vide) { v.pop(); } v
+    }
+}
+
+fn page_de_titre(a: &mut Assemble, c: &mut Ctx, g: PageTitre, m: &Meta, coordonnees: &str) {
+    a.partie(Zone::Liminaire, Saut::Page, m.titre.clone());
+    let p = |a: &mut Assemble,
+    st: &'static str,
+    t: &str| for l in t.split('\n').map(str::trim).filter(|l| !l.is_empty()) {
+        a.pousser(Bloc::Para {
+            style: st,
+            mep: usize::MAX,
+            spans: vec![Span::texte(l)],
+            premier: true,
+            tete: true,
+            queue: true
+        })
+    };
+    match g {
+        PageTitre::Manuscrit => {
+            p(a, "pt-titre", &m.titre);
+            p(a, "pt-soustitre", &m.sous_titre);
+            p(a, "pt-auteur", &m.auteur);
+            p(a, "pt-bas", coordonnees);
+            let t = c.remplir("{mots-arrondis} mots · {signes-arrondis} signes espaces comprises", None, None);
+            p(a, "pt-bas", &t)
+        }
+        PageTitre::Soumission => {
+            p(a, "pt-haut", &m.auteur);
+            p(a, "pt-haut", coordonnees);
+            let t = c.remplir("about {mots-arrondis-en} words", None, None);
+            p(a, "pt-compte", &t);
+            p(a, "pt-titre", &m.titre);
+            p(a, "pt-soustitre", &m.sous_titre);
+            if !m.auteur.is_empty() { p(a, "pt-auteur", &format!("by {}", m.auteur)) }
+        }
+        PageTitre::Livre => {
+            p(a, "pt-auteur-haut", &m.auteur);
+            p(a, "pt-titre", &m.titre);
+            p(a, "pt-soustitre", &m.sous_titre);
+            p(a, "pt-bas", &m.editeur)
+        }
+        PageTitre::Aucune => {}
+    }
+    a.parties.last_mut().unwrap().page_de_titre = true;
+}

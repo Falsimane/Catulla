@@ -1,0 +1,23 @@
+//! Le noyau de Catulla, sans interface : format du projet, écriture sûre, recherche, échanges, compilation.
+pub mod atomique;
+pub mod compilation;
+pub mod envoi;
+pub mod erreur;
+mod exemple;
+pub mod frequences;
+pub mod index;
+mod instantanes;
+pub mod migration;
+pub mod historique;
+pub mod images;
+pub mod modele;
+pub mod modeles;
+pub mod operations;
+pub mod echange;
+pub mod ortho;
+mod ouverture;
+pub mod projet;
+pub mod recherche;
+pub mod revisions;
+pub mod sauvegarde;
+pub mod voix;

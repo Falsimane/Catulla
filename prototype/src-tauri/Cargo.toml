@@ -1,0 +1,16 @@
+[package]
+name = "prototype"
+version = "0.0.0"
+edition = "2021"
+[build-dependencies]
+tauri-build = "2"
+[dependencies]
+tauri = { version = "2", features = ["custom-protocol"] }
+serde_json = "1"
+rusqlite = { version = "0.32", features = ["bundled"] }
+webkit2gtk = "2.0"
+gtk = "0.18"
+gdk = "0.18"
+glib = "0.18"
+cairo-rs = { version = "0.18", features = ["png"] }
+spellbook = "0.4"

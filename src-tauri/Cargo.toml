@@ -1,0 +1,22 @@
+[package]
+name = "catulla"
+version = "1.0.0"
+edition = "2021"
+description = "Atelier d'écriture longue"
+[features]
+essais = []
+[build-dependencies]
+tauri-build = "2"
+[dependencies]
+coeur = { path = "../coeur" }
+tauri = { version = "2", features = ["custom-protocol"] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["serde"] }
+webkit2gtk = "2.0"
+gtk = "0.18"
+gdk = "0.18"
+glib = "0.18"
+pango = "0.18"
+cairo-rs = { version = "0.18", features = ["png"] }

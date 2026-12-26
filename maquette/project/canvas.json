@@ -1,0 +1,616 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "ACote.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "v080",
+      "title": "À côté du texte",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "ACoteSombre.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "v080",
+      "title": "À côté du texte (sombre)",
+      "w": 1440,
+      "x": 3040,
+      "y": 2460
+    },
+    "Accueil.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "Accueil",
+      "w": 1440,
+      "x": 3040,
+      "y": 2040
+    },
+    "AccueilSombre.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "Accueil (sombre)",
+      "w": 1440,
+      "x": 7840,
+      "y": 2040
+    },
+    "Compiler.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "Compiler",
+      "w": 1440,
+      "x": 3040,
+      "y": 1020
+    },
+    "CompilerSombre.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "Compiler (sombre)",
+      "w": 1440,
+      "x": 7840,
+      "y": 1020
+    },
+    "EcrireSombre.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "Écrire (sombre)",
+      "w": 1440,
+      "x": 4800,
+      "y": 0
+    },
+    "Espaces.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "v080",
+      "title": "Espaces de travail",
+      "w": 1440,
+      "x": 0,
+      "y": 1020
+    },
+    "EspacesSombre.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "v080",
+      "title": "Espaces de travail (sombre)",
+      "w": 1440,
+      "x": 0,
+      "y": 3480
+    },
+    "Focus.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "Mode focus",
+      "w": 1440,
+      "x": 1520,
+      "y": 2040
+    },
+    "FocusSombre.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "Mode focus (sombre)",
+      "w": 1440,
+      "x": 6320,
+      "y": 2040
+    },
+    "Fondations.dc.html": {
+      "h": 990,
+      "title": "Fondations",
+      "w": 1440,
+      "x": 1520,
+      "y": 3060
+    },
+    "Liege.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "Liège",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "LiegeAllege.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "v080",
+      "title": "Liège allégé",
+      "w": 1440,
+      "x": 1520,
+      "y": 1020
+    },
+    "LiegeAllegeSombre.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "v080",
+      "title": "Liège allégé (sombre)",
+      "w": 1440,
+      "x": 1520,
+      "y": 3480
+    },
+    "LiegeSombre.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "Liège (sombre)",
+      "w": 1440,
+      "x": 6320,
+      "y": 0
+    },
+    "Main.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "Écrire",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Menu.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "Menu",
+      "w": 1440,
+      "x": 0,
+      "y": 3060
+    },
+    "MenuAffichage.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "menus",
+      "title": "2. Menu Affichage divisé",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "MenuAffichageSombre.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "menus",
+      "title": "2. Menu Affichage divisé (sombre)",
+      "w": 1440,
+      "x": 1520,
+      "y": 3000
+    },
+    "MenuBarre.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "menus",
+      "title": "5. Barre de menus, en option",
+      "w": 1440,
+      "x": 1520,
+      "y": 1020
+    },
+    "MenuBarreSombre.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "menus",
+      "title": "5. Barre de menus, en option (sombre)",
+      "w": 1440,
+      "x": 1520,
+      "y": 4020
+    },
+    "MenuChercher.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "menus",
+      "title": "3. Chercher dans le menu",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "MenuChercherSombre.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "menus",
+      "title": "3. Chercher dans le menu (sombre)",
+      "w": 1440,
+      "x": 3040,
+      "y": 3000
+    },
+    "MenuClic.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "menus",
+      "title": "4. Clic droit dans le texte",
+      "w": 1440,
+      "x": 0,
+      "y": 1020
+    },
+    "MenuClicSombre.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "menus",
+      "title": "4. Clic droit dans le texte (sombre)",
+      "w": 1440,
+      "x": 0,
+      "y": 4020
+    },
+    "MenuDocuments.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "menus",
+      "title": "1. Menu Documents divisé",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "MenuDocumentsSombre.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "menus",
+      "title": "1. Menu Documents divisé (sombre)",
+      "w": 1440,
+      "x": 0,
+      "y": 3000
+    },
+    "MenuSombre.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "Menu (sombre)",
+      "w": 1440,
+      "x": 4800,
+      "y": 3060
+    },
+    "MenuTout.dc.html": {
+      "expand": "fill",
+      "h": 1470,
+      "is_interactive": true,
+      "page": "menus",
+      "title": "6. Où se range chaque commande",
+      "w": 1774,
+      "x": 3040,
+      "y": 1020
+    },
+    "MenuToutSombre.dc.html": {
+      "expand": "fill",
+      "h": 1470,
+      "is_interactive": true,
+      "page": "menus",
+      "title": "6. Où se range chaque commande (sombre)",
+      "w": 1774,
+      "x": 3040,
+      "y": 4020
+    },
+    "MenusCourts.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "v080",
+      "title": "Menus et fiche raccourcis",
+      "w": 1440,
+      "x": 4560,
+      "y": 1020
+    },
+    "MenusCourtsSombre.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "v080",
+      "title": "Menus et fiche raccourcis (sombre)",
+      "w": 1440,
+      "x": 4560,
+      "y": 3480
+    },
+    "Personnages.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "v080",
+      "title": "Personnages en images",
+      "w": 1440,
+      "x": 3040,
+      "y": 1020
+    },
+    "PersonnagesSombre.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "v080",
+      "title": "Personnages en images (sombre)",
+      "w": 1440,
+      "x": 3040,
+      "y": 3480
+    },
+    "Plan.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "Plan",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "PlanSombre.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "Plan (sombre)",
+      "w": 1440,
+      "x": 7840,
+      "y": 0
+    },
+    "Preferences.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "Préférences",
+      "w": 1440,
+      "x": 0,
+      "y": 2040
+    },
+    "PreferencesSombre.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "Préférences (sombre)",
+      "w": 1440,
+      "x": 4800,
+      "y": 2040
+    },
+    "Rechercher.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "Rechercher ou agir",
+      "w": 1440,
+      "x": 1520,
+      "y": 1020
+    },
+    "RechercherSombre.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "Rechercher ou agir (sombre)",
+      "w": 1440,
+      "x": 6320,
+      "y": 1020
+    },
+    "Relire.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "v080",
+      "title": "Relire un seul aspect",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "RelireSombre.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "v080",
+      "title": "Relire un seul aspect (sombre)",
+      "w": 1440,
+      "x": 0,
+      "y": 2460
+    },
+    "Reviser.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "v080",
+      "title": "Réviser en couleurs",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "ReviserSombre.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "v080",
+      "title": "Réviser en couleurs (sombre)",
+      "w": 1440,
+      "x": 1520,
+      "y": 2460
+    },
+    "Versions.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "v080",
+      "title": "Toutes les versions",
+      "w": 1440,
+      "x": 4560,
+      "y": 0
+    },
+    "VersionsSombre.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "v080",
+      "title": "Toutes les versions (sombre)",
+      "w": 1440,
+      "x": 4560,
+      "y": 2460
+    },
+    "Volets.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "Deux volets",
+      "w": 1440,
+      "x": 0,
+      "y": 1020
+    },
+    "VoletsSombre.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "Deux volets (sombre)",
+      "w": 1440,
+      "x": 4800,
+      "y": 1020
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-25T12:34:12Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas",
+    "page": "menus"
+  },
+  "noteOrder": [
+    "menus-sombre",
+    "menus-clair",
+    "v080-clair",
+    "v080-sombre",
+    "clair",
+    "sombre",
+    "note-8v4283"
+  ],
+  "notes": {
+    "clair": {
+      "kind": "title1",
+      "maxW": 4480,
+      "text": "Thème clair",
+      "w": 240,
+      "x": 0,
+      "y": -260
+    },
+    "menus-clair": {
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "menus",
+      "text": "Des menus plus courts",
+      "x": 0,
+      "y": -260
+    },
+    "menus-sombre": {
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "menus",
+      "text": "Les mêmes en sombre",
+      "x": 0,
+      "y": 2740
+    },
+    "note-8v4283": {
+      "bold": false,
+      "kind": "title1",
+      "size": 28,
+      "text": "",
+      "w": 240,
+      "x": 7536,
+      "y": 3282
+    },
+    "sombre": {
+      "kind": "title1",
+      "maxW": 4480,
+      "text": "Thème sombre",
+      "w": 240,
+      "x": 4800,
+      "y": -260
+    },
+    "v080-clair": {
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "v080",
+      "text": "0.8.0 : réécrire, relire, alléger",
+      "x": 0,
+      "y": -260
+    },
+    "v080-sombre": {
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "v080",
+      "text": "Les mêmes en sombre",
+      "x": 0,
+      "y": 2200
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Liege.dc.html",
+    "Plan.dc.html",
+    "Volets.dc.html",
+    "Rechercher.dc.html",
+    "Compiler.dc.html",
+    "Preferences.dc.html",
+    "Focus.dc.html",
+    "Accueil.dc.html",
+    "Menu.dc.html",
+    "EcrireSombre.dc.html",
+    "LiegeSombre.dc.html",
+    "PlanSombre.dc.html",
+    "VoletsSombre.dc.html",
+    "RechercherSombre.dc.html",
+    "CompilerSombre.dc.html",
+    "PreferencesSombre.dc.html",
+    "FocusSombre.dc.html",
+    "AccueilSombre.dc.html",
+    "MenuSombre.dc.html",
+    "Fondations.dc.html",
+    "Relire.dc.html",
+    "Reviser.dc.html",
+    "ACote.dc.html",
+    "Versions.dc.html",
+    "Espaces.dc.html",
+    "LiegeAllege.dc.html",
+    "Personnages.dc.html",
+    "MenusCourts.dc.html",
+    "RelireSombre.dc.html",
+    "ReviserSombre.dc.html",
+    "ACoteSombre.dc.html",
+    "VersionsSombre.dc.html",
+    "EspacesSombre.dc.html",
+    "LiegeAllegeSombre.dc.html",
+    "PersonnagesSombre.dc.html",
+    "MenusCourtsSombre.dc.html",
+    "MenuDocuments.dc.html",
+    "MenuAffichage.dc.html",
+    "MenuChercher.dc.html",
+    "MenuClic.dc.html",
+    "MenuBarre.dc.html",
+    "MenuTout.dc.html",
+    "MenuDocumentsSombre.dc.html",
+    "MenuAffichageSombre.dc.html",
+    "MenuChercherSombre.dc.html",
+    "MenuClicSombre.dc.html",
+    "MenuBarreSombre.dc.html",
+    "MenuToutSombre.dc.html"
+  ],
+  "pages": [
+    {
+      "id": "interface",
+      "name": "Interface, validée"
+    },
+    {
+      "id": "v080",
+      "name": "0.8.0, à valider"
+    },
+    {
+      "id": "menus",
+      "name": "Menus, à valider"
+    }
+  ],
+  "title": "Catulla, nouvelle interface"
+}

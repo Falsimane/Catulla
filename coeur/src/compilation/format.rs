@@ -1,0 +1,552 @@
+//! Format de compilation : la maquette d'un livre, indépendante du projet. JSON, partagé entre projets.
+use crate::{atomique, erreur::{err, Res}};
+use serde::{Deserialize, Serialize};
+use std::{collections::BTreeMap, fs, path::Path};
+pub const VERSION: u32 = 1;
+pub const EXTENSION: &str = "catulla-format";
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Page { /// Millimètres.
+    pub largeur: f32,
+    pub hauteur: f32,
+    pub haut: f32,
+    pub bas: f32,
+    pub interieur: f32,
+    pub exterieur: f32,
+    pub vis_a_vis: bool }
+impl Default for Page {
+    fn default() -> Self {
+        Page {
+            largeur: 210.0,
+            hauteur: 297.0,
+            haut: 25.0,
+            bas: 25.0,
+            interieur: 25.0,
+            exterieur: 25.0,
+            vis_a_vis: false
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Texte { pub police: String, /// Points.
+    pub corps: f32, /// Multiple de l'interligne simple.
+    pub interligne: f32, /// Retrait de première ligne, en millimètres.
+    pub alinea: f32, /// Espace après un paragraphe, en points.
+    pub apres: f32, pub justifie: bool, pub cesure: bool }
+impl Default for Texte {
+    fn default() -> Self {
+        Texte {
+            police: "Times New Roman".into(),
+            corps: 12.0,
+            interligne: 1.5,
+            alinea: 10.0,
+            apres: 0.0,
+            justifie: true,
+            cesure: false
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Aligne { Gauche, #[default] Centre, Droite, Justifie }
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum Casse { #[default] Normale, Majuscules, PetitesCapitales }
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Saut { #[default] Aucun, Page, /// Page impaire, dite belle page.
+    Belle }
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Entre { Rien, #[default] Blanc, Texte }
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum PlaceNotes { #[default] Page, Chapitre, Fin }
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum PageTitre { Aucune, #[default] Manuscrit, Soumission, Livre }
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Folios { #[default] Sans, Romain, Suite }
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AspectTitre { pub taille: f32, pub gras: bool, pub italique: bool, pub aligne: Aligne, /// Points.
+    pub avant: f32, pub apres: f32 }
+impl Default for AspectTitre {
+    fn default() -> Self {
+        AspectTitre { taille: 14.0, gras: true, italique: false, aligne: Aligne::Centre, avant: 0.0, apres: 24.0 }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AspectCorps { /// Zéro : la taille du texte.
+    pub taille: f32, pub italique: bool, pub aligne: Option<Aligne> }
+
+/// Ce que devient un type de section dans le livre.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct MiseEnPage {
+    pub id: String, pub nom: String,
+    pub titre: bool, pub metadonnees: bool, pub synopsis: bool, pub notes: bool, pub texte: bool,
+    pub prefixe: String, pub suffixe: String, pub casse: Casse,
+    /// Rang dans la table des matières, de 1 à 6 ; zéro : absent.
+    pub niveau: u8, pub aspect: AspectTitre, pub corps: AspectCorps,
+    pub saut: Saut, /// Lignes vides au-dessus du titre, après un saut de page.
+    pub blancs: u8, /// Premiers mots du texte en petites capitales.
+    pub premiers_mots: u8, pub alinea_premier: bool,
+    /// Le compte reprend à 1 après chaque section de rang supérieur.
+    pub reprise: bool,
+    /// Entre deux sections de suite, sans titre ni saut de page.
+    pub entre: Entre, pub separateur: String,
+}
+impl Default for MiseEnPage { fn default() -> Self { MiseEnPage { id: String::new(), nom: String::new(), titre: false, metadonnees: false, synopsis: false, notes: false, texte: true, prefixe: String::new(), suffixe: String::new(), casse: Casse::Normale, niveau: 0,
+    aspect: AspectTitre::default(),
+    corps: AspectCorps::default(),
+    saut: Saut::Aucun,
+    blancs: 0,
+    premiers_mots: 0,
+    alinea_premier: true,
+    reprise: false,
+    entre: Entre::Blanc,
+    separateur: "* * *".into() } } }
+impl MiseEnPage {
+    pub fn a_un_titre(&self) -> bool {
+        self.titre || !self.prefixe.trim().is_empty() || !self.suffixe.trim().is_empty()
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Entetes { /// Gauche, centre, droite. En vis-à-vis : pages impaires.
+    pub tete: [String; 3], pub pied: [String; 3], pub tete_paire: [String; 3], pub pied_paire: [String; 3],
+    /// Pas d'en-tête sur la première page d'une section qui saute une page.
+    pub debut_sans_tete: bool, pub liminaires: Folios, pub taille: f32 }
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Table { pub active: bool, pub titre: String, pub niveaux: u8, pub fin: bool }
+impl Default for Table {
+    fn default() -> Self { Table { active: false, titre: "Table des matières".into(), niveaux: 3, fin: false } }
+}
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Remplacement {
+    pub actif: bool,
+    pub de: String,
+    pub par: String,
+    pub casse: bool,
+    pub mot_entier: bool,
+    pub regex: bool
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Format {
+    pub version: u32, pub id: String, pub nom: String, /// Livré avec Catulla : se duplique, ne se modifie pas.
+    pub integre: bool, pub page: Page, pub texte: Texte, /// Vide : la police du texte.
+    pub police_titres: String,
+    pub mises_en_page: Vec<MiseEnPage>,
+    /// Type de section → mise en page, par identifiant ou par nom.
+    pub associations: BTreeMap<String, String>,
+    pub page_de_titre: PageTitre,
+    pub entetes: Entetes,
+    pub notes: PlaceNotes,
+    pub table: Table,
+    pub remplacements: Vec<Remplacement>, /// Séparateur de scène posé dans le texte.
+    pub separateur: String, /// Mention après la dernière ligne du livre.
+    pub fin: String,
+    /// Styles redéfinis dans ce format seulement : identifiant d'un style de Catulla, ou nom en minuscules d'un style du projet.
+    pub styles: BTreeMap<String, Allure>,
+    /// Styles du livre en cours, calculés à l'assemblage.
+    #[serde(skip)] pub feuille: Vec<StyleLivre>,
+}
+/// Ce qu'un style change à l'allure d'origine ; le reste suit le format. Taille en pour cent du texte, retraits en cadratins, espaces en lignes.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Allure {
+    #[serde(skip_serializing_if = "Option::is_none")] pub police: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub taille: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub gras: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub italique: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub capitales: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub souligne: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub aligne: Option<Aligne>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub alinea: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub gauche: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub droite: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub avant: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub apres: Option<f32>,
+}
+impl Allure {
+    /// Les valeurs de `x` l'emportent.
+    pub fn puis(&self, x: &Allure) -> Allure {
+        Allure {
+            police: x.police.clone().or(self.police.clone()),
+            taille: x.taille.or(self.taille),
+            gras: x.gras.or(self.gras),
+            italique: x.italique.or(self.italique),
+            capitales: x.capitales.or(self.capitales),
+            souligne: x.souligne.or(self.souligne),
+            aligne: x.aligne.or(self.aligne),
+            alinea: x.alinea.or(self.alinea),
+            gauche: x.gauche.or(self.gauche),
+            droite: x.droite.or(self.droite),
+            avant: x.avant.or(self.avant),
+            apres: x.apres.or(self.apres)
+        }
+    }
+    /// Des bornes sûres : un projet ou un format peut venir d'ailleurs.
+    pub fn corriger(mut self) -> Self {
+        let b = |x: &mut Option<f32>,
+        a: f32,
+        z: f32| *x = x.filter(|v| v.is_finite()).map(|v| v.clamp(a, z));
+        b(&mut self.taille, 40.0, 400.0);
+        b(&mut self.alinea, 0.0, 12.0);
+        b(&mut self.gauche, 0.0, 20.0);
+        b(&mut self.droite, 0.0, 20.0);
+        b(&mut self.avant, 0.0, 10.0);
+        b(&mut self.apres, 0.0, 10.0);
+        self
+    }
+}
+/// Style du projet tel que le livre l'emploie. `id` vient des réglages du projet, jamais du texte.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StyleLivre { pub id: &'static str, pub nom: String, /// Style de Catulla dont il part.
+    pub base: &'static str, pub caractere: bool, pub allure: Allure }
+impl Format {
+    pub fn mise_en_page(&self, id: &str) -> Option<&MiseEnPage> { self.mises_en_page.iter().find(|m| m.id == id) }
+    /// Ramène les valeurs dans des bornes sûres : un format peut venir d'ailleurs.
+    pub fn corriger(mut self) -> Self {
+        let b = |x: &mut f32, a: f32, z: f32, d: f32| *x = if x.is_finite() { x.clamp(a, z) } else { d };
+        let p = &mut self.page; b(&mut p.largeur, 60.0, 1000.0, 210.0); b(&mut p.hauteur, 80.0, 1400.0, 297.0);
+        let (l, h) = (p.largeur, p.hauteur);
+        b(&mut p.interieur, 0.0, l * 0.4, 25.0);
+        b(&mut p.exterieur, 0.0, l * 0.4, 25.0);
+        b(&mut p.haut, 0.0, h * 0.4, 25.0);
+        b(&mut p.bas, 0.0, h * 0.4, 25.0);
+        let t = &mut self.texte;
+        b(&mut t.corps, 5.0, 48.0, 12.0);
+        b(&mut t.interligne, 0.8, 4.0, 1.5);
+        b(&mut t.alinea, 0.0, l * 0.3, 10.0);
+        b(&mut t.apres, 0.0, 72.0, 0.0);
+        if t.police.trim().is_empty() { t.police = "Times New Roman".into() }
+        if self.entetes.taille == 0.0 { self.entetes.taille = (self.texte.corps * 0.85 * 2.0).round() / 2.0 }
+        b(&mut self.entetes.taille, 5.0, 24.0, 10.0);
+        self.table.niveaux = self.table.niveaux.clamp(1, 6);
+        self.version = VERSION;
+        self.styles = self.styles.into_iter()
+            .map(|(k, a)| (k, a.corriger()))
+            .filter(|(_, a)| *a != Allure::default())
+            .collect();
+        let mut vus = std::collections::HashSet::new();
+        for (i, m) in self.mises_en_page.iter_mut().enumerate() {
+            if m.id.is_empty() || !vus.insert(m.id.clone()) {
+                m.id = format!("mep-{i}-{}", uuid::Uuid::new_v4().simple());
+                vus.insert(m.id.clone());
+            }
+            if m.nom.trim().is_empty() { m.nom = format!("Mise en page {}", i + 1) }
+            m.niveau = m.niveau.min(6); m.blancs = m.blancs.min(40); m.premiers_mots = m.premiers_mots.min(20);
+            b(&mut m.aspect.taille, 5.0, 96.0, 14.0);
+            b(&mut m.aspect.avant, 0.0, 400.0, 0.0);
+            b(&mut m.aspect.apres, 0.0, 400.0, 0.0);
+            if m.corps.taille != 0.0 { b(&mut m.corps.taille, 5.0, 48.0, 0.0) }
+        }
+        self
+    }
+}
+
+fn mep(id: &str, nom: &str, f: impl FnOnce(&mut MiseEnPage)) -> MiseEnPage {
+    let mut m = MiseEnPage { id: id.into(), nom: nom.into(), ..Default::default() };
+    f(&mut m);
+    m
+}
+fn t3(a: &str, b: &str, c: &str) -> [String; 3] { [a.into(), b.into(), c.into()] }
+fn assoc(v: &[(&str, &str)]) -> BTreeMap<String, String> {
+    v.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect()
+}
+/// Par identifiant, ou par nom en minuscules pour les types créés dans un projet.
+const ASSOC: [(&str, &str); 8] = [
+    ("partie", "partie"),
+    ("chapitre", "chapitre"),
+    ("chapitre-nu", "chapitre-nu"),
+    ("chapitre non numéroté", "chapitre-nu"),
+    ("prologue", "chapitre-nu"),
+    ("épilogue", "chapitre-nu"),
+    ("scene", "scene"),
+    ("liminaire", "liminaire")
+];
+fn asp(taille: f32, gras: bool, aligne: Aligne, avant: f32, apres: f32) -> AspectTitre {
+    AspectTitre { taille, gras, italique: false, aligne, avant, apres }
+}
+
+/// Les formats livrés. Textes et maquettes sont les nôtres.
+pub fn integres() -> Vec<Format> {
+    let commun = |id: &str,
+    nom: &str| Format {
+        version: VERSION,
+        id: id.into(),
+        nom: nom.into(),
+        integre: true,
+        associations: assoc(&ASSOC),
+        separateur: "* * *".into(),
+        ..Default::default()
+    };
+    let chapitres = |titre: AspectTitre, blancs: u8, saut: Saut, entre: Entre, prefixe: &str| vec![
+        mep("partie", "Partie", |m| {
+            m.titre = true;
+            m.prefixe = "{n:Ordinale} partie\n".into();
+            m.casse = Casse::Majuscules;
+            m.niveau = 1;
+            m.aspect = AspectTitre { taille: titre.taille + 4.0, ..titre.clone() };
+            m.saut = saut;
+            m.blancs = blancs + 4;
+        }),
+        mep("chapitre", "Chapitre", |m| {
+            m.titre = true;
+            m.prefixe = prefixe.into();
+            m.niveau = 2;
+            m.aspect = titre.clone();
+            m.saut = if saut == Saut::Belle { Saut::Belle } else { Saut::Page };
+            m.blancs = blancs;
+        }),
+        mep("chapitre-nu", "Chapitre non numéroté", |m| {
+            m.titre = true;
+            m.niveau = 2;
+            m.aspect = titre.clone();
+            m.saut = if saut == Saut::Belle { Saut::Belle } else { Saut::Page };
+            m.blancs = blancs;
+        }),
+        mep("scene", "Scène", |m| { m.entre = entre; }),
+        mep("scene-titree", "Scène avec titre", |m| {
+            m.titre = true;
+            m.niveau = 3;
+            m.aspect = asp(titre.taille - 2.0, true, Aligne::Gauche, 18.0, 6.0);
+        }),
+        mep("liminaire", "Page liminaire", |m| { m.saut = Saut::Page; m.blancs = 6; }),
+    ];
+    let mut v = vec![];
+    // Usage courant des maisons françaises : A4, corps 12, interligne 1,5, marges de 2,5 cm, folios.
+    let mut f = commun("manuscrit-fr", "Manuscrit");
+    f.mises_en_page = chapitres(
+        asp(14.0, true, Aligne::Centre, 0.0, 28.0),
+        3,
+        Saut::Page,
+        Entre::Texte,
+        "Chapitre {n}\n"
+    );
+    f.entetes = Entetes {
+        tete: t3("{auteur}", "", "{titre-court}"),
+        pied: t3("", "{page}", ""),
+        taille: 10.0,
+        ..Default::default()
+    };
+    v.push(f);
+    let mut f = commun("manuscrit-us", "Manuscrit américain");
+    f.page = Page {
+        largeur: 215.9,
+        hauteur: 279.4,
+        haut: 25.4,
+        bas: 25.4,
+        interieur: 25.4,
+        exterieur: 25.4,
+        vis_a_vis: false
+    };
+    f.texte = Texte {
+        police: "Courier New".into(),
+        corps: 12.0,
+        interligne: 2.0,
+        alinea: 12.7,
+        apres: 0.0,
+        justifie: false,
+        cesure: false
+    };
+    f.page_de_titre = PageTitre::Soumission;
+    f.separateur = "#".into();
+    f.fin = "END".into();
+    f.mises_en_page = chapitres(
+        asp(12.0, false, Aligne::Centre, 0.0, 24.0),
+        8,
+        Saut::Page,
+        Entre::Texte,
+        "Chapter {n:Mot-en}\n"
+    );
+    for m in &mut f.mises_en_page {
+        m.separateur = "#".into();
+        if m.id == "partie" { m.prefixe = "Part {n:mot-en}\n".into(); m.aspect.taille = 12.0 }
+    }
+    f.entetes = Entetes { tete: t3("", "", "{nom} / {titre-court} / {page}"), taille: 12.0, ..Default::default() };
+    f.table.titre = "Contents".into();
+    v.push(f);
+    let mut f = commun("livre", "Livre imprimé");
+    f.page = Page {
+        largeur: 140.0,
+        hauteur: 205.0,
+        haut: 20.0,
+        bas: 22.0,
+        interieur: 20.0,
+        exterieur: 16.0,
+        vis_a_vis: true
+    };
+    f.texte = Texte {
+        police: "Liberation Serif".into(),
+        corps: 11.0,
+        interligne: 1.15,
+        alinea: 5.0,
+        apres: 0.0,
+        justifie: true,
+        cesure: true
+    };
+    f.page_de_titre = PageTitre::Livre;
+    f.separateur = "⁂".into();
+    f.mises_en_page = chapitres(asp(15.0, false, Aligne::Centre, 0.0, 34.0), 5, Saut::Belle, Entre::Blanc, "{n}\n");
+    f.table = Table { active: true, fin: true, ..Default::default() };
+    f.entetes = Entetes {
+        tete: t3("", "{chapitre}", ""),
+        tete_paire: t3("", "{titre}", ""),
+        pied: t3("", "{page}", ""),
+        pied_paire: t3("", "{page}", ""),
+        debut_sans_tete: true,
+        liminaires: Folios::Sans,
+        taille: 9.0
+    };
+    v.push(f);
+    let mut f = commun("numerique", "Livre numérique");
+    f.texte = Texte {
+        police: "Liberation Serif".into(),
+        corps: 12.0,
+        interligne: 1.2,
+        alinea: 6.0,
+        apres: 0.0,
+        justifie: true,
+        cesure: true
+    };
+    f.page_de_titre = PageTitre::Livre;
+    f.separateur = "⁂".into();
+    f.mises_en_page = chapitres(
+        asp(18.0, true, Aligne::Centre, 0.0, 28.0),
+        2,
+        Saut::Page,
+        Entre::Blanc,
+        "Chapitre {n}\n"
+    );
+    f.entetes.pied = t3("", "{page}", "");
+    f.table = Table { active: true, ..Default::default() };
+    v.push(f);
+    // Les titres et les résumés, sans le texte : pour travailler ou pour un dossier d'éditeur.
+    let mut f = commun("synopsis", "Synopsis");
+    f.texte = Texte { interligne: 1.15, alinea: 0.0, apres: 6.0, justifie: false, ..Default::default() };
+    f.entetes.pied = t3("{auteur}", "{titre-court}", "{page}");
+    f.mises_en_page = vec![
+        mep("partie", "Partie", |m| {
+            m.titre = true;
+            m.synopsis = true;
+            m.texte = false;
+            m.prefixe = "{n:ROMAIN}. ".into();
+            m.niveau = 1;
+            m.aspect = asp(16.0, true, Aligne::Gauche, 24.0, 8.0);
+        }),
+        mep("chapitre", "Chapitre", |m| {
+            m.titre = true;
+            m.synopsis = true;
+            m.texte = false;
+            m.prefixe = "{n}. ".into();
+            m.niveau = 2;
+            m.aspect = asp(13.0, true, Aligne::Gauche, 16.0, 4.0);
+        }),
+        mep("chapitre-nu", "Chapitre non numéroté", |m| {
+            m.titre = true;
+            m.synopsis = true;
+            m.texte = false;
+            m.niveau = 2;
+            m.aspect = asp(13.0, true, Aligne::Gauche, 16.0, 4.0);
+        }),
+        mep("scene", "Scène", |m| {
+            m.titre = true;
+            m.synopsis = true;
+            m.texte = false;
+            m.niveau = 3;
+            m.aspect = AspectTitre { italique: true, ..asp(12.0, false, Aligne::Gauche, 8.0, 2.0) };
+        }),
+        mep("liminaire", "Page liminaire", |m| { m.saut = Saut::Page; }),
+    ]; v.push(f);
+    // Pour relire au crayon : lignes très écartées, large marge à droite, scènes repérées par leur titre.
+    let mut f = commun("epreuve", "Épreuve de relecture");
+    f.page = Page { haut: 22.0, bas: 22.0, interieur: 22.0, exterieur: 58.0, ..Default::default() };
+    f.texte = Texte {
+        police: "Liberation Serif".into(),
+        interligne: 1.9,
+        alinea: 8.0,
+        justifie: false,
+        ..Default::default()
+    };
+    f.page_de_titre = PageTitre::Aucune;
+    f.mises_en_page = chapitres(asp(14.0, true, Aligne::Gauche, 0.0, 18.0), 0, Saut::Page, Entre::Texte, "{n}. ");
+    f.entetes = Entetes {
+        tete: t3("{titre-court}", "", "{date}"),
+        pied: t3("", "", "{page} / {pages}"),
+        taille: 9.0,
+        ..Default::default()
+    };
+    f.associations.insert("scene".into(), "scene-titree".into());
+    v.push(f);
+    v.into_iter().map(Format::corriger).collect()
+}
+
+fn fichier(d: &Path, id: &str) -> Res<std::path::PathBuf> {
+    if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') { return err("format_invalide", id) }
+    Ok(d.join(format!("{id}.{EXTENSION}")))
+}
+pub fn depuis(o: &[u8]) -> Res<Format> {
+    let v: serde_json::Value = serde_json::from_slice(o).map_err(|e| crate::erreur::Erreur {
+        code: "format_invalide",
+        detail: e.to_string()
+    })?;
+    if !v["misesEnPage"].is_array() { return err("format_invalide", "misesEnPage") }
+    if v["version"].as_u64().unwrap_or(0) > VERSION as u64 {
+        return err("format_trop_recent", v["version"].to_string())
+    }
+    let f: Format = serde_json::from_value(v).map_err(|e| crate::erreur::Erreur {
+        code: "format_invalide",
+        detail: e.to_string()
+    })?;
+    Ok(Format { integre: false, ..f.corriger() })
+}
+/// Formats livrés, puis ceux de l'utilisateur. Un fichier illisible est laissé en place et ignoré.
+pub fn lister(d: &Path) -> Vec<Format> {
+    let mut m: Vec<Format> = fs::read_dir(d).into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == EXTENSION))
+        .filter_map(|p| {
+            let mut f = depuis(&fs::read(&p).ok()?).ok()?;
+            f.id = p.file_stem()?.to_string_lossy().into();
+            Some(f)
+        }).collect();
+    m.sort_by_key(|f| f.nom.to_lowercase());
+    let mut v = integres();
+    m.retain(|f| v.iter().all(|x| x.id != f.id));
+    v.extend(m);
+    v
+}
+pub fn enregistrer(d: &Path, f: Format) -> Res<Format> {
+    let mut f = Format { integre: false, ..f.corriger() };
+    if f.id.is_empty() || integres().iter().any(|x| x.id == f.id) { f.id = uuid::Uuid::new_v4().to_string() }
+    let c = fichier(d, &f.id)?; fs::create_dir_all(d)?; atomique::ecrire(&c, &serde_json::to_vec_pretty(&f)?)?; Ok(f)
+}
+pub fn supprimer(d: &Path, id: &str) -> Res<()> { Ok(fs::remove_file(fichier(d, id)?)?) }
+pub fn exporter(f: &Format, cible: &Path) -> Res<()> {
+    atomique::ecrire(cible, &serde_json::to_vec_pretty(&Format { integre: false, ..f.clone() })?)
+}
+/// L'identifiant est renouvelé si un autre format le porte déjà.
+pub fn importer(d: &Path, source: &Path) -> Res<Format> {
+    if fs::metadata(source)?.len() > 4_000_000 { return err("format_invalide", "taille") }
+    let mut f = depuis(&fs::read(source)?)?;
+    if fichier(d, &f.id).is_err() || lister(d).iter().any(|x| x.id == f.id) { f.id = String::new() }
+    enregistrer(d, f)
+}

@@ -1,0 +1,90 @@
+# ——— Manuel protégé par le droit d'auteur : jamais dans le dépôt ———
+/Scrivener_Manual-Win.pdf
+Scrivener_Manual*
+
+# ——— Écrits personnels : projets, sauvegardes, livres exportés ———
+*.catulla
+*.catulla-modele
+*.catulla-format
+*.scriv
+*.zip
+*.pdf
+*.epub
+*.docx
+*.doc
+*.odt
+*.rtf
+# Seule exception : six petits fichiers fabriqués pour les essais du noyau.
+!/coeur/tests/corpus/*.docx
+!/coeur/tests/corpus/*.odt
+!/coeur/tests/corpus/*.rtf
+
+# ——— Secrets ———
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.kdbx
+id_rsa*
+id_ed25519*
+.npmrc
+.netrc
+credentials*
+secrets*
+
+# ——— Dépendances téléchargées ———
+node_modules/
+
+# ——— Résultats de compilation ———
+target/
+/dist/
+/prototype/dist/
+/src-tauri/gen/
+/prototype/src-tauri/gen/
+__pycache__/
+*.pyc
+
+# ——— Compilateurs et outils installés dans le dossier (1,5 Go) ———
+/outils/cargo-home/
+/outils/epub/
+/outils/node/
+/outils/npm/
+/outils/npm-cache/
+/outils/sys/
+
+# ——— Paquets d'installation ———
+*.deb
+
+# ——— Résultats et données fabriqués par les essais ———
+/essais/sortie/
+/essais/sortie-*/
+/essais/corpus/
+/essais/tmp.*/
+/prototype/resultats/
+/prototype/projet-temoin/
+
+# ——— Écrans fabriqués de la maquette (gardés ici et dans le canevas en ligne) ———
+/maquette/project/*.dc.html
+
+# ——— Bases locales, verrous, fichiers temporaires ———
+# « *.lock » n'y figure pas exprès : Cargo.lock doit être versionné.
+*.sqlite
+*.sqlite-*
+*.db
+.verrou
+*.catulla-tmp
+*.log
+*.tmp
+*.bak
+*.swp
+*~
+.DS_Store
+.directory
+.Trash-*/
+
+# ——— Réglages propres à cet ordinateur ———
+.claude/
+.vscode/
+.idea/
