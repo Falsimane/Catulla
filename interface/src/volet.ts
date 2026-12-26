@@ -16,20 +16,26 @@ import { Lue } from './lue.ts';
 import { retablirVersion } from './versions.ts';
 import type { Version } from './api.ts';
 import type { Bloc } from './schema.ts';
-export type Vue = 'texte' | 'liege' | 'plan' | 'media' | 'version';
+import { Graphe } from './graphe.ts';
+import type { Regard } from './dispositions.ts';
+export type Vue = 'texte' | 'liege' | 'plan' | 'graphe' | 'media' | 'version';
 export type Mode = Exclude<Vue, 'media' | 'version'>;
 export interface HoteVolet {
   activer(v: Volet): void;
   lancer(c: string): void;
   entree(c: string): Entree;
   ouvrir(ids: string[], dans?: Volet): Promise<unknown>;
+  /** Mène à un document, et y pose le curseur. */
+  aller(id: string): Promise<void>;
+  /** Le plan prend toute la fenêtre, et la rend. */
+  cadrer(): void;
   pousser(s: A.Sens): void;
   redessiner(): void;
   change(): void;
   diviser(v: Volet): void;
   verrouiller(v: Volet): void;
   /** Regard choisi sur un dossier ; `m` le retient. */
-  regardDe(id: string, m?: Mode): Mode | undefined;
+  regardDe(id: string, m?: Regard): Regard | undefined;
   menuTexte(v: Volet, x: number, y: number, p?: number): void;
   editeur(cle: string): Omit<Hote, 'cle'>
 }
@@ -49,6 +55,9 @@ export class Volet {
   liege: Liege;
   plan: Plan;
   media = new Media();
+  private _graphe?: Graphe;
+  /** Le plan du livre, construit la première fois qu'on y va. */
+  get graphe() { return this._graphe ??= new Graphe(this); }
   /** Version gardée montrée à la place du texte, jusqu'à la prochaine ouverture. */
   lue = new Lue();
   prefs: VoletPrefs;
@@ -195,7 +204,9 @@ export class Volet {
     return this.sel.length === 1 ? this.sel[0] : '';
   }
   ordre(): string[] {
-    return this.vue === 'liege' ? this.liege.ids() : this.vue === 'plan' ? this.plan.rangs().map(x => x.id) : [];
+    return this.vue === 'liege'
+      ? this.liege.ids()
+      : this.vue === 'plan' ? this.plan.rangs().map(x => x.id) : this.vue === 'graphe' ? this.graphe.ids() : [];
   }
   ici(): Etape {
     return {
@@ -218,7 +229,8 @@ export class Volet {
       : undefined) ?? this.prefs.mode;
     if (this.sel.length
       && o.histoire !== false
-      && (sel.join() !== this.sel.join() || (o.isole ?? []).join() !== (this.isole ?? []).join())) {
+      && (sel.join() !== this.sel.join() || (o.isole ?? []).join() !== (this.isole ?? []).join()
+        || (mode === 'graphe') !== (this.mode === 'graphe'))) {
       this.passe.push(this.ici());
       if (this.passe.length > 100) this.passe.shift();
       this.futur.length = 0;
@@ -244,6 +256,7 @@ export class Volet {
   private vueVoulue(): Vue {
     const s = this.sel;
     if (this.lue.version) return 'version';
+    if (this.mode === 'graphe') return 'graphe';
     if (s.length === 1 && fiches.get(s[0])?.genre === 'media') return 'media';
     return s.length > 1 || groupe(s[0]) ? this.mode : 'texte';
   }
@@ -251,6 +264,7 @@ export class Volet {
   async montrer(curseur?: Curseur): Promise<boolean> {
     const n = ++this.n, v = this.vueVoulue();
     this.vue = v;
+    this.h.cadrer();
     if (v === 'texte') {
       const ids = this.ids();
       if (!ids.length) {
@@ -265,10 +279,12 @@ export class Volet {
     this.surface.hidden = v === 'texte';
     const x = v === 'liege'
       ? this.liege
-      : v === 'plan' ? this.plan : v === 'media' ? this.media : v === 'version' ? this.lue : null;
+      : v === 'plan'
+        ? this.plan
+        : v === 'media' ? this.media : v === 'version' ? this.lue : v === 'graphe' ? this.graphe : null;
     this.surface.replaceChildren(...(x ? [x.el] : []));
     if (x instanceof Liege || x instanceof Plan) this.affichage.montrer(x);
-    this.outils.replaceChildren(...(!x ? [] : x instanceof Liege || x instanceof Plan ? [
+    this.outils.replaceChildren(...(!x || x instanceof Graphe ? [] : x instanceof Liege || x instanceof Plan ? [
       this.affichage.el
     ] : [x.reglages]));
     this.dessiner();
@@ -335,6 +351,7 @@ export class Volet {
       this.titre.placeholder = un ? nomDe(s[0])[0] : s.length ? t('n_documents', { n: s.length }) : '';
     }
     this.titre.disabled = !un || lecture();
+    if (this.vue === 'graphe') this.graphe.dessiner();
     if (this.vue === 'liege') this.liege.dessiner(); else if (this.vue === 'plan') this.plan.dessiner();
     if (this.vue === 'liege'
       || this.vue === 'plan') this.affichage.dire(this.ordre().length); else this.affichage.puces.hidden = true;
@@ -346,7 +363,7 @@ export class Volet {
     this.fermer.hidden = !this.couper.hidden;
   }
   /** Change de regard sur la même matière ; la sélection passe d'une vue à l'autre. */
-  async regarder(m: Mode) {
+  async regarder(m: Regard) {
     const s = this.sel,
       cour = this.courant(),
       dedans = this.vue === 'texte' ? cour : S.choix.size && this.ordre().includes(S.ancre) ? S.ancre : '',
@@ -373,7 +390,7 @@ export class Volet {
     }
   }
   /** Dans le liège, seule compte la fiche de premier niveau qui contient le document. */
-  private monter(id: string, haut: string, m: Mode) {
+  private monter(id: string, haut: string, m: Regard) {
     if (m === 'plan') return id;
     const l = [...A.ancetres(S.arbre, id), id];
     return l[l.indexOf(haut) + 1] ?? '';
@@ -387,12 +404,13 @@ export class Volet {
     await this.ouvrir(e.sel, { histoire: false, mode: e.mode, curseur: e.curseur, isole: e.isole });
   }
   editerTitre(id: string) {
+    if (this.vue === 'graphe') { this.graphe.editerTitre(id); return; }
     const x = this.surface.querySelector<HTMLInputElement>(`[data-id="${id}"] .titre`);
     x?.focus();
     x?.select();
   }
   focus() {
-    if (this.vue === 'texte') this.ed.vue.focus(); else (this.vue === 'liege'
+    if (this.vue === 'texte') this.ed.vue.focus(); else if (this.vue === 'graphe') this.graphe.focus(); else (this.vue === 'liege'
       ? this.liege.el
       : this.vue === 'plan' ? this.plan.el : this.vue === 'version' ? this.lue.el : this.media.el).focus();
   }

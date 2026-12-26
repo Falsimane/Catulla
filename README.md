@@ -6,6 +6,8 @@ Il fonctionne entièrement hors ligne : ni compte, ni télémétrie, ni intellig
 
 ![Le texte d'un chapitre, scène après scène](docs/images/ecrire.png)
 
+![Le plan du livre : les scènes reliées, en trois actes, avec leurs personnages](docs/images/plan.png)
+
 | Tableau de liège | Thème sombre |
 |---|---|
 | ![Les scènes d'un chapitre en fiches](docs/images/liege.png) | ![Le même chapitre en thème sombre](docs/images/sombre.png) |
@@ -13,7 +15,8 @@ Il fonctionne entièrement hors ligne : ni compte, ni télémétrie, ni intellig
 ## Ce qu'il fait
 
 - **Écrire** : typographie française, notes de bas de page, correcteur d'orthographe, styles, mode focus, objectifs, abréviations, noms des personnages proposés à la frappe.
-- **Structurer** : classeur, tableau de liège, plan, synopsis, étiquettes, statuts, mots-clés, collections, recherche, plusieurs volets.
+- **Bâtir** : un plan où chaque scène du livre est une case, reliée aux autres par des flèches, avec ses personnages ; en colonnes si l'on veut, ou en récit d'une page.
+- **Structurer** : classeur, tableau de liège, liste, synopsis, étiquettes, statuts, mots-clés, collections, recherche, plusieurs volets.
 - **Relire et réviser** : versions de chaque document et comparaison, commentaires, passes de révision en couleurs, répétitions, écoute du texte.
 - **Importer** : Scrivener, DOCX, ODT, RTF, Markdown.
 - **Faire le livre** : DOCX, ODT, EPUB, PDF, page HTML, Markdown et texte.
@@ -27,7 +30,7 @@ Il faut une distribution Debian ou dérivée, sur un ordinateur 64 bits (amd64).
 Téléchargez le paquet `.deb` depuis la page « Releases » du dépôt, puis installez-le depuis le dossier où il se trouve :
 
 ```bash
-sudo apt install ./catulla_1.1.0_amd64.deb
+sudo apt install ./catulla_1.2.0_amd64.deb
 ```
 
 ## Apprendre

@@ -50,7 +50,7 @@
     await dors(120);
     await o.ensuite?.();
   };
-  const chapitres = { ecrire: ['ecrire', 16], relire: ['fiches', 12], livre: ['livre', 6] };
+  const chapitres = { ecrire: ['ecrire', 20], relire: ['fiches', 12], livre: ['livre', 6] };
   const quitter = () => $$('dialog').at(-1)?.dispatchEvent(new Event('fermer'));
 
   if (part !== 'manuel') await partie('accueil', async () => {
@@ -156,6 +156,37 @@
     });
     await etape('plan', () => touche('3', CT));
     await etape('texte', () => touche('1', CT));
+    await etape('schema', async () => {
+      $('#vue').click();
+      await dors(300);
+      await cliche('d-schema-menu');
+      $$('.menu button').find(b => b.textContent.startsWith('Plan')).click();
+      await attendre(() => $('.gr-bloc'));
+    }, { halo: () => $('#vue'), apres: true });
+    await etape('suite', async () => {
+      await clic($$('.gr-bloc')[1]);
+      await touche('Tab');
+      await dors(200);
+      vrai(!$('#didac .reussie'), 'didacticiel suite : une scène sans nom ne compte pas encore');
+      await taper('la valise rouge');
+      await touche('Return');
+    }, { halo: () => $('.gr-bloc'), cliche: true });
+    await etape('fleche', async () => {
+      const a = $('.gr-bloc.choisi .gr-tirer').getBoundingClientRect(), l = $$('.gr-bloc'),
+        k = l.findIndex(b => b.classList.contains('choisi')), c = l[k + 2] ?? l[k - 2], b = c.getBoundingClientRect();
+      const va = (e, t, x, y) => e.dispatchEvent(new PointerEvent(t, {
+        bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: 1, pointerId: 1, isPrimary: true
+      }));
+      va($('.gr-bloc.choisi .gr-tirer'), 'pointerdown', a.left + 5, a.top + 5);
+      va(document.body, 'pointermove', a.left + 40, a.top + 20);
+      va(document.body, 'pointermove', b.left + 40, b.top + 20);
+      va(document.body, 'pointerup', b.left + 40, b.top + 20);
+      await dors(300);
+    }, { halo: () => $('.gr-bloc.choisi .gr-tirer'), cliche: true });
+    await etape('retour', async () => {
+      await touche('b', CT | MA);
+      await dors(300);
+    }, { halo: () => $('#vue') });
   });
   await vaut('relire', 'fiches', async () => {
     await etape('alma', async () => {
@@ -342,7 +373,7 @@
     await touche('F1');
     await attendre(() => $('dialog.manuel'));
     const ch = () => $$('dialog.manuel nav button');
-    egal(ch().length, 20, 'manuel : ses chapitres et la liste des commandes');
+    egal(ch().length, 21, 'manuel : ses chapitres et la liste des commandes');
     let vides = 0;
     for (const n of ch().map(b => b.dataset.chap)) {
       $(`dialog.manuel nav [data-chap=${n}]`).click();

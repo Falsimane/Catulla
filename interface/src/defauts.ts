@@ -17,7 +17,9 @@ export interface EtatProjet {
   /** Passe de révision choisie, et si elle colore la frappe. */
   revision?: { passe: string; actif: boolean };
   /** Documents gardés à côté, avec leur hauteur si elle a été réglée. */
-  acote?: { id: string; h?: number }[]
+  acote?: { id: string; h?: number }[];
+  /** On a quitté le livre sur son plan, dessiné ou en récit. */
+  plan?: 'graphe' | 'recit'
 }
 export interface VoletPrefs {
   mode: 'texte' | 'liege' | 'plan';

@@ -34,6 +34,7 @@ pub fn effet(p: &Projet, e: Effet) -> Value {
         "arbre": e.arbre,
         "fiches": e.changes.iter().filter_map(|i| p.docs.get(i)).map(fiche).collect::<Vec<_>>(),
         "retires": e.retires,
+        "reglages": e.reglages,
         "annuler": e.annuler,
         "retablir": e.retablir,
         "nom": e.nom

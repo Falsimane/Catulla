@@ -26,6 +26,13 @@ const propres = (): string[] => {
   const l: unknown = S.P?.manifeste.reglages.noms;
   return Array.isArray(l) ? l.filter((x): x is string => typeof x === 'string') : [];
 };
+/** Les fiches de personnages, dans l'ordre du classeur. */
+export function personnages(): string[] {
+  const l = nommees().filter(f => estPersonnage(f.id)).map(f => f.id);
+  if (l.length < 2) return l;
+  const rang = new Map(A.aplatir(S.arbre).map((x, k): [string, number] => [x.id, k]));
+  return l.sort((x, y) => rang.get(x)! - rang.get(y)!);
+}
 let connus: string[] | null = null;
 quand('arbre', () => { connus = null; });
 /** Refaite seulement quand le classeur ou la liste a changé : la frappe lit une liste prête. */
@@ -61,7 +68,7 @@ export async function gererNoms(choisi: string) {
 
 // ——— Trouver un nom ———
 /** Une fiche de personnage : à côté des autres, d'après le modèle du projet s'il y en a un. */
-async function creerFiche(nom: string) {
+export function ficheNeuve(nom: string) {
   const id = uuid(),
     voisin = nommees().find(f => estPersonnage(f.id)),
     modele = modelesDoc().find(estPersonnage),
@@ -69,23 +76,29 @@ async function creerFiche(nom: string) {
       const m = fiches.get(i)?.modeleEnfants;
       return !!m && m === modele;
     }) ?? racines().recherche;
-  const e = await operer(() => {
-    const c = modele ? copier(modele, id, { titre: nom }) : {
-      noeud: { id },
-      nouveaux: [{
-        id,
-        champs: { genre: 'texte' as const, titre: nom, icone: 'personnage', inclureCompilation: false }
-      }]
-    };
-    return {
-      nom: 'creer',
-      arbre: A.inserer(S.arbre, { parent, rang: enfantsDe(parent).length }, [c.noeud]),
-      nouveaux: c.nouveaux
-    };
-  });
-  if (!e) return;
-  reveler(id);
-  avis(t('gn_fiche_faite', { n: nom, r: nomDe(parent)[0] }), 6000);
+  const c = modele ? copier(modele, id, { titre: nom }) : {
+    noeud: { id },
+    nouveaux: [{
+      id,
+      champs: { genre: 'texte' as const, titre: nom, icone: 'personnage', inclureCompilation: false }
+    }]
+  };
+  return {
+    id,
+    parent,
+    arbre: A.inserer(S.arbre, { parent, rang: enfantsDe(parent).length }, [c.noeud]),
+    nouveaux: c.nouveaux
+  };
+}
+async function creerFiche(nom: string) {
+  let f = { id: '', parent: '' };
+  if (!await operer(() => {
+    const { id, parent, arbre, nouveaux } = ficheNeuve(nom);
+    f = { id, parent };
+    return { nom: 'creer', arbre, nouveaux };
+  })) return;
+  reveler(f.id);
+  avis(t('gn_fiche_faite', { n: nom, r: nomDe(f.parent)[0] }), 6000);
 }
 /** `inserer` manque quand aucun texte n'est ouvert. */
 export async function trouverNom(inserer: ((x: string) => void) | null) {

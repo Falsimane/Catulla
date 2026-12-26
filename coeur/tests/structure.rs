@@ -410,3 +410,45 @@ fn fusion(p: &Projet, l: &[Uuid]) -> Operation {
     let n = |tout: bool| p.chercher("marée", &Options { tout, ..Default::default() }).unwrap().len();
     assert_eq!((n(false), n(true)), (500, 620));
 }
+/// Le plan du livre s'écrit avec la scène qu'il place : une opération, une annulation.
+#[test] fn plan_du_livre_annule_avec_le_reste() {
+    let b = banc();
+    let mut p = Projet::creer(&b.p, "R", b.l.clone()).unwrap();
+    let m = p.manifeste.racines.manuscrit;
+    let plan = |p: &Projet| p.manifeste.reglages.get("plan").cloned();
+    p.oublier_operations();
+    let id = Uuid::new_v4();
+    let mut a = p.manifeste.arbre.clone();
+    trouver(&mut a, m).unwrap().enfants.push(Noeud::feuille(id));
+    let un = json!({ "colonnes": [{ "id": "c1", "nom": "Acte I", "scenes": [id] }] });
+    let e = p.operer(Operation {
+        nom: "plan_scene".into(),
+        arbre: Some(a),
+        nouveaux: vec![Nouveau { id, copie_de: None, champs: o(json!({ "titre": "Le début" })) }],
+        reglages: o(json!({ "plan": un })),
+        ..Default::default()
+    }).unwrap();
+    assert_eq!(e.reglages, o(json!({ "plan": un })));
+    let deux = json!({ "colonnes": [] });
+    p.operer(Operation {
+        nom: "plan_lien".into(), reglages: o(json!({ "plan": deux })), ..Default::default()
+    }).unwrap();
+    assert_eq!(p.annuler("g").unwrap().unwrap().reglages["plan"], un);
+    let e = p.annuler("g").unwrap().unwrap();
+    assert!(e.reglages["plan"].is_null() && plan(&p).is_none() && !p.docs.contains_key(&id));
+    p.retablir("g").unwrap();
+    p.retablir("g").unwrap();
+    assert_eq!(plan(&p), Some(deux));
+    let mut p = rouvrir(&b, p);
+    assert_eq!(plan(&p), Some(json!({ "colonnes": [] })), "relu du disque");
+    // Changé depuis par une autre voie : l'annulation n'y touche pas.
+    p.operer(Operation { nom: "x".into(), reglages: o(json!({ "plan": un })), ..Default::default() }).unwrap();
+    p.regler(o(json!({ "plan": { "autre": 1 } }))).unwrap();
+    p.annuler("g").unwrap();
+    assert_eq!(plan(&p), Some(json!({ "autre": 1 })));
+    // Retirer la clé, puis revenir.
+    p.operer(Operation { nom: "x".into(), reglages: o(json!({ "plan": null })), ..Default::default() }).unwrap();
+    assert!(plan(&p).is_none());
+    p.annuler("g").unwrap();
+    assert_eq!(plan(&p), Some(json!({ "autre": 1 })));
+}

@@ -61,6 +61,7 @@ fn main() {
         documents::importer_media,
         documents::chercher,
         documents::presences,
+        documents::nommes,
         documents::citations,
         documents::renvois,
         documents::mots_outils,

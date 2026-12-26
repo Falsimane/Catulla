@@ -321,6 +321,7 @@ pub(crate) fn creer(cible: &Path, titre: &str, lieux: Lieux) -> Res<Projet> {
             c["p3"].to_string(): [610, 70], c["p4"].to_string(): [330, 230]
         } },
         "but": { "mots": 2500, "session": 250 },
+        "plan": plan(&c),
         "compilation": { "livre": { "sousTitre": "Nouvelle", "auteur": "Exemple de Catulla" }, "annexes": annexes }
     })))?;
     for p in &l {
@@ -341,6 +342,30 @@ pub(crate) fn creer(cible: &Path, titre: &str, lieux: Lieux) -> Res<Projet> {
     noms_propres(&pr, &["Catulla", "Morvan", "Kermeur", "Goff", "Tanguy", "Loïc", "Maryvonne", "ciré", "gazole"])?;
     pr.oublier_operations();
     Ok(pr)
+}
+/// Le plan du livre : trois actes, le fil des scènes, trois mots, une annonce, et Jeanne là où le texte ne la nomme pas.
+fn plan(c: &HashMap<&str, Uuid>) -> Value {
+    let actes: [(&str, &[&str]); 3] = [
+        ("Acte I", &["arrivee", "maison", "lettre", "eau"]),
+        ("Acte II", &["gardien", "onzieme", "buee", "cuisine", "bateau"]),
+        ("Acte III", &["marches", "matin", "trentedeux"])
+    ];
+    let suite: Vec<&str> = actes.iter().flat_map(|a| a.1.iter().copied()).collect();
+    let lien = |de: &str, vers: &str, mot: &str| json!({ "de": c[de], "vers": c[vers], "mot": mot });
+    let mut liens: Vec<Value> = suite.windows(2).map(|d| lien(d[0], d[1], match d[0] {
+        "lettre" | "bateau" => "donc",
+        "onzieme" => "mais",
+        _ => ""
+    })).collect();
+    liens.push(lien("lettre", "bateau", "annonce"));
+    let presents: Map<String, Value> = suite.iter()
+        .map(|s| (c[s].to_string(), json!({ c["jeanne"].to_string(): true })))
+        .collect();
+    let colonnes: Vec<Value> = actes.iter().enumerate().map(|(k, (nom, l))| {
+        let scenes: Vec<Uuid> = l.iter().map(|i| c[i]).collect();
+        json!({ "id": format!("acte-{}", k + 1), "nom": nom, "scenes": scenes })
+    }).collect();
+    json!({ "colonnes": colonnes, "liens": liens, "presents": presents })
 }
 fn noms_propres(pr: &Projet, l: &[&str]) -> Res<()> {
     Ok(fs::write(pr.racine.join("dictionnaire.txt"), l.join("\n") + "\n")?)

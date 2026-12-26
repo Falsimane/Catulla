@@ -34,7 +34,9 @@ import {
   voirMotCle, voirMot, chercher, chercherDans, elQ, fermerTrouver, finRecherche, q1, qProjet,
   trouver
 } from './trouver.ts';
-import { autre, deux, diviser, retenirProjet, suivreFiche, suivreLien, verrouiller } from './cloisons.ts';
+import {
+  allerPlan, autre, deux, diviser, planMontre, quitterPlan, retenirProjet, suivreFiche, suivreLien, verrouiller
+} from './cloisons.ts';
 import { commentaireSuivant, commenter, validerCommentaire } from './commentaires.ts';
 import { menuSurligner, renvoyer } from './flottante.ts';
 import { caracteres, entreesDate } from './insertions.ts';
@@ -178,6 +180,7 @@ export const C: Partial<Record<Cle, Cmd>> = {
   tout: { touche: 'Ctrl+A', faire: () => presse('SelectAll') },
   trouver: {
     touche: 'Ctrl+F', off: () => poste.actif?.vue === 'media', faire: () => {
+      if (poste.actif.vue === 'graphe') return poste.actif.graphe.chercher();
       if (poste.actif.vue !== 'texte') { poste.actif.affichage.viser(); return; }
       const s = ed().vue.state;
       if (!s.selection.empty) q1.value = s.doc.textBetween(s.selection.from, s.selection.to, ' ').slice(0, 100);
@@ -277,13 +280,22 @@ export const C: Partial<Record<Cle, Cmd>> = {
   v_texte: { touche: 'Ctrl+1', faire: () => poste.actif.regarder('texte'), coche: () => poste.actif.vue === 'texte' },
   v_liege: { touche: 'Ctrl+2', faire: () => poste.actif.regarder('liege'), coche: () => poste.actif.vue === 'liege' },
   v_plan: { touche: 'Ctrl+3', faire: () => poste.actif.regarder('plan'), coche: () => poste.actif.vue === 'plan' },
+  plan_livre: {
+    touche: 'Ctrl+Maj+B',
+    faire: () => planMontre() ? quitterPlan() : allerPlan(),
+    coche: () => !!planMontre()
+  },
   diviser_cote: { touche: 'Ctrl+Alt+V', faire: () => diviser('cote'), coche: () => prefs.division === 'cote' },
   diviser_dessous: { touche: 'Ctrl+Alt+H', faire: () => diviser('dessous'), coche: () => prefs.division === 'dessous' },
   un_volet: { touche: 'Ctrl+Alt+U', faire: () => diviser('non'), coche: () => prefs.division === 'non' },
   autre_volet: { touche: 'F6', faire: () => autre().focus(), off: () => prefs.division === 'non' },
   classeur: {
     touche: 'Ctrl+Alt+B',
-    faire: () => montrerClasseur(!prefs.classeurVisible),
+    faire: () => {
+      if (!planMontre()) { montrerClasseur(!prefs.classeurVisible); return; }
+      montrerClasseur(true);
+      return quitterPlan();
+    },
     coche: () => prefs.classeurVisible
   },
   inspecteur: {
@@ -725,11 +737,23 @@ const presse = (commande: string) => {
   void invoke('edition', { commande });
 };
 export const permis = (x: Cmd) => (S.P || x.hors) && !(x.ecrit && lecture()) && !(S.P && x.off?.());
+/** Commandes qui montrent le classeur, l'inspecteur ou un autre volet : depuis le plan, elles ouvrent d'abord la scène choisie. */
+const HORS_PLAN = new Set<Cle>([
+  'inspecteur', 'i_fiche', 'i_notes', 'instantanes', 'i_signets', 'diviser_cote', 'diviser_dessous', 'un_volet', 'autre_volet',
+  'ouvrir_autre', 'garder_cote', 'focus', 'espaces', 'espace_ecrire', 'espace_construire', 'espace_relire', 'espace_vous',
+  'garder_espace', 'reveler', 'chercher_projet', 'isoler_branche', 'classeur_entier', 'seuls_compiles', 'deplier', 'replier',
+  'replier_niveau', 'collection_nouvelle', 'nouveau_dossier', 'nouveau_haut', 'nouveau_trait', 'nouveau_modele', 'grouper',
+  'degrouper', 'reinitialiser'
+]);
 export const lancer = (c: string) => {
   const x = C[c as Cle];
   validerCommentaire();
-  if (x && permis(x)) temoigner(c);
-  if (x && permis(x)) void commande(x.faire).catch(e => avis(erreur(e), 8000));
+  if (!x || !permis(x)) return;
+  temoigner(c);
+  void commande(async () => {
+    if (HORS_PLAN.has(c as Cle) && planMontre()) await quitterPlan(true);
+    return x.faire();
+  }).catch(e => avis(erreur(e), 8000));
 };
 export const entreeDe = (c: string): Entree => {
   const x = C[c as Cle]!;

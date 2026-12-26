@@ -207,6 +207,10 @@ const seul = <T>(f: () => Promise<T>): Promise<T | null> => {
 };
 async function absorber(e: Effet) {
   S.arbre = e.arbre;
+  for (const [k, v] of Object.entries(e.reglages ?? {})) {
+    const r = S.P!.manifeste.reglages as Record<string, unknown>;
+    if (v === null) delete r[k]; else r[k] = v;
+  }
   S.annuler = e.annuler;
   S.retablir = e.retablir;
   for (const f of e.fiches) fiches.set(f.id, Object.assign(f, champs.get(f.id)));
@@ -288,8 +292,11 @@ export const poser = (f: () => A.Arbre | null, nom = 'deplacer') => operer(() =>
   const arbre = f();
   return arbre && { nom, arbre };
 });
-export const modifier = (ids: string[], c: (f: Fiche) => Champs, nom = 'modifier') => operer(() => {
-  const modifs = ids.filter(i => fiches.has(i)).map(i => ({ id: i, champs: c(fiches.get(i)!) }));
+/** `si` : seulement les fiches qui en ont besoin, au moment où l'opération se fait. */
+export const modifier = (
+  ids: string[], c: (f: Fiche) => Champs, nom = 'modifier', si: (f: Fiche) => boolean = () => true
+) => operer(() => {
+  const modifs = ids.filter(i => fiches.has(i) && si(fiches.get(i)!)).map(i => ({ id: i, champs: c(fiches.get(i)!) }));
   return modifs.length ? { nom, modifs } : null;
 });
 /** Mots de chaque document du manuscrit avec ses sous-documents. Un texte exclu de la compilation montre les siens sans les ajouter au-dessus. */

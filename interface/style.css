@@ -1670,3 +1670,216 @@ dialog.depart .chapitres i{width:18px;height:18px;flex:none;border-radius:50%;bo
 dialog.depart .chapitres .faite i{border:0;display:grid;place-items:center;background:var(--accent);color:var(--sur)}
 dialog.depart .chapitres span{flex:1}
 dialog.depart .chapitres small{color:var(--doux)}
+/* Plan du livre : seul dans la fenêtre */
+#vue{display:flex;align-items:center;gap:7px;height:34px;padding:0 8px;font-size:14px;color:var(--doux);flex:none}
+#vue svg:last-child{margin-left:-3px}
+#vue[data-plan=true]{color:var(--accent);font-weight:650}
+.en-plan #app.projet{grid-template:54px minmax(0,1fr) 12px/0 0 minmax(0,1fr) 0 0}
+.en-plan.barre #app.projet{grid-template-rows:82px minmax(0,1fr) 12px}
+.en-plan #app.projet :is(#classeur,#poignee,#poignee2,#cote,#pied,.cloison,.volet:not([data-vue=graphe]),#compiler,.sep),
+.en-plan #app.projet #bandeau>.droite>:not(.fenetre),
+.volet[data-vue=graphe]>:not(.surface) {
+  display:none;
+}
+.en-plan #app.projet #centre{margin:0 12px}
+.en-plan #centre>.volet[data-vue=graphe] {
+  flex:1 1 0!important; border-color:var(--trait)!important; box-shadow:var(--ombre)!important;
+}
+.gr-plan {
+  flex:1; display:flex; flex-direction:column; min-width:0; min-height:0; height:100%; background:var(--creux);
+  user-select:none; -webkit-user-select:none;
+}
+.gr-tete{position:relative;flex:none;height:48px;overflow:hidden}
+.gr-plan.recit .gr-tete{display:none}
+.gr-noms>div{position:absolute;top:9px;display:flex;align-items:center;max-width:100%}
+.gr-noms .nom {
+  min-width:0; height:32px; padding:0 7px; margin-left:-7px; border-radius:7px; font-size:16px; font-weight:700;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.gr-noms .nom:disabled{opacity:1}
+.gr-noms input {
+  height:32px; width:190px; min-width:0; margin-left:-11px; font-size:16px; font-weight:700; border-color:var(--accent);
+  background:var(--feuille);
+}
+.gr-noms .oter{padding:0;width:24px;height:24px;display:grid;place-items:center;flex:none;color:var(--doux);opacity:0}
+.gr-noms div:is(:hover,:focus-within) .oter{opacity:1}
+.gr-qui {
+  position:absolute; right:12px; top:7px; display:flex; align-items:center; gap:6px; height:34px; padding:0 14px;
+  border-radius:17px; background:var(--teinte); color:var(--accent); font-size:13.5px;
+}
+.gr-qui i{font-style:normal}
+.gr-qui.serree .avant{display:none}
+.gr-qui button{width:24px;height:24px;padding:0;display:grid;place-items:center;color:inherit}
+.gr-corps{position:relative;flex:1;min-height:0;display:flex}
+.gr-vue{flex:1;min-width:0;overflow:auto;outline:none;position:relative;cursor:grab}
+.gr-vue.saisie{cursor:grabbing}
+.gr-plan.recit .gr-vue{display:none}
+.gr-toile{position:relative;overflow:hidden}
+.gr-monde{position:absolute;left:0;top:0;transform-origin:0 0}
+.gr-monde>svg{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.gr-trait{position:absolute;top:0;bottom:0;width:calc(1px/var(--z,1));background:var(--fort);opacity:.7}
+.gr-fleche{color:var(--doux);transition:opacity .12s}
+.gr-fleche path{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.gr-fleche .prise{stroke:transparent;stroke-width:15;pointer-events:stroke;cursor:pointer}
+.gr-fleche .pointe{fill:currentColor;stroke-width:1}
+.gr-fleche.vive{color:var(--accent)}
+.gr-fleche.vive .trait{stroke-width:2.8}
+.gr-fleche.loin{opacity:.2}
+.gr-fil{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-dasharray:6 5}
+.gr-mot {
+  position:absolute; transform:translate(-50%,-50%); max-width:150px; padding:1px 6px; border:0; border-radius:6px;
+  background:var(--creux); color:var(--doux); font:italic 13px/18px var(--ui); white-space:nowrap; overflow:hidden;
+  text-overflow:ellipsis;
+}
+.gr-mot:is(:hover,.vive){color:var(--accent);background:var(--creux)}
+.gr-mot.loin{opacity:.3}
+.gr-place {
+  position:absolute; display:grid; place-items:center; border:1.5px dashed var(--fort); border-radius:11px;
+  color:var(--doux);
+}
+.gr-bloc {
+  position:absolute; border:1px solid var(--fort); border-radius:11px; background:var(--feuille);
+  box-shadow:var(--ombre); cursor:pointer; transition:opacity .12s;
+}
+:root[data-theme=sombre] .gr-bloc{background:var(--choisi)}
+.gr-titre {
+  height:54px; display:flex; align-items:center; justify-content:center; padding:0 9px; text-align:center;
+  font-size:14px; line-height:17px; font-weight:650; text-wrap:balance;
+}
+.gr-titre span {
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; overflow-wrap:anywhere;
+}
+.gr-bloc.sans-titre .gr-titre{font-weight:400}
+.gr-bloc.a-trouver{border-style:dashed;background:none;box-shadow:none}
+.gr-bloc.a-trouver .gr-titre{color:var(--doux);font-weight:400;font-style:italic}
+.gr-bloc ul {
+  list-style:none; margin:0 11px; padding:7px 0 9px;
+  border-top:1px solid color-mix(in srgb,var(--fort) 65%,transparent);
+}
+.gr-bloc li{height:20px}
+.gr-bloc li button {
+  display:flex; align-items:center; gap:7px; max-width:100%; height:20px; padding:0 6px 0 3px; margin-left:-3px;
+  border:0; border-radius:6px; font-size:13px; line-height:20px;
+}
+.gr-bloc li i{width:5px;height:5px;border-radius:50%;background:var(--accent);flex:none}
+.gr-bloc li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gr-bloc li .vu{background:var(--teinte);color:var(--accent);font-weight:650}
+.gr-bloc .autres button{padding-left:15px;color:var(--doux)}
+.gr-bloc:hover{border-color:var(--accent)}
+.gr-bloc.choisi{border-color:var(--accent);box-shadow:0 0 0 1.5px var(--accent);background:var(--teinte)}
+.gr-bloc.bout{border-color:var(--accent)}
+.gr-bloc.loin{opacity:.42}
+.gr-bloc.loin:hover{opacity:1}
+.gr-bloc.cible{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent)}
+.gr-vue .avant::before,.gr-vue .apres::before {
+  content:""; position:absolute; top:0; bottom:0; width:4px; border-radius:3px; background:var(--accent);
+}
+.gr-vue .avant::before{left:-13px}
+.gr-vue .apres::before{right:-13px}
+.gr-place.dans{border-color:var(--accent);background:var(--teinte)}
+.gr-tirer,.gr-gens {
+  position:absolute; width:24px; height:24px; padding:0; display:none; place-items:center; border-radius:50%;
+  background:var(--accent); color:var(--sur); transform:translate(-50%,-50%) scale(calc(1/var(--z,1))); z-index:2;
+}
+.gr-tirer{left:100%;top:27px;cursor:crosshair;touch-action:none}
+.gr-tirer::before {
+  content:""; width:7px; height:7px; border:solid; border-width:2px 2px 0 0; transform:translateX(-1px) rotate(45deg);
+}
+.gr-gens{left:50%;top:100%;background:var(--flottant);color:var(--accent);border:1px solid var(--accent)}
+:is(.gr-tirer,.gr-gens):hover{background:var(--accent);color:var(--sur);filter:brightness(1.1)}
+.gr-bloc:is(:hover,.choisi)>:is(.gr-tirer,.gr-gens){display:grid}
+.tire .gr-bloc>:is(.gr-tirer,.gr-gens){display:none}
+.gr-saisie {
+  position:absolute; z-index:4; transform-origin:0 0; resize:none; padding:8px; border:2px solid var(--accent);
+  border-radius:11px; background:var(--feuille); text-align:center; font-size:14px; line-height:17px; font-weight:650;
+  outline:none; overflow:hidden; user-select:text; -webkit-user-select:text;
+}
+.gr-saisie.attend{left:0;top:0;width:1px;height:1px;opacity:0}
+.gr-outil {
+  position:absolute; z-index:3; transform:translate(-50%,-13px); display:flex; flex-direction:column;
+  align-items:center; gap:5px; pointer-events:none;
+}
+.gr-outil.dessous{transform:translate(-50%,13px)}
+.gr-entre {
+  width:26px; height:26px; padding:0; display:grid; place-items:center; border-radius:50%; background:var(--accent);
+  color:var(--sur); pointer-events:auto;
+}
+.gr-entre:hover{background:var(--accent);filter:brightness(1.1)}
+.gr-modes{position:absolute;left:14px;bottom:14px}
+.gr-zoom {
+  position:absolute; right:14px; bottom:14px; display:flex; align-items:center; gap:1px; padding:3px; border-radius:9px;
+  background:var(--table);
+}
+.gr-zoom button {
+  height:28px; min-width:28px; padding:0 7px; display:grid; place-items:center; border-radius:6px; font-size:13px;
+  color:var(--doux); font-variant-numeric:tabular-nums;
+}
+.gr-plan.recit .gr-zoom,.gr-plan.recit .gr-note{display:none}
+.gr-bas {
+  position:absolute; left:50%; bottom:12px; transform:translateX(-50%); display:flex; flex-direction:column;
+  align-items:center; gap:7px; pointer-events:none;
+}
+.gr-bas>div{display:flex;gap:8px;pointer-events:auto}
+.gr-ajout {
+  height:38px; display:flex; align-items:center; gap:8px; padding:0 15px 0 12px; border-radius:10px;
+  background:var(--flottant); box-shadow:var(--ombre); font-size:14px; white-space:nowrap;
+}
+.gr-ajout svg{color:var(--accent)}
+.gr-note.vive{color:var(--accent);font-weight:650}
+.gr-note {
+  margin:0; padding:0 9px; border-radius:7px; background:color-mix(in srgb,var(--creux) 88%,transparent);
+  font-size:12.5px; line-height:18px; color:var(--doux); white-space:nowrap;
+}
+.gr-note:empty{display:none}
+.gr-debut {
+  position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:26px;
+  padding-bottom:40px;
+}
+.gr-debut>div{display:flex;align-items:center}
+.gr-debut label{display:flex;flex-direction:column;gap:8px;width:250px}
+.gr-debut label span{font-size:16px;font-weight:700}
+.gr-debut textarea {
+  height:84px; resize:none; padding:12px; border-radius:11px; background:var(--feuille); font-size:15px;
+  line-height:20px;
+}
+.gr-debut i{width:92px;height:2px;margin-top:32px;background:var(--doux);position:relative}
+.gr-debut i::after {
+  content:""; position:absolute; right:1px; top:-4px; width:8px; height:8px; border:solid var(--doux);
+  border-width:2px 2px 0 0; transform:rotate(45deg);
+}
+.gr-debut .fort{height:40px;padding:0 20px;font-size:14.5px}
+.gr-debut p{margin:-10px 0 0;color:var(--doux);font-size:13.5px}
+.volante.gr-lien{width:300px;padding:12px}
+.gr-lien p,.gr-presents p {
+  margin:0 0 9px; padding:0 3px; font-size:13.5px; font-weight:650; overflow:hidden; text-overflow:ellipsis;
+}
+.gr-dire{display:flex;gap:6px;margin-bottom:7px}
+.gr-dire input{flex:1;min-width:0}
+.gr-dire .bord{padding:0 10px;font-style:italic}
+.volante.gr-presents{width:270px;padding:12px}
+.gr-liste{max-height:min(46vh,380px);overflow:auto;margin:0 -4px 8px}
+.gr-liste .ligne{cursor:pointer}
+.gr-liste .ligne input{flex:none;padding:0}
+.gr-presents>input{width:100%}
+/* Le plan en récit */
+.gr-recit{display:none;flex:1;overflow:auto;outline:none;padding:0 24px 120px;user-select:text;-webkit-user-select:text}
+.gr-plan.recit .gr-recit{display:block}
+.gr-page{max-width:690px;margin:0 auto;padding:36px 0 0}
+.gr-page h1{margin:0 0 30px;font:400 34px/1.2 var(--lecture)}
+.gr-page h2{margin:44px 0 14px;font-size:16px;font-weight:700}
+.gr-page section{padding:13px 18px 12px;margin:0 -18px;border-radius:11px;border:1px solid transparent}
+.gr-page section:focus-within{background:var(--feuille);border-color:var(--trait)}
+.gr-page :is(.gr-quoi,section textarea) {
+  display:block; width:100%; padding:0; border:0; background:none; outline:none; border-radius:0;
+}
+.gr-page .gr-quoi{font-size:16px;font-weight:650;line-height:24px;text-overflow:ellipsis}
+.gr-page section textarea{margin-top:3px;resize:none;overflow:hidden;font:17px/1.55 var(--lecture)}
+.gr-suite{display:flex;flex-wrap:wrap;gap:2px 14px;margin:6px 0 0 -6px;font-size:13px}
+.gr-suite button{padding:2px 6px;color:var(--doux);text-align:left}
+.gr-suite .vide{opacity:0;order:1}
+.gr-page section:is(:hover,:focus-within) .vide{opacity:1}
+.gr-suite .loin{color:var(--accent)}
+.gr-donc{display:block;margin:2px 0 2px -7px;padding:1px 7px;color:var(--doux);font-style:italic;font-size:14px}
+@media (max-width:1000px){.gr-note{display:none}.gr-modes span{display:none}}
+/* Un avis ne couvre pas les gestes du plan. */
+.en-plan #avis{bottom:104px}

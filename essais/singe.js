@@ -1,9 +1,10 @@
 // Gestes au hasard, longtemps : après chacun, tous les mots du projet sont relus sur le disque. Aucun ne doit manquer, ni l'affichage mentir.
-// usage : PARTIE=GRAINE[:GESTES] essais/lancer.sh essais/singe.js   Une graine rejoue la même suite de gestes.
+// usage : PARTIE=GRAINE[:GESTES[:plan]] essais/lancer.sh essais/singe.js   Une graine rejoue la même suite de gestes. « plan » : surtout le plan.
 (async () => {
   const { K, A, S, planter, rac, para, dors, touche, fin, pret, invoke, vrai, note, $, $$ } = outils();
   await pret();
-  const [g, n] = (window.__partie || '1').split(':').map(Number), N = n || 250;
+  const [g, n] = (window.__partie || '1').split(':').map(Number),
+    N = n || 250, surtout = /:plan$/.test(window.__partie);
   let etat = g * 2654435761 >>> 0;
   const alea = k => {
     etat ^= etat << 13;
@@ -142,6 +143,52 @@
     style: [3, 'rien', async () => { await poserCurseur(40); await cmd(un(['citation', 'titre', 'corps', 'vers'])); }],
     ouvrir: [8, 'rien', async () => { await K.ouvrir(un([...ids(), rac().manuscrit])); }],
     volet: [3, 'rien', async () => { await cmd(un(['diviser_cote', 'diviser_dessous', 'un_volet', 'autre_volet'])); }],
+    plan: [surtout ? 90 : 8, 'rien', async () => {
+      const deja = K.actif().vue === 'graphe';
+      if (!deja) await cmd('plan_livre');
+      const v = K.actif();
+      if (v.vue !== 'graphe') return;
+      if (alea(6) === 0) $(`[data-mode=${v.graphe.mode === 'recit' ? 'graphe' : 'recit'}]`).click();
+      if (v.graphe.mode === 'recit') { if (alea(2)) $('[data-mode=graphe]').click(); else return; }
+      await dors(4);
+      const l = $$('.gr-bloc');
+      if (!l.length) return;
+      const b = un(l), i = b.dataset.id, c = un(l).dataset.id;
+      K.choisir(i);
+      S.contexte = 'vue';
+      $('.gr-vue').focus();
+      const quoi = un([
+        'scene', 'avancer', 'reculer', 'colonne', 'oter', 'nommer', 'jeter', 'fleche', 'fleche',
+        'delier', 'qui', 'zoom'
+      ]);
+      suite.push(quoi);
+      if (quoi === 'scene' && l.length < 40) { await touche('Tab'); await dors(20); await touche('Return'); }
+      if (quoi === 'avancer') await touche('Left', 4);
+      if (quoi === 'reculer') await touche('Right', 4);
+      if (quoi === 'colonne' && $$('.gr-noms .nom').length < 6) {
+        $('[data-c=colonne]').click();
+        await calme();
+        await touche('Return');
+      }
+      if (quoi === 'oter') un([...$$('.gr-noms .oter'), null])?.click();
+      if (quoi === 'nommer') { await touche('F2'); await dors(10); await touche('n'); await touche('Return'); }
+      if (quoi === 'jeter' && l.length > 3) await touche('Delete');
+      if (quoi === 'fleche') await v.graphe.relier(i, c);
+      if (quoi === 'delier') {
+        const f = un([...$$('.gr-fleche .prise'), null]);
+        f?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        await dors(10);
+        $('[data-c=delier]')?.click();
+      }
+      if (quoi === 'qui') $('[data-qui]')?.click();
+      if (quoi === 'zoom') await touche(un(['0', 'minus']), 4);
+      await calme();
+      $('.volante')?.querySelector('input')?.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true
+      }));
+      if (alea(3) === 0) await cmd('plan_livre');
+    }],
     vue: [4, 'rien', async () => { await cmd(un(['v_texte', 'v_liege', 'v_plan', 'v_texte'])); }],
     scinder: [6, 'scission', async () => {
       const e = await texte(), l = [];
@@ -224,6 +271,20 @@
               80
             ))} / ${JSON.stringify(x.slice(0, 80))}`;
         });
+      }
+      // Le plan montre toutes les scènes, dans l'ordre du livre, et aucune flèche dans le vide.
+      const w = K.actif();
+      if (w.vue === 'graphe' && w.el.isConnected) {
+        const l = w.graphe.ids(),
+          feuilles = A.descendants(A.trouver(S.arbre, rac().manuscrit)).filter(x => K.fiches.get(x)?.genre === 'texte'),
+          vu = l.filter(x => K.fiches.get(x)?.genre === 'texte');
+        if (vu.join() !== feuilles.join())
+          mal ||= `plan ≠ livre : ${vu.length} scènes montrées, ${feuilles.length} dans le livre`;
+        const e = w.graphe.mode === 'recit' ? $$('.gr-page section[data-id]') : $$('.gr-bloc');
+        if (e.map(x => x.dataset.id).join() !== l.join())
+          mal ||= `plan ≠ écran : ${e.length} montrées, ${l.length} attendues`;
+        if (w.graphe.mode !== 'recit' && w.graphe.d?.traits.some(x => !l.includes(x.de) || !l.includes(x.vers)))
+          mal ||= 'une flèche dans le vide';
       }
       const vus = A.aplatir(S.arbre).map(x => x.id);
       if (new Set(vus).size !== vus.length) mal ||= 'un document deux fois dans le classeur';

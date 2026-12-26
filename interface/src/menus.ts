@@ -47,7 +47,7 @@ export const MENUS: [Cle, Ligne[]][] = [
     ), '-', 'comm_suivant', 'comm_precedent', '-', 'prendre', 'prendre_nomme', 'prendre_selection', 'versions_projet'
   ]],
   ['m_projet', [
-    'reglages_projet', 'noms_livre', '-', 'objectifs', 'statistiques', 'historique', '-',
+    'plan_livre', '-', 'reglages_projet', 'noms_livre', '-', 'objectifs', 'statistiques', 'historique', '-',
     sm(
       'sm_classeur', 'deplier', 'replier', 'replier_niveau', '-', 'isoler_branche', 'seuls_compiles', 'classeur_entier'
     )

@@ -300,6 +300,27 @@ fn partie(o: &[u8], n: &str) -> Option<String> {
     assert!(l[0].extrait.starts_with("\u{1}Marthe Le Goff\u{2} attend"), "{}", l[0].extrait);
     let n = e.p.presences(&[marthe, a]);
     assert_eq!((n[&marthe], n[&a]), (2, 0), "une scène par texte, noms et liens compris");
+    let l = e.p.nommes(&[c, marthe], Some(&[]));
+    assert_eq!((l.len(), &l[&a]), (2, &vec![marthe]), "une scène qui ne nomme personne n’est pas rendue");
+    let prevue = e.doc(Genre::Texte, "", m, &[]);
+    let dit = json!({ "synopsis": "Marthe rentre." }).as_object().unwrap().clone();
+    e.p.operer(operations::Operation {
+        nom: "x".into(), modifs: vec![operations::Modif { id: prevue, champs: dit }], ..Default::default()
+    }).unwrap();
+    assert_eq!(
+        e.p.nommes(&[marthe], Some(&[]))[&prevue],
+        [marthe],
+        "le synopsis compte avant que la scène soit écrite"
+    );
+    assert!(!e.p.nommes(&[marthe], None).contains_key(&prevue));
+    let yves = e.doc(Genre::Texte, "Yves Kermeur", r, &[]);
+    let seul = e.doc(Genre::Texte, "", m, &[p("texte", "Yves ne dormait pas.")]);
+    assert!(!e.p.nommes(&[yves], Some(&[])).contains_key(&seul));
+    assert_eq!(
+        e.p.nommes(&[marthe, yves], Some(&["".into(), "Yves".into()]))[&seul],
+        [yves],
+        "le nom court suffit au plan"
+    );
     let vide = e.doc(Genre::Texte, "", r, &[]);
     assert!(e.p.citations(vide).unwrap().is_empty());
     let sauvage = e.doc(Genre::Texte, "(?:.*", r, &[]);

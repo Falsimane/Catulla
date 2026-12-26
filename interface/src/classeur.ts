@@ -84,8 +84,10 @@ const visibles = () => {
 let lignes: { id: string; cle: string; el: HTMLElement; n: HTMLElement }[] = [];
 const ecrireNb = (n: HTMLElement, v: string) => { if (n.textContent !== v) n.textContent = v; };
 const nb = (n?: number) => n ? n.toLocaleString('fr-FR') : '';
+/** Derrière le plan, le classeur ne se voit pas : il se refait quand on en sort (`cadrer`, `cloisons.ts`). */
+const derriere = () => document.body.classList.contains('en-plan');
 export function dessinerArbre() {
-  if (!S.P || elArbre.querySelector('input')) return;
+  if (!S.P || derriere() || elArbre.querySelector('input')) return;
   if (branche && (!fiches.has(branche) || dansCorbeille(branche))) branche = '';
   elBranche.hidden = !branche || elArbre.hidden;
   elCompiles.hidden = !livreSeul || elArbre.hidden;
@@ -157,7 +159,7 @@ function teinter() {
 }
 /** La sélection change : les lignes restent, sauf si un dossier s'est ouvert. */
 const marquer = () => {
-  if (!S.P) return;
+  if (!S.P || derriere()) return;
   const v = visibles();
   if (v.length !== lignes.length || v.some((x, i) => x.id !== lignes[i].id)) dessinerArbre(); else teinter();
 };

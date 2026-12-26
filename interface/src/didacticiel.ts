@@ -14,10 +14,12 @@ import { CHAPITRES, entree, ETAPES, rangDe } from './etapes.ts';
 import { pic } from './icones.ts';
 import { cote } from './inspecteur.ts';
 import { bouts, francais } from './manuel.ts';
+import { planMontre, quitterPlan } from './cloisons.ts';
 import { choisis, courant, ed, poste } from './poste.ts';
 import { garderPrefs, prefs } from './preferences.ts';
 import { estExercice, fermerProjet, installer } from './projets.ts';
 import { passes } from './revision.ts';
+import { trame } from './scenes.ts';
 import { erreur, t, type Cle } from './textes.ts';
 import { elRes, qProjet } from './trouver.ts';
 const T = (c: string) => t(c as Cle), dites = (c: string) => rendre(bouts(francais(T(c))));
@@ -51,6 +53,7 @@ const relever = () => ({
   italiques: marques('page', 'italique'),
   commentaires: marques('quai', 'commentaire'),
   passes: passes().length,
+  liens: S.P ? trame().liens.length : 0,
   but: S.P?.manifeste.reglages.but?.mots ?? 0,
   apparence: apparence(),
   fait: new Set<string>(),
@@ -80,6 +83,10 @@ const FAIT: Record<string, () => boolean> = {
   etiquette: () => [...fiches].some(([i, f]) => !!f.etiquette && f.etiquette !== depart.etiquettes.get(i)),
   plan: () => poste.actif.vue === 'plan',
   texte: () => enTexte(),
+  schema: () => !!planMontre(),
+  suite: () => !!planMontre() && neuf(() => true),
+  fleche: () => !!planMontre() && trame().liens.length > depart.liens,
+  retour: () => enTexte(),
   alma: () => courant() === doc('alma') && panneau('fiche'),
   modele: () => neuf(i => enfantsDe(doc('personnages')).includes(i)),
   noms: () => combien(texte('page'), /\bAlma\b/g) > combien(depart.page, /\bAlma\b/g),
@@ -120,7 +127,7 @@ const ligne = (i: string) => [i, ...A.ancetres(S.arbre, i).reverse()].map(x => v
 )).find(Boolean) ?? null;
 /** Le chemin d'une commande : dans un menu ouvert, sa ligne ou celle du sous-menu qui y mène ; sinon son bouton, sinon le bouton du menu. */
 function commande(c: string): Element | null {
-  const noms = [...lieuDe(c).split(' › '), t(c as Cle)].reverse(),
+  const noms = [...lieuDe(c).split(' › '), t(c as Cle), ...(c === 'plan_livre' ? [t('vue_plan')] : [])].reverse(),
     l = [...document.querySelectorAll('.menu button')],
     nom = (b: Element) => b.querySelector('span')?.firstChild?.textContent;
   if (l.length) return noms.map(n => l.find(b => nom(b) === n)).find(Boolean) ?? null;
@@ -131,6 +138,9 @@ function commande(c: string): Element | null {
 function cible(): Element | null {
   const e = ETAPES[rang], boite = [...document.querySelectorAll('dialog[open]')].at(-1);
   if (boite) return DANS_BOITE[e.id] ? visible(document.querySelector(DANS_BOITE[e.id])) : null;
+  // Tant que le plan est à l'écran, le reste est derrière lui.
+  if (planMontre() && !['suite', 'fleche'].includes(e.id))
+    return visible(document.querySelector('.menu') ?? document.querySelector('#vue'));
   if (e.doc && courant() !== doc(e.doc)) return ligne(doc(e.doc));
   if (e.id === 'jeter' && depart.vu) return choisis()[0] === doc('trop') ? commande('restaurer') : ligne(doc('trop'));
   if (e.sel && doc(e.sel)) { if (!e.cmd || choisis()[0] !== doc(e.sel)) return ligne(doc(e.sel)); }
@@ -159,6 +169,7 @@ function placer(vise: DOMRect | null) {
       genes.push([new DOMRect(p.left - 40, p.top - 20, 80, p.bottom - p.top + 40), 40]);
     }
     ajouter('#bulle', 60);
+    ajouter('.gr-bas button,.gr-zoom', 20);
     if (!cote.hidden) genes.push([cote.getBoundingClientRect(), 5]);
   }
   ajouter('.menu', 60);
@@ -286,6 +297,7 @@ async function commencer(etape: string, aNeuf: boolean) {
   if (aNeuf) prefs.didacticiel.faites = [];
   prefs.didacticiel.reduite = false;
   montrerClasseur(true);
+  if (planMontre()) await quitterPlan();
   if (enTexte() || poste.actif.vue === 'liege' || poste.actif.vue === 'plan') await poste.actif.regarder('texte');
   // Tout est déplié : ce petit projet tient à l'écran, et chaque étape montre une ligne précise.
   for (const [i, f] of fiches) if (f.genre === 'dossier' && !dansCorbeille(i)) S.ouverts.add(i);

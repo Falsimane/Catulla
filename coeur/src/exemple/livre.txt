@@ -237,7 +237,7 @@ synopsis: Sept pages courtes : ce que ce projet montre, et où le regarder.
 
 Ce livre est terminé, et presque toutes les fonctions de Catulla y ont servi. Ces pages disent où les voir. Rien de ce que vous ferez ici ne touche à vos vrais livres : ouvrez, déplacez, effacez.
 1. [Le classeur et les scènes](v1)
-2. [Le liège et le plan](v2)
+2. [Le plan, le liège et la liste](v2)
 3. [Les personnages et la recherche](v3)
 4. [Commentaires, couleurs et versions](v4)
 5. [Retrouver et rassembler](v5)
@@ -256,12 +256,13 @@ Ouvrez [La lettre](lettre) : l'écriture d'Yves a son propre style, « Cahier »
 Dans [La maison basse](maison), une note de bas de page et une phrase en latin, que le correcteur laisse tranquille.
 Dans la Corbeille, une scène écartée. Clic droit, **Remettre à sa place** : elle revient d'où elle venait.
 
-=== v2 texte 2 2. Le liège et le plan
-synopsis: Le livre vu de haut, en cartes ou en liste.
+=== v2 texte 2 2. Le plan, le liège et la liste
+synopsis: Le livre vu de haut : en cases reliées, en cartes ou en liste.
 
+En haut à gauche, le bouton **Classeur** mène au **Plan** : les douze scènes, en trois actes, avec les flèches de l'une à l'autre et les personnages de chacune. Cliquez sur « Yves » : ses trois scènes restent seules en vue. **Récit**, en bas, raconte la même chose en une page.
 Choisissez le Manuscrit ou un chapitre, puis **Tableau de liège** : chaque scène devient une carte, avec son résumé. Faites-en glisser une, le livre suit.
 Le bouton Affichage, en haut du volet, montre ou cache les pastilles, les numéros, les images et l'avancement. Il range aussi les cartes en colonnes : par étiquette, on voit d'un coup d'œil quand Yves disparaît du livre.
-**Plan** montre la même chose en liste, avec les mots et les statuts. Le bouton Affichage y ajoute d'autres colonnes, dont deux propres à ce projet : le point de vue, et la date du récit.
+**Liste** montre les mêmes scènes ligne à ligne, avec les mots et les statuts. Le bouton Affichage y ajoute d'autres colonnes, dont deux propres à ce projet : le point de vue, et la date du récit.
 ## À regarder
 Le dossier [Pistes](pistes), en tableau libre : bouton Affichage, puis « Librement ». Les cartes restent où on les pose.
 

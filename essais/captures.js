@@ -28,6 +28,12 @@
   await cliche('ecrire');
   await voir('La marée basse', 'liege');
   await cliche('liege');
+  K.lancer('plan_livre');
+  await attendre(() => $('.gr-bloc'));
+  await dors(900);
+  await cliche('plan');
+  K.lancer('plan_livre');
+  await attendre(() => !$('.en-plan'));
   K.lancer('compiler');
   await attendre(() => $('dialog.compiler'));
   $('[data-sortie=pdf] input').click();

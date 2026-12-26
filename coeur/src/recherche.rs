@@ -71,31 +71,36 @@ impl Projet {
     }
     /// Dans combien de textes du manuscrit paraît chacune de ces fiches. Chaque texte n'est lu qu'une fois.
     pub fn presences(&self, ids: &[Uuid]) -> BTreeMap<Uuid, usize> {
+        let mut n: BTreeMap<Uuid, usize> = ids.iter().filter(|i| self.docs.contains_key(i)).map(|i| (*i, 0)).collect();
+        for i in self.nommes(ids, None).into_values().flatten() { *n.get_mut(&i).unwrap() += 1; }
+        n
+    }
+    /// Pour chaque document du manuscrit, les fiches qu'il nomme, dans l'ordre demandé. Le plan donne aussi le nom court de chacune (« Yves »
+    /// pour « Yves Kermeur ») ; pour lui, le synopsis compte, avant même que la scène soit écrite.
+    pub fn nommes(&self, ids: &[Uuid], courts: Option<&[String]>) -> BTreeMap<Uuid, Vec<Uuid>> {
+        let court = |k: usize| courts.and_then(|c| c.get(k)).map_or("", |c| c.as_str());
         let quoi: Vec<(Uuid, Option<regex::Regex>, String)> = ids.iter()
-            .filter_map(|i| self.docs.get(i))
-            .map(|d| (d.id, cherche_fiche(d), format!("catulla:{}", d.id)))
+            .enumerate()
+            .filter_map(|(k, i)| Some((k, self.docs.get(i)?)))
+            .map(|(k, d)| (d.id, cherche_fiche(d, court(k)), format!("catulla:{}", d.id)))
             .collect();
-        let mut n: BTreeMap<Uuid, usize> = quoi.iter().map(|q| (q.0, 0)).collect();
         let mut lus = vec![];
         if let Some(m) = self.manifeste.arbre.iter().find(
             |n| n.id == self.manifeste.racines.manuscrit
         ) { m.ids(&mut lus) }
-        for d in lus.iter().filter_map(|i| self.docs.get(i)) {
-            let t = texte_blocs(&d.contenu);
-            for (id, re, vise) in &quoi {
-                if *id != d.id && (re.as_ref()
-                        .is_some_and(|r| r.is_match(&t)) || d.contenu
-                        .iter()
-                        .any(|b| liens(b, vise) > 0)) {
-                            *n.get_mut(id).unwrap() += 1;
-                        }
-            }
-        }
-        n
+        lus.iter().filter_map(|i| self.docs.get(i)).filter_map(|d| {
+            let mut t = texte_blocs(&d.contenu);
+            if courts.is_some() { t.push('\n'); t.push_str(&d.synopsis); }
+            let l: Vec<Uuid> = quoi.iter().filter(|(id, re, vise)| *id != d.id && (re.as_ref()
+                    .is_some_and(|r| r.is_match(&t)) || d.contenu.iter().any(|b| liens(b, vise) > 0)))
+                .map(|q| q.0)
+                .collect();
+            (!l.is_empty()).then_some((d.id, l))
+        }).collect()
     }
     /// Où le manuscrit parle d'une fiche : par son titre, ses autres noms, ou un lien vers elle. Dans l'ordre du livre ; majuscules respectées, « Rose » n'est pas « rose ».
     pub fn citations(&self, id: Uuid) -> Res<Vec<Citation>> {
-        let re = cherche_fiche(self.doc(id)?); let vise = format!("catulla:{id}");
+        let re = cherche_fiche(self.doc(id)?, ""); let vise = format!("catulla:{id}");
         let mut ids = vec![];
         if let Some(n) = self.manifeste.arbre.iter().find(
             |n| n.id == self.manifeste.racines.manuscrit
@@ -141,8 +146,8 @@ impl Projet {
     }
 }
 /// Le titre d'une fiche et ses autres noms, en mots entiers, quelle que soit l'apostrophe. Rien si elle n'a pas de nom.
-fn cherche_fiche(d: &Document) -> Option<regex::Regex> {
-    let mut noms: Vec<String> = std::iter::once(d.titre.as_str()).chain(d.autres_noms.split([',', ';', '\n']))
+fn cherche_fiche(d: &Document, court: &str) -> Option<regex::Regex> {
+    let mut noms: Vec<String> = std::iter::once(d.titre.as_str()).chain(d.autres_noms.split([',', ';', '\n'])).chain([court])
         .map(|n| n.trim().to_string())
         .filter(|n| n.chars().filter(|c| c.is_alphanumeric()).count() > 1)
         .collect();

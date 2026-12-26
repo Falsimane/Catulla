@@ -42,6 +42,7 @@ const DEPART = ['nouveau_texte', 'nouveau_dossier', 'compiler', 'objectifs', 'st
     v_texte: 'texte',
     v_liege: 'liege',
     v_plan: 'plan',
+    plan_livre: 'graphe',
     diviser_cote: 'diviser',
     diviser_dessous: 'diviser',
     classeur: 'classeur',

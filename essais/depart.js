@@ -13,6 +13,31 @@
       K.prefs
     );
   }
+  if (cas === 'fermer-plan') {
+    // Deux volets, puis le plan par-dessus, puis quitter.
+    await K.invoke('essai_dialogue', { reponse: `${window.__dossier}/Le dernier feu.catulla` });
+    await K.lancer('projet_exemple');
+    await attendre(() => K.etat().P && $('#arbre'));
+    await dors(400);
+    await K.lancer('diviser_cote');
+    await dors(500);
+    await K.lancer('plan_livre');
+    vrai(await attendre(() => $('.gr-bloc')), 'PLA-08 le plan avant de quitter');
+    await dors(500);
+    await K.lancer('quitter');
+    return;
+  }
+  if (cas === 'rouvrir-plan') {
+    $('#accueil .rec').click();
+    vrai(await attendre(() => K.etat().P && $('.gr-bloc')), 'PLA-08 Catulla relancé : le livre se rouvre sur son plan');
+    vrai(document.querySelectorAll('.gr-bloc').length === 12, 'PLA-08 avec toutes ses scènes');
+    K.lancer('plan_livre');
+    vrai(
+      await attendre(() => !document.body.classList.contains('en-plan') && K.volets.length === 2
+        && K.volets.every(v => v.el.offsetParent) && $('#arbre .ligne')?.offsetParent),
+      'PLA-08 et derrière lui, le classeur et les deux volets'
+    );
+  }
   if (cas === 'fermer') {
     // Le geste d'un vrai utilisateur : deux volets, puis quitter.
     await K.invoke('essai_dialogue', { reponse: `${window.__dossier}/Le dernier feu.catulla` });

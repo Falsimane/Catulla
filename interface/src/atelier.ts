@@ -17,7 +17,9 @@ import { elColl, elListe, montrerCollection } from './collections.ts';
 import { elArbre, elBranche, elCompiles, menuClasseur, reveler } from './classeur.ts';
 import { boutonsFenetre, rond } from './fenetre.ts';
 import { base, ouvrirProjet } from './projets.ts';
-import { autre, centre, diviser, hoteVolet, retenirProjet, suivreLien } from './cloisons.ts';
+import {
+  allerPlan, autre, centre, diviser, hoteVolet, planMontre, quitterPlan, retenirProjet, suivreLien
+} from './cloisons.ts';
 import { ouvrir } from './structurer.ts';
 import { boutonEspace } from './espaces.ts';
 import { cote } from './inspecteur.ts';
@@ -78,7 +80,44 @@ export const rondDe = (c: Cle, i: Trace) => {
   b.dataset.aide = c;
   return b;
 },
-  bClasseur = rondDe('classeur', 'classeur'), bInspecteur = rondDe('inspecteur', 'inspecteur');
+  bInspecteur = rondDe('inspecteur', 'inspecteur');
+/** Écrire ou bâtir : le classeur et ses volets, ou le plan du livre, seul dans la fenêtre. */
+const bVue = h('button', {
+  id: 'vue', type: 'button', 'data-aide': 'plan_livre', 'aria-haspopup': 'true', onclick: () => {
+    const r = bVue.getBoundingClientRect(), p = !!planMontre();
+    menu(r.left, r.bottom + 4, [
+      {
+        nom: t('vue_classeur'), dessin: pic('classeur', 16), coche: !p && prefs.classeurVisible, faire: () => {
+          montrerClasseur(true);
+          void quitterPlan();
+        }
+      },
+      {
+        nom: t('vue_plan'),
+        dessin: pic('graphe', 16),
+        touche: C.plan_livre!.touche,
+        coche: p,
+        faire: () => void allerPlan()
+      },
+      '-',
+      {
+        nom: t('vue_sans'), touche: C.classeur!.touche, off: p || !prefs.classeurVisible,
+        faire: () => montrerClasseur(false)
+      }
+    ]);
+  }
+});
+export function accorderVue() {
+  const p = !!planMontre(), etat = String(p);
+  if (bVue.dataset.plan === etat) return;
+  bVue.dataset.plan = etat;
+  bVue.title = t('vue_aide');
+  bVue.replaceChildren(
+    pic(p ? 'graphe' : 'classeur', 18),
+    h('span', {}, t(p ? 'vue_plan' : 'vue_classeur')),
+    pic('bas', 14)
+  );
+}
 /** Commandes dont le nom répond : celles que l'on peut lancer ici d'abord. */
 function commandesTrouvees(q: string): Entree[] {
   const l = classer(
@@ -169,7 +208,7 @@ export function atelier() {
     id: 'bandeau',
     class: 'bandeau',
     role: 'toolbar'
-  }, h('div', {}, bMenu, bClasseur, bProjet, elEtat), h('button', {
+  }, h('div', {}, bMenu, bVue, bProjet, elEtat), h('button', {
     id: 'agir',
     'data-c': 'aller_a',
     title: aide('aller_a'),
@@ -191,6 +230,7 @@ export function atelier() {
     if (x.ariaLabel) x.ariaLabel = x.title;
   }
   app.classList.add('projet');
+  accorderVue();
   nommerProjet();
   montrerClasseur(prefs.classeurVisible);
   trouver.hidden = true;

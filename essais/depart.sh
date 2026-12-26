@@ -12,6 +12,7 @@ voir() { # NOM [préférences] : une session neuve, ou celle du dossier W/NOM si
 CATULLA_DEPART_MANQUE=1 voir secours '{"apparence":3,"division":"cote","recents":["/absent.catulla"],"abrev":[["qqn","quelqu’un"]]}' || ko=1
 suivi='{"suivi":true,"mode":"liege"}'
 voir fermer && voir rouvrir '' fermer || ko=1
+voir fermer-plan && voir rouvrir-plan '' fermer-plan || ko=1
 P=()
 essai() { voir "$1" "$2" & P+=($!); [ ${#P[@]} -ge 4 ] && attends; }
 attends() { for p in "${P[@]}"; do wait "$p" || ko=1; done; P=(); }

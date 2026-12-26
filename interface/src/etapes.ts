@@ -35,7 +35,11 @@ export const CHAPITRES: { id: string; manuel: string; etapes: Etape[] }[] = [
       { id: 'synopsis', sel: '.liege .fiche textarea' },
       { id: 'etiquette', cmd: 'etiqueter' },
       { id: 'plan', cmd: 'v_plan' },
-      { id: 'texte', cmd: 'v_texte' }
+      { id: 'texte', cmd: 'v_texte' },
+      { id: 'schema', cmd: 'plan_livre' },
+      { id: 'suite', sel: '.gr-bloc' },
+      { id: 'fleche', sel: '.gr-bloc.choisi .gr-tirer' },
+      { id: 'retour', cmd: 'plan_livre' }
     ]
   },
   {

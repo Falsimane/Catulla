@@ -14,7 +14,7 @@ import { styleCourant } from './greffons.ts';
 import { accorderEspace } from './espaces.ts';
 import { pic } from './icones.ts';
 import { texteObjectif } from './plan.ts';
-import { bClasseur, bInspecteur } from './atelier.ts';
+import { bInspecteur } from './atelier.ts';
 import { cote } from './inspecteur.ts';
 
 // ——— Séance et pied ———
@@ -139,14 +139,14 @@ export const pied = () => {
       elZoom.textContent = Math.round(prefs.zoom * 100) + '\u00a0%';
       montrerStyle();
       elStyle.disabled = !txt;
-      for (const [b, oui] of [[bClasseur, prefs.classeurVisible], [bInspecteur, !cote.hidden]] as const)
-        b.setAttribute('aria-pressed', String(oui));
+      bInspecteur.setAttribute('aria-pressed', String(!cote.hidden));
     });
   });
 };
 quand('pied', pied); remplirStyles(); quandStyles(remplirStyles);
 export function zoomer(s: number) {
   if (poste.actif.vue === 'media') { poste.actif.media.zoomer(s); return; }
+  if (poste.actif.vue === 'graphe') { poste.actif.graphe.zoomer(s); return; }
   prefs.zoom = s ? Math.min(3, Math.max(.5, Math.round((prefs.zoom + s * .1) * 10) / 10)) : 1;
   void appliquer();
   volets.forEach(v => v.mesurer());

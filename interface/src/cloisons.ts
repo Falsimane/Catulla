@@ -1,13 +1,13 @@
 // Un ou deux volets, leurs verrous, leur mémoire, et les dispositions de l'espace de travail.
 import { type Division, garderPrefs, prefs } from './preferences.ts';
-import { type HoteVolet, type Mode, Volet } from './volet.ts';
+import { type Etape, type HoteVolet, Volet } from './volet.ts';
 import { courant, poste, volets } from './poste.ts';
 import { avis, h } from './dom.ts';
 import { erreur, t } from './textes.ts';
 import {
-  attendreOperations,
-  annulerOp, change, dansCorbeille, dire, estTrait, fiches, fixes, groupe, lecture, nomDe, noter,
-  opApres, opAvant, poser, quand, retablirOp, S, sales, valeur
+  aEcrire, attendreOperations,
+  annulerOp, change, dansCorbeille, dire, enregistrer, estTrait, fiches, fixes, groupe, lecture, nomDe, noter,
+  opApres, opAvant, poser, quand, racines, retablirOp, S, sales, valeur
 } from './etat.ts';
 import { ouvrir } from './structurer.ts';
 import type { Hote } from './editeur.ts';
@@ -19,8 +19,9 @@ import { ecrit, pied } from './pied.ts';
 import { cote, fermerInsp, montrerOnglet, suivreInsp } from './inspecteur.ts';
 import { suivreSelection } from './flottante.ts';
 import * as A from './arbre.ts';
-import { allerDoc, menuEditeur, montrerClasseur } from './atelier.ts';
-import { fermerTrouver } from './trouver.ts';
+import { accorderVue, allerDoc, menuEditeur, montrerClasseur } from './atelier.ts';
+import { fermerTrouver, finRecherche } from './trouver.ts';
+import { fermerBulle } from './notes.ts';
 import { dessinerArbre } from './classeur.ts';
 import { veiller } from './ecouter.ts';
 import { nomsDuLivre } from './repertoire.ts';
@@ -141,7 +142,7 @@ export async function suivreLien(href: string, dansAutre = false) {
   await allerDoc(d, dansAutre, '');
 }
 /** Un dossier rouvre dans la vue où on l'a regardé en dernier ; les autres suivent la vue en cours. */
-function regardDe(id: string, m?: Mode): Mode | undefined {
+function regardDe(id: string, m?: Regard): Regard | undefined {
   const e = prefs.projets[S.P!.chemin] ??= {};
   if (m && e.vues?.[id] !== m) {
     e.vues = Object.fromEntries(Object.entries({ ...e.vues, [id]: m }).filter(([i]) => fiches.has(i)));
@@ -163,6 +164,12 @@ export const hoteVolet: HoteVolet = {
   lancer: c => lancer(c),
   entree: c => entreeDe(c),
   ouvrir: (ids, dans) => ouvrir(ids, dans ? { volet: dans } : {}),
+  aller: i => allerDoc(i, false, ''),
+  cadrer: () => {
+    const l = document.body.classList, avant = l.contains('en-plan');
+    if (avant && !l.toggle('en-plan', !!planMontre())) dessinerArbre(); else l.toggle('en-plan', !!planMontre());
+    accorderVue();
+  },
   verrouiller,
   regardDe,
   pousser: s => { const l = [...S.choix]; void poser(() => A.pousser(S.arbre, l, s, fixes())); },
@@ -282,20 +289,67 @@ export async function disposer(d: Disposition) {
   redessiner();
   retenirProjet();
 }
+// ——— Le plan du livre ———
+/** Il occupe toute la fenêtre : un seul volet le montre à la fois. */
+export const planMontre = () => volets.find(v => v.vue === 'graphe');
+export async function allerPlan(mode?: 'graphe' | 'recit') {
+  if (!S.P) return;
+  const v = planMontre() ?? accueillant(poste.actif), c = courant();
+  if (!v) return;
+  if (aEcrire()) void enregistrer();
+  fermerBulle(false);
+  finRecherche();
+  fermerTrouver(false);
+  hoteVolet.activer(v);
+  if (mode) v.graphe.mode = mode;
+  await v.graphe.ouvrir();
+  if (!S.P) return;
+  await v.ouvrir([racines().manuscrit], { mode: 'graphe' });
+  // La scène que l'on écrivait est celle que le plan montre d'abord.
+  const la = v.ordre().includes(c);
+  S.choix = new Set(la ? [c] : []);
+  S.ancre = la ? c : '';
+  S.contexte = 'vue';
+  dire('choix', 'courant', 'pied');
+  v.focus();
+  v.graphe.suivre();
+  retenirProjet();
+}
+const horsPlan = (e: Etape) => e.mode !== 'graphe' && e.sel.some(i => fiches.has(i) && !dansCorbeille(i));
+/** Revient où l'on était ; `scene` : ouvre plutôt la scène choisie, pour une commande qui la concerne. */
+export async function quitterPlan(scene = false) {
+  const v = planMontre();
+  if (!v) return;
+  if (scene && S.choix.has(S.ancre) && v.ordre().includes(S.ancre)) { await allerDoc(S.ancre, false, ''); return; }
+  const e = v.passe.findLast(horsPlan), d = racines().manuscrit;
+  if (e) v.passe.splice(v.passe.lastIndexOf(e)); else v.passe = [];
+  await v.ouvrir(e?.sel ?? [A.fils(S.arbre, d).find(n => !estTrait(n.id))?.id ?? d], {
+    histoire: false, ...(e ? { mode: e.mode, curseur: e.curseur, isole: e.isole } : {})
+  });
+  S.choix = new Set(v.sel);
+  S.ancre = v.sel[0];
+  dire('choix', 'courant', 'pied');
+  v.focus();
+  retenirProjet();
+}
 export const autre = () => volets[prefs.division === 'non' ? 0 : 1 - poste.actif.rang];
 export function retenirProjet() {
   if (!S.P || !poste.actif) return;
   const c = S.P.chemin;
   prefs.projets[c] = {
     ...prefs.projets[c], actif: poste.actif.rang, ouverts: [...S.ouverts], volets: volets.map(v => {
-      const u = v.vue === 'texte' && v.ed.ids.length ? v.ed.curseur() : null;
+      // Derrière le plan, chaque volet garde sa place.
+      const { sel, curseur: u, isole } = v.vue === 'graphe' ? v.passe.findLast(horsPlan) ?? {
+        ...v.ici(),
+        sel: []
+      } : v.ici();
       return {
-        sel: v.sel,
+        sel,
         ...(u ? { doc: u.doc, pos: u.pos } : {}),
-        ...(v.isole ? { isole: v.isole } : {}),
+        ...(isole ? { isole } : {}),
         ...(v.verrou ? { verrou: true } : {})
       };
-    })
+    }), plan: planMontre()?.graphe.mode
   };
   garderPrefs();
 }

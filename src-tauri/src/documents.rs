@@ -75,6 +75,10 @@ fn lu<'a>(a: &'a App) -> RwLockReadGuard<'a, Option<Ortho>> { a.ortho.read().unw
 #[tauri::command(async)] pub fn presences(a: S, ids: Vec<Uuid>) -> Res<BTreeMap<Uuid, usize>> {
     a.avec(|p| Ok(p.presences(&ids)))
 }
+/// Qui paraît dans chaque scène, d'après son texte et son synopsis.
+#[tauri::command(async)] pub fn nommes(a: S, ids: Vec<Uuid>, courts: Vec<String>) -> Res<BTreeMap<Uuid, Vec<Uuid>>> {
+    a.avec(|p| Ok(p.nommes(&ids, Some(&courts))))
+}
 #[tauri::command(async)] pub fn citations(a: S, id: Uuid) -> Res<Vec<Citation>> { a.avec(|p| p.citations(id)) }
 /// Documents qui mènent à celui-ci, par un lien ou un signet.
 #[tauri::command(async)] pub fn renvois(a: S, id: Uuid) -> Res<Vec<Renvoi>> { a.avec(|p| Ok(p.renvois(id))) }

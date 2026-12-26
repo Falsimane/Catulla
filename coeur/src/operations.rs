@@ -26,7 +26,11 @@ pub struct Operation {
     pub instantanes: Vec<(Uuid, Uuid)>,
     /// Titre de l'instantané à prendre avant de modifier chaque document.
     pub instantane_avant: Option<String>,
+    /// Réglages du projet changés avec le reste : le plan du livre. `null` retire la clé.
+    pub reglages: Map<String, Value>,
 }
+#[derive(Clone)]
+struct Reglage { cle: String, avant: Option<Value>, apres: Option<Value> }
 #[derive(Clone)]
 struct Changement { avant: Option<Document>, apres: Document }
 #[derive(Clone)]
@@ -37,13 +41,16 @@ pub struct Etape {
     arbre_avant: Vec<Noeud>,
     arbre_apres: Vec<Noeud>,
     docs: Vec<Changement>,
-    copies: Vec<Copie>
+    copies: Vec<Copie>,
+    reglages: Vec<Reglage>
 }
 #[derive(Serialize, Debug, Default)]
 pub struct Effet {
     pub arbre: Vec<Noeud>,
     pub changes: Vec<Uuid>,
     pub retires: Vec<Uuid>,
+    /// Réglages que l'opération touche, tels qu'ils sont maintenant ; `null` : la clé n'y est plus.
+    pub reglages: Map<String, Value>,
     pub annuler: Option<String>,
     pub retablir: Option<String>,
     pub nom: String
@@ -149,7 +156,12 @@ impl Projet {
         for (de, vers) in o.instantanes {
             for i in self.instantanes(de)? { copies.push(Copie { de, source: i.id, vers, id: Uuid::new_v4() }) }
         }
-        let e = Etape { nom: o.nom, arbre_avant, arbre_apres, docs, copies };
+        let reglages = o.reglages.into_iter().map(|(cle, v)| Reglage {
+            avant: self.manifeste.reglages.get(&cle).cloned(),
+            apres: Some(v).filter(|v| !v.is_null()),
+            cle
+        }).collect();
+        let e = Etape { nom: o.nom, arbre_avant, arbre_apres, docs, copies, reglages };
         self.appliquer(&e)?;
         let ef = self.effet(&e, vec![]);
         self.defaits.clear();
@@ -186,15 +198,26 @@ impl Projet {
                     )?;
                 }
             }
-            let garde = std::mem::take(&mut self.manifeste.arbre);
+            let garde = (std::mem::take(&mut self.manifeste.arbre), self.manifeste.reglages.clone());
             self.manifeste.arbre = self.accorder(e.arbre_apres.clone(), &HashSet::new());
-            if let Err(x) = self.ecrire_manifeste() { self.manifeste.arbre = garde; return Err(x) } Ok(())
+            for r in &e.reglages { self.remplacer_reglage(&r.cle, &r.avant, &r.apres); }
+            if let Err(x) = self.ecrire_manifeste() {
+                (self.manifeste.arbre, self.manifeste.reglages) = garde;
+                return Err(x)
+            }
+            Ok(())
         })();
         if r.is_err() {
             self.revenir(ecrits);
             for c in &e.copies { let _ = fs::remove_file(self.dossier_inst(c.vers).join(format!("{}.json", c.id))); }
         }
         r
+    }
+    /// Un réglage changé depuis, par une autre voie, reste tel quel.
+    fn remplacer_reglage(&mut self, cle: &str, attendu: &Option<Value>, vers: &Option<Value>) {
+        let r = &mut self.manifeste.reglages;
+        if r.get(cle) != attendu.as_ref() { return }
+        match vers { Some(v) => { r.insert(cle.into(), v.clone()); } None => { r.remove(cle); } }
     }
     /// Échec en cours de route : chaque document reprend son état d'avant.
     fn revenir(&mut self, l: Vec<(Uuid, Option<Document>)>) {
@@ -230,6 +253,9 @@ impl Projet {
             arbre: self.manifeste.arbre.clone(),
             changes: e.docs.iter().map(|c| c.apres.id).filter(|i| self.docs.contains_key(i)).collect(),
             retires,
+            reglages: e.reglages.iter().map(|r| {
+                (r.cle.clone(), self.manifeste.reglages.get(&r.cle).cloned().unwrap_or(Value::Null))
+            }).collect(),
             nom: e.nom.clone(),
             ..Default::default()
         }
@@ -270,9 +296,14 @@ impl Projet {
                     }
                 }
             }
-            let garde = self.manifeste.arbre.clone();
+            let garde = (self.manifeste.arbre.clone(), self.manifeste.reglages.clone());
             self.manifeste.arbre = self.accorder(e.arbre_avant.clone(), &partants);
-            if let Err(x) = self.ecrire_manifeste() { self.manifeste.arbre = garde; return Err(x) } Ok(())
+            for r in &e.reglages { self.remplacer_reglage(&r.cle, &r.apres, &r.avant); }
+            if let Err(x) = self.ecrire_manifeste() {
+                (self.manifeste.arbre, self.manifeste.reglages) = garde;
+                return Err(x)
+            }
+            Ok(())
         })();
         if let Err(x) = r { self.revenir(ecrits); return Err(x) }
         for c in &e.copies { let _ = fs::remove_file(self.dossier_inst(c.vers).join(format!("{}.json", c.id))); }

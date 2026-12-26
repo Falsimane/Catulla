@@ -48,6 +48,7 @@ export async function ouvrir(ids: string | string[], o: {
 /** `modele` : absent, celui du dossier où l'on crée ; `null`, une page vide. */
 export async function creer(genre: 'texte' | 'dossier' | 'separateur', haut = false, modele?: string | null) {
   if (!S.P || lecture()) return;
+  if (poste.actif.vue === 'graphe' && genre === 'texte') { poste.actif.graphe.suivante(); return; }
   finRecherche();
   montrerCollection('');
   const id = uuid(),

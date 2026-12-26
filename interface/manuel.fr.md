@@ -14,7 +14,7 @@ Tout reste sur votre ordinateur. Catulla n'envoie rien, nulle part, et fonctionn
 
 ## La fenêtre
 
-- À gauche, **le classeur** : tout ce que contient le projet, en arborescence. [[classeur]] le montre ou le cache.
+- À gauche, **le classeur** : tout ce que contient le projet, en arborescence. [[classeur]] le montre ou le cache. Le bouton **Classeur**, en haut, mène aussi au [plan](#plan).
 - Au milieu, **la page** : le texte choisi, ou un groupe de textes, ou leurs cartes.
 - À droite, **l'inspecteur** : ce que l'on sait du texte choisi. [[inspecteur]] le montre ou le cache.
 - En bas, le nombre de mots, votre séance du jour et l'avancement du livre.
@@ -130,6 +130,44 @@ On écrit souvent deux scènes en croyant n'en écrire qu'une.
 - [[fusionner]] réunit les documents choisis en un seul, dans l'ordre du classeur.
 - [[sel_deplacer]] et [[sel_copier]] envoient le passage choisi au bout d'un autre document. C'est pratique pour une phrase que l'on veut garder sans savoir où.
 
+# Faire le plan {plan}
+
+Le plan montre toute l'histoire d'un coup, avant même qu'elle soit écrite : une case par scène, des flèches de l'une à l'autre, et sous chaque nom, les personnages présents. Le bouton **Classeur**, en haut à gauche, y mène ; [[plan_livre]] aussi, et en ressort.
+
+![Le plan du livre : les scènes en cases, reliées par des flèches, en trois actes](plan)
+
+## Partir de rien
+
+Dans un livre vide, le plan demande deux choses : comment l'histoire commence, et où elle mène. Ces deux scènes suffisent. Les autres viendront entre elles, et tout pourra changer.
+
+Choisissez une case, appuyez sur **Tab**, tapez un nom, puis Tab encore : l'histoire avance d'une scène à l'autre. Une scène peut rester sans nom ; elle s'affiche « à trouver ».
+
+## Ce sont vos scènes
+
+Une case n'est pas une note à part : c'est une vraie scène de votre livre. Celle que vous ajoutez naît dans le classeur, à sa place. Celle que vous faites glisser change de place **dans le livre**. Suppr la met à la corbeille. Tout s'annule avec [[annuler]].
+
+Un double-clic ouvre la scène pour l'écrire ; Alt et la flèche gauche ramènent au plan.
+
+## Les flèches
+
+Le fil suit l'ordre du livre, sans rien faire. Pour relier deux scènes éloignées, choisissez la première, attrapez le rond à son bord droit et tirez-le jusqu'à l'autre. Dans le vide, il crée une scène.
+
+Un clic sur une flèche permet d'y écrire un mot. « Donc » et « mais » sont proposés : quand deux scènes ne sont reliées que par « et puis », il manque souvent une cause ou un obstacle. Le « + » qui paraît au milieu glisse une scène entre les deux.
+
+## Les colonnes
+
+Un acte, une partie, une saison : le bouton **Colonne** commence une séparation à la scène choisie, et vous lui donnez le nom que vous voulez. Retirer une colonne laisse ses scènes en place.
+
+## Les personnages
+
+Catulla reconnaît les personnages qui ont une fiche, dans le texte de la scène ou dans son synopsis. Le petit bouton au bas d'une case choisie ouvre la liste : cochez, décochez, ou tapez un nom nouveau, qui aura sa fiche.
+
+Un clic sur un nom montre toutes ses scènes et pâlit les autres. On voit alors qui disparaît trop longtemps, et qui n'est là qu'une fois. Échap montre de nouveau tout le livre.
+
+## Le récit
+
+En bas à gauche, **Récit** montre le même plan sous forme de page : le nom de chaque scène et ce qui s'y passe, à la suite. C'est le synopsis de la scène : il sert aussi sur le liège et dans l'inspecteur. Relu d'une traite, il dit vite si l'histoire tient. Ctrl et Entrée ajoutent la scène suivante.
+
 # Voir le livre de haut {haut}
 
 Choisissez un chapitre, ou le Manuscrit, puis changez de regard. [[v_texte]] montre le texte, [[v_liege]] des cartes, [[v_plan]] une liste. Ce sont les mêmes documents : ce que vous changez ici change partout.
@@ -142,13 +180,13 @@ Une carte par scène, avec son titre et son **synopsis**, le résumé en deux ph
 
 Le bouton **Affichage**, en haut du volet, règle ce que montrent les cartes : étiquette, statut, mots-clés, images, avancement. Il range aussi les cartes **par étiquette** ou **par statut**, en colonnes : on voit alors d'un coup qu'un personnage disparaît pendant cent pages. **Librement**, les cartes restent où vous les posez, sans rien changer au livre ; « Appliquer l'ordre » donne ensuite cet ordre au manuscrit, si vous le voulez.
 
-## Le plan
+## La liste
 
-La même chose en liste, avec des colonnes : mots, statut, étiquette, objectif, avancement, et vos propres champs. Un clic sur un en-tête trie la vue sans déplacer les documents.
+Les mêmes documents ligne à ligne, avec des colonnes : mots, statut, étiquette, objectif, avancement, et vos propres champs. Un clic sur un en-tête trie la vue sans déplacer les documents.
 
 ## Écrire les synopsis
 
-[[synopsis_du_texte]] en tire un du début du texte, ou du passage choisi. [[texte_du_synopsis]] fait l'inverse, pour partir d'un résumé et l'écrire. Une histoire peut commencer par là : vingt cartes, vingt phrases, puis les scènes.
+[[synopsis_du_texte]] en tire un du début du texte, ou du passage choisi. [[texte_du_synopsis]] fait l'inverse, pour partir d'un résumé et l'écrire. Une histoire peut commencer par là : vingt cartes, vingt phrases, puis les scènes. Le [plan](#plan) sert à cela.
 
 # Fiches, étiquettes et personnages {fiches}
 

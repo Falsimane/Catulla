@@ -17,7 +17,7 @@ import { ouvrir } from './structurer.ts';
 import { choisir, oublierBranche, reveler } from './classeur.ts';
 import { appliquerStyles } from './feuille.ts';
 import { reprendreRevision } from './revision.ts';
-import { oublierCourant, deux, hoteVolet, retenirProjet } from './cloisons.ts';
+import { allerPlan, oublierCourant, deux, hoteVolet, retenirProjet } from './cloisons.ts';
 import { date, editeurNotes } from './inspecteur.ts';
 import { viderAcote } from './acote.ts';
 import { oublierImages } from './images.ts';
@@ -152,6 +152,7 @@ export async function installer(p: Projet) {
   dire('choix', 'courant', 'pied');
   volets[0].ed.versCurseur();
   poste.actif.focus();
+  if (m?.plan === 'graphe' || m?.plan === 'recit') await allerPlan(m.plan);
   const r = p.rapport;
   if (r.migre) avis(t('r_migre'), 9000);
   if (r.secours) avis(t('r_secours'), 15000);

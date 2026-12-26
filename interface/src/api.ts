@@ -75,6 +75,8 @@ export type Reglages = Record<Liste, Valeur[]> & {
   noms?: string[];
   /** Places des fiches d'un tableau libre : dossier, document, [x, y]. */
   tableaux?: Record<string, Record<string, [number, number]>>;
+  /** Plan du livre : colonnes, flèches, présences. Vérifié par `lireTrame`. */
+  plan?: unknown;
   /** Projet d'exercice du didacticiel : clé d'une étape, document. */
   exercice?: Record<string, string>
 };
@@ -114,12 +116,15 @@ export interface Operation {
   nouveaux?: { id: string; copieDe?: string; champs: Champs }[];
   modifs?: { id: string; champs: Champs }[];
   instantanes?: [string, string][];
-  instantaneAvant?: string
+  instantaneAvant?: string;
+  /** Réglages du projet changés du même geste ; `null` retire la clé. */
+  reglages?: Record<string, unknown>
 }
 export interface Effet {
   arbre: Arbre;
   fiches: Fiche[];
   retires: string[];
+  reglages: Record<string, unknown>;
   annuler: string | null;
   retablir: string | null;
   nom: string
