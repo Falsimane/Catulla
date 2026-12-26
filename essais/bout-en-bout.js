@@ -251,13 +251,13 @@
     $('.res').click();
     await dors(300);
     egal(E().courant, a, 'REC-01 résultat ouvert');
-    vrai(!!$('.ProseMirror-active-search-match, .ProseMirror-search-match'), 'REC-01 terme surligné');
+    vrai(!!$('.trouvaille.courante'), 'REC-01 terme surligné');
     K.qProjet.value = '';
     await K.chercher();
     K.q1.value = 'marin';
     K.q2.value = 'pêcheur';
     K.q1.dispatchEvent(new Event('input'));
-    [...document.querySelectorAll('#trouver button')].find(x => x.textContent === 'Tout remplacer').click();
+    [...document.querySelectorAll('#trouver button')].find(x => x.textContent === 'Tous').click();
     await dors(80);
     vrai(texte().includes('vieux pêcheur'), 'REC-03 remplacement', texte());
     ed.vue.focus();
@@ -284,7 +284,7 @@
       await trouve('marin', false, false),
       await trouve('marin', true, false),
       await trouve('marin', true, true)
-    ], ['4', '3', '2'], 'REC-03 casse et mot entier');
+    ], ['1 sur 4', '1 sur 3', '1 sur 2'], 'REC-03 casse et mot entier');
     await trouve('', false, false);
     await K.enregistrer();
     egal([

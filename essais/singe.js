@@ -189,6 +189,24 @@
       }));
       if (alea(3) === 0) await cmd('plan_livre');
     }],
+    // La barre reste parfois ouverte : les gestes suivants se font avec elle.
+    chercher: [7, 'rien', async () => {
+      const e = await texte(), m = un(e.vue.state.doc.textContent.match(/q\d+z/g) ?? ['rien']);
+      await K.C.trouver.faire();
+      K.q1.value = un([m, 'q1', `"${m}"`, m + ' ']);
+      K.q1.dispatchEvent(new Event('input'));
+      for (let k = alea(4); k > 0; k--) await touche('Return', un([0, 0, 1]));
+      if (alea(3)) await touche('Escape');
+    }],
+    remplacer: [5, 'remplace', async () => {
+      const e = await texte(), m = un(e.vue.state.doc.textContent.match(/q\d+z/g) ?? ['rien']);
+      await touche('h', 4);
+      K.q1.value = m;
+      K.q2.value = neuf();
+      K.q1.dispatchEvent(new Event('input'));
+      un($$('.tr-agir button')).click();
+      if (alea(3)) await touche('Escape');
+    }],
     vue: [4, 'rien', async () => { await cmd(un(['v_texte', 'v_liege', 'v_plan', 'v_texte'])); }],
     scinder: [6, 'scission', async () => {
       const e = await texte(), l = [];
@@ -250,6 +268,9 @@
         // Deux mots collés bout à bout restent lisibles : l'expression les sépare encore.
         mal = `perdus ${perdus.slice(0, 5)} ; venus ${venus.slice(0, 5)}`;
       }
+      if (droit === 'remplace'
+        && (perdus.length !== venus.length || new Set(perdus).size > 1 || new Set(venus).size > 1))
+        mal = `remplacer : perdus ${perdus} ; venus ${venus}`;
       if (droit === 'ajout' && (perdus.length > 1 || venus.length > 2)) mal = `perdus ${perdus} ; venus ${venus}`;
       // Couper du milieu d'un mot au milieu d'un autre en fait un troisième.
       if (droit === 'retrait' && venus.length > 1) mal = `venus ${venus}`;

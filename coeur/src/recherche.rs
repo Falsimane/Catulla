@@ -1,5 +1,5 @@
 //! Chercher dans le projet : par mots, par mots-clés, et les endroits où le manuscrit parle d'une fiche.
-use crate::{erreur::Res, index::{contient_mots, termes, Options, Trouvaille}, modele::*, projet::Projet};
+use crate::{erreur::Res, index::{contient_mots, lisser, termes, Options, Trouvaille}, modele::*, projet::Projet};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -49,7 +49,7 @@ impl Projet {
                     };
                     s.push('\n')
                 }
-                let s = s.to_lowercase(); t.iter().all(|m| s.contains(m.as_str())) }));
+                let s = lisser(&s).to_lowercase(); t.iter().all(|m| s.contains(&lisser(m))) }));
         }
         if dans("motsCles") && !t.is_empty() {
             let deja: HashSet<Uuid> = v.iter().map(|x| x.id).collect(); let noms = self.noms_mots_cles();

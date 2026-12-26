@@ -6,7 +6,7 @@ import { keymap } from 'prosemirror-keymap';
 import {
   baseKeymap, chainCommands, createParagraphNear, exitCode, liftEmptyBlock, toggleMark
 } from 'prosemirror-commands';
-import { search } from 'prosemirror-search'; import { Fragment, Slice, type Node } from 'prosemirror-model';
+import { Fragment, Slice, type Node } from 'prosemirror-model';
 import {
   cliquerCommentaire, direPerdus, fermerCommentaire, perdus, renommerCommentaires,
   suivreCommentaire
@@ -18,13 +18,14 @@ import {
 import { soignes, baseDe, compteDe, idsSections, schema, section, texteDe, type Bloc, type Teinte } from './schema.ts';
 import type { Compte } from './compte.ts';
 import { relire } from './relire.ts';
+import { chercheur } from './occurrences.ts';
 import { completer } from './completer.ts';
 import { ecoute } from './ecouter.ts';
 import { teindre } from './passe.ts';
 import type { Regles } from './typo.ts';
 import { accorder, menage, placeDe, propager, sectionDe, toucher, vivants, type Vivant } from './etats.ts';
 import { insererNote, VueNote } from './notes.ts';
-import { h as el, type Rendable } from './dom.ts';
+import { amener, h as el, type Rendable } from './dom.ts';
 export interface Hote {
   cle: string;
   regles(): Regles;
@@ -252,7 +253,7 @@ export class Editeur {
       ecoute(),
       ...(h.invisibles() ? [invisibles()] : []),
       ...(h.pale() ? [pale()] : []),
-      search(),
+      chercheur(),
       history({ depth: 500 }),
       keymap({
         'Mod-z': () => this.annuler(),
@@ -325,8 +326,7 @@ export class Editeur {
   }
   /** Amène le curseur en vue, au tiers haut de la fenêtre s'il en était sorti. */
   versCurseur() {
-    const c = this.vue.coordsAtPos(this.vue.state.selection.head), r = this.zone.getBoundingClientRect();
-    if (c.top < r.top + 10 || c.bottom > r.bottom - 10) this.zone.scrollTop += c.top - (r.top + r.height * .3);
+    amener(this.zone, this.vue.coordsAtPos(this.vue.state.selection.head), 10, 10);
   }
   retenir() { if (this.v) { this.v.defile = this.zone.scrollTop; this.v.vue = null; this.v = null; } }
   /** Fin de vie d'un éditeur passager ; son historique reste pour la session. */

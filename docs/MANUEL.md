@@ -280,9 +280,21 @@ En bas de ce panneau, les **références** : des documents, des adresses, des f
 ## Chercher et remplacer
 
 - **Rechercher ou agir** (Ctrl+P) : le plus rapide. Quelques lettres d’un titre, un mot du texte, une commande.
-- **Rechercher dans le document** (Ctrl+F) : dans le texte affiché, avec remplacement si on le demande.
-- **Rechercher dans le projet** (Ctrl+Maj+F) : partout. Le bouton à droite du champ limite aux titres, aux synopsis, aux notes ; les filtres ajoutent un statut, une étiquette, un mot-clé.
+- **Rechercher dans le document** (Ctrl+F) : dans le texte affiché, notes comprises. Entrée va au mot suivant, Maj+Entrée au précédent, et la page suit. Échap rend le texte, avec le curseur sur le mot trouvé.
+- **Rechercher dans le projet** (Ctrl+Maj+F) : partout. Entrée ouvre le premier résultat, puis va d’un endroit à l’autre, de document en document. Le bouton à droite du champ limite aux titres, aux synopsis, aux notes ; les filtres ajoutent un statut, une étiquette, un mot-clé.
 - **Remplacer dans tout le projet** (Ctrl+Maj+R) montre chaque passage avant de le changer. Une version de chaque texte touché est gardée, et l’ensemble s’annule d’un coup.
+
+### Tapez comme d’habitude
+
+Les touches du clavier valent toutes leurs formes. Le guillemet droit trouve « bonjour » comme “bonjour”, l’apostrophe droite trouve l’apostrophe courbe, trois points trouvent les points de suspension, « coeur » trouve « cœur », et une espace ordinaire trouve l’espace insécable.
+
+Les accents ne comptent pas, sauf si vous allumez **Accents**. **Casse** distingue les majuscules, **Mot entier** écarte les mots plus longs.
+
+### Remplacer dans le texte
+
+Le bouton **Remplacer** de la barre, ou Ctrl+H, ouvre une seconde ligne. **Celui-ci** remplace le mot en avant et va au suivant ; **Tous** les remplace d’un coup, et **Annuler** (Ctrl+Z) les rend d’un coup.
+
+Tant que cette ligne est ouverte, les accents comptent : remplacer « ou » ne touche pas à « où ». Le mot mis à la place prend la majuscule de celui qu’il remplace, et la même typographie que votre frappe.
 
 ### Les collections
 

@@ -3,7 +3,7 @@ import { Plugin, PluginKey, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
 import { invoke } from './api.ts';
-import { h } from './dom.ts';
+import { amener, h } from './dom.ts';
 import { rond } from './fenetre.ts';
 import { ASPECTS, enMent, relever, signes, temoins, type Aspect } from './passages.ts';
 import { garderPrefs, prefs } from './preferences.ts';
@@ -180,8 +180,7 @@ export class Relire {
     if (!l.length) return;
     const p = sens > 0 ? l.find(x => x > head) ?? l[0] : [...l].reverse().find(x => x < head) ?? l.at(-1)!;
     this.vue.dispatch(this.vue.state.tr.setSelection(TextSelection.create(doc, p)).scrollIntoView());
-    const y = this.vue.coordsAtPos(p), z = this.zone.getBoundingClientRect();
-    if (y.top < z.top + 40 || y.bottom > z.bottom - 60) this.zone.scrollTop += y.top - (z.top + z.height * .35);
+    amener(this.zone, this.vue.coordsAtPos(p));
     this.vue.focus();
   }
 }

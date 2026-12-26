@@ -2,6 +2,7 @@
 import { EditorState } from 'prosemirror-state';
 import { baseDe, schema, section, plat, type Bloc } from './schema.ts';
 import { nettoyer, superflues, type Regles } from './typo.ts';
+import { motif, rendu, type Motif } from './motif.ts';
 export type Champ = 'titre' | 'contenu' | 'synopsis' | 'notes';
 export const CHAMPS: Champ[] = ['titre', 'contenu', 'synopsis', 'notes'];
 export interface Source { id: string; titre: string; contenu: Bloc[]; synopsis: string; notes: Bloc[] }
@@ -16,7 +17,6 @@ export interface Edition {
   trouve: string;
   apres: string
 }
-export interface Motif { cherche: string; remplace: string; casse: boolean; mot: boolean }
 interface Unite { base: number; texte: string }
 function unites(s: Source, c: Champ): Unite[] {
   if (c === 'titre' || c === 'synopsis') return [{ base: 0, texte: s[c] }]; const v: Unite[] = [];
@@ -38,22 +38,14 @@ const edition = (s: Source, champ: Champ, u: Unite, de: number, a: number, texte
   avant: visible(u.texte.slice(Math.max(0, de - 40), de)),
   apres: visible(u.texte.slice(a, a + 40))
 });
-/** Apostrophes et espaces de toute sorte se valent ; les accents comptent. */
-export function motif(m: Motif): RegExp | null {
-  if (!m.cherche) return null;
-  const s = m.cherche.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’]/g, "['’]").replace(
-    /[ \u00a0\u202f]/g,
-    '[ \\u00a0\\u202f]'
-  );
-  return new RegExp(m.mot ? `(?<![\\p{L}\\p{N}])${s}(?![\\p{L}\\p{N}])` : s, m.casse ? 'gu' : 'giu');
-}
-export function remplacements(l: Source[], m: Motif, champs: Champ[]): Edition[] {
+export function remplacements(l: Source[], m: Motif, champs: Champ[], regles: Regles): Edition[] {
   const r = motif(m), v: Edition[] = [];
   if (r)
     for (const s of l)
       for (const c of champs)
         for (const u of unites(s, c))
-          for (const x of u.texte.matchAll(r)) v.push(edition(s, c, u, x.index, x.index + x[0].length, m.remplace));
+          for (const x of u.texte.matchAll(r))
+            v.push(edition(s, c, u, x.index, x.index + x[0].length, rendu(x[0], m, regles)));
   return v;
 }
 /** Différences minimales entre deux textes voisins : [début, fin, remplacement], positions dans `a`. */

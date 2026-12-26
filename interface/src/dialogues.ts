@@ -171,8 +171,9 @@ export async function remplacerPartout(choix: string[], depart = '') {
     per = choixPerimetre('manuscrit', () => void relire()),
     a = new Apercu(),
     ch = CHAMPS.map(c => [c, h('input', { type: 'checkbox', name: 'c_' + c, checked: true })] as const);
-  let src: Source[] = [], att = 0, n = 0, vu = '';
+  let src: Source[] = [], att = 0, n = 0, vu = '', pose = '';
   const calculer = () => {
+    pose = q.value + '\n' + r.value;
     const c = ch.filter(x => x[1].checked).map(x => x[0]),
       k = JSON.stringify([q.value, casse.checked, mot.checked, per.value]), garder = k === vu;
     vu = k;
@@ -180,8 +181,9 @@ export async function remplacerPartout(choix: string[], depart = '') {
       cherche: q.value,
       remplace: r.value,
       casse: casse.checked,
-      mot: mot.checked
-    }, c), q.value ? t('aucun_resultat') : '', garder);
+      mot: mot.checked,
+      accents: true
+    }, c, prefs.typo), q.value ? t('aucun_resultat') : '', garder);
   }, relire = async () => {
     const k = ++n, s = await sources(perimetre(per.value, choix));
     if (k === n) { src = s; calculer(); }
@@ -219,7 +221,7 @@ export async function remplacerPartout(choix: string[], depart = '') {
   ], 'large');
   if (ok) {
     clearTimeout(att);
-    if (a.l.some(e => e.texte !== r.value)) calculer();
+    if (q.value + '\n' + r.value !== pose) calculer();
     await faireEditions('remplacer', src, a, 'avant_remplacement');
   }
 }

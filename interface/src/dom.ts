@@ -26,7 +26,8 @@ export function choixPolices(valeur: string, familles: string[], vide?: string):
     groupe('po_autres', reste.filter(p => p !== valeur))
   ];
 }
-export function avis(m: string, ms = 5000, action?: { nom: string; faire: () => void }) {
+/** Rend de quoi retirer l'avis avant l'heure. */
+export function avis(m: string, ms = 5000, action?: { nom: string; faire: () => void }): () => void {
   let z = document.getElementById('avis');
   if (!z) document.body.append(z = h('div', { id: 'avis', role: 'status', 'aria-live': 'polite' }));
   (document.querySelector('dialog.compiler[open]') ?? document.body).append(z);
@@ -34,6 +35,12 @@ export function avis(m: string, ms = 5000, action?: { nom: string; faire: () => 
   if (action) d.append(h('button', { onclick: () => { d.remove(); action.faire(); } }, action.nom));
   z.append(d);
   setTimeout(() => d.remove(), ms);
+  return () => d.remove();
+}
+/** Fait défiler la zone si l'endroit visé en est sorti : il revient au tiers haut. */
+export function amener(zone: HTMLElement, vise: { top: number; bottom: number }, haut = 40, bas = 60) {
+  const z = zone.getBoundingClientRect();
+  if (vise.top < z.top + haut || vise.bottom > z.bottom - bas) zone.scrollTop += vise.top - (z.top + z.height * .35);
 }
 /** Rend le clavier. Un éditeur le reprend lui-même : sinon WebKit pose le curseur en tête de texte. */
 export type Rendable = HTMLElement & { rendre?: () => void };

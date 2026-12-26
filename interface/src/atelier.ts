@@ -12,7 +12,7 @@ import { DIRECTES, MENUS, menuTexte } from './menus.ts';
 import { classer, plier } from './filtre.ts';
 import { avis, type Entree, h, menu } from './dom.ts';
 import { marque, pic, type Trace } from './icones.ts';
-import { accorder, elPuces, elQ, elRes, finRecherche, surligner, trouver } from './trouver.ts';
+import { accorder, elPuces, elQ, elRes, finRecherche, q1, surligner, trouver } from './trouver.ts';
 import { elColl, elListe, montrerCollection } from './collections.ts';
 import { elArbre, elBranche, elCompiles, menuClasseur, reveler } from './classeur.ts';
 import { boutonsFenetre, rond } from './fenetre.ts';
@@ -200,7 +200,8 @@ export async function allerDoc(i: string, dansAutre: boolean, mot: string) {
     retenirProjet();
     v.focus();
   } else { reveler(i); await ouvrir(i); poste.actif.focus(); }
-  if (mot) surligner(mot);
+  // Le clavier passe à la barre : dans le texte, Entrée effacerait le mot trouvé, qui est sélectionné.
+  if (mot && surligner(mot)) q1.focus();
 }
 export function atelier() {
   centre.replaceChildren(volets[0].el);

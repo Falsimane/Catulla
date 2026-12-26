@@ -101,10 +101,21 @@ pub fn termes(q: &str) -> Vec<(String, bool)> {
         .filter(|(t, _)| t.chars().any(char::is_alphanumeric)).collect()
 }
 fn requete(q: &str) -> String {
-    termes(q).into_iter()
-        .map(|(t, exact)| format!("\"{t}\"{}", if exact { "" } else { "*" }))
-        .collect::<Vec<_>>()
-        .join(" ")
+    termes(q).into_iter().map(|(t, exact)| {
+        // L'index garde « œ » tel quel : on cherche les deux écritures.
+        let nu = delier(&t); let lie = nu.replace("oe", "œ").replace("Oe", "Œ").replace("OE", "Œ").replace("ae", "æ");
+        let f = |x: &str| format!("\"{x}\"{}", if exact { "" } else { "*" });
+        if nu == lie { f(&nu) } else { format!("({} OR {})", f(&nu), f(&lie)) }
+    }).collect::<Vec<_>>().join(" AND ")
+}
+fn delier(s: &str) -> String { s.replace('œ', "oe").replace('Œ', "OE").replace('æ', "ae").replace('Æ', "AE") }
+/// Ce que le clavier ne distingue pas : apostrophes, espaces de toute sorte, « œ » écrit en deux lettres.
+pub fn lisser(s: &str) -> String {
+    delier(s).chars().map(|c| match c {
+        '’' | '‘' | 'ʼ' => '\'',
+        c if c.is_whitespace() && c != '\n' => ' ',
+        c => c
+    }).collect()
 }
 
 /// Minuscules sans accents, pour comparer des noms courts.
@@ -128,7 +139,7 @@ pub fn plier(s: &str) -> String {
 }
 /// Vrai si chaque terme commence un mot de `s`.
 pub fn contient_mots(s: &str, termes: &[String], accents: bool) -> bool {
-    let f = |x: &str| if accents { x.to_lowercase() } else { plier(x) }; let s = f(s);
+    let f = |x: &str| if accents { lisser(x).to_lowercase() } else { plier(&lisser(x)) }; let s = f(s);
     termes.iter().all(|t| {
         let t = f(t);
         s.match_indices(&t).any(|(i, _)| !s[..i].chars().next_back().is_some_and(char::is_alphanumeric))

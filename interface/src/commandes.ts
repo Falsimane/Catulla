@@ -31,7 +31,7 @@ import {
   reglagesChanges
 } from './atelier.ts';
 import {
-  voirMotCle, voirMot, chercher, chercherDans, elQ, fermerTrouver, finRecherche, q1, qProjet,
+  voirMotCle, voirMot, chercher, choisi, elQ, fermerTrouver, finRecherche, ouvrirTrouver, qProjet,
   trouver
 } from './trouver.ts';
 import {
@@ -182,24 +182,13 @@ export const C: Partial<Record<Cle, Cmd>> = {
     touche: 'Ctrl+F', off: () => poste.actif?.vue === 'media', faire: () => {
       if (poste.actif.vue === 'graphe') return poste.actif.graphe.chercher();
       if (poste.actif.vue !== 'texte') { poste.actif.affichage.viser(); return; }
-      const s = ed().vue.state;
-      if (!s.selection.empty) q1.value = s.doc.textBetween(s.selection.from, s.selection.to, ' ').slice(0, 100);
-      trouver.hidden = false;
-      chercherDans(false);
-      q1.focus();
-      q1.select();
+      ouvrirTrouver();
     }
   },
   remplacer_partout: {
-    touche: 'Ctrl+Maj+R', faire: () => {
-      const s = ed().vue.state;
-      return remplacerPartout(
-        choisis(),
-        poste.actif.vue === 'texte' && !s.selection.empty
-          ? s.doc.textBetween(s.selection.from, s.selection.to, ' ').slice(0, 100)
-          : ''
-      );
-    }, ecrit: true
+    touche: 'Ctrl+Maj+R',
+    faire: () => remplacerPartout(choisis(), poste.actif.vue === 'texte' ? choisi(ed().vue.state) : ''),
+    ecrit: true
   },
   chercher_projet: {
     touche: 'Ctrl+Maj+F', faire: () => {
@@ -798,6 +787,9 @@ addEventListener('keydown', e => {
     e.preventDefault();
     e.stopPropagation();
     lancer(c);
+  } else if (nomTouche(e) === 'Ctrl+H') {
+    e.preventDefault();
+    if (S.P && poste.actif?.vue === 'texte') ouvrirTrouver(true);
   } else if (e.key === 'F10' && !e.shiftKey) {
     e.preventDefault();
     e.stopPropagation();

@@ -389,6 +389,23 @@ fn fusion(p: &Projet, l: &[Uuid]) -> Operation {
     let (q, _) = Projet::ouvrir(&autre, false, b.l.clone()).unwrap();
     assert_eq!(serde_json::to_value(&q.manifeste.reglages).unwrap(), avant);
 }
+/// Le clavier ne donne ni « œ », ni apostrophe courbe, ni guillemets, ni espace insécable.
+#[test] fn recherche_comme_on_tape() {
+    let b = banc();
+    let mut p = Projet::creer(&b.p, "R", b.l.clone()).unwrap();
+    let l = trois(&mut p);
+    let ecrit = "«\u{a0}Le cœur de l’eau\u{a0}» et l’ex\u{a0}æquo"; let sans = "Le coeur de l'eau";
+    p.enregistrer(l[0], o(json!({"contenu": para(ecrit)}))).unwrap();
+    p.enregistrer(l[1], o(json!({"contenu": para(sans)}))).unwrap();
+    for accents in [false, true] {
+        let c = |q: &str| p.chercher(q, &Options { accents, ..Default::default() }).unwrap().len();
+        for q in ["coeur", "cœur", "coeu", "l'eau", "l’eau", "\"coeur de l'eau\"", "« cœur de l’eau »", "coeur eau"] {
+            assert_eq!(c(q), 2, "{q} {accents}")
+        }
+        assert_eq!(c("aequo"), 1, "{accents}");
+        for q in ["\"", "«»", "'", "(", "OR", "coeur AND NEAR"] { assert!(c(q) <= 2, "{q}") }
+    }
+}
 /// Un filtre ou une collection a besoin de tous les documents trouvés, pas des 500 premiers.
 #[test] fn recherche_sans_limite() {
     let b = banc();

@@ -61,8 +61,8 @@ test('remplacement : casse, mot, apostrophes, marques, notes, titres', () => {
       ]
     }
   ], { titre: 'Jean', synopsis: 'l’ami de Jean' });
-  const m = { cherche: 'jean', remplace: 'Paul', casse: false, mot: true };
-  const e = D.remplacements([s], m, D.CHAMPS);
+  const m = { cherche: 'jean', remplace: 'Paul', casse: false, mot: true, accents: true };
+  const e = D.remplacements([s], m, D.CHAMPS, REGLES);
   assert.deepEqual(e.map(x => x.champ), ['titre', 'contenu', 'contenu', 'contenu', 'synopsis']);
   assert.deepEqual([e[1].avant, e[1].trouve, e[1].apres], ['', 'Jean', ' et jean, Jeanne']);
   const [r] = D.appliquer([s], e.filter((_, i) => i !== 1));
@@ -74,11 +74,11 @@ test('remplacement : casse, mot, apostrophes, marques, notes, titres', () => {
     { type: 'note', content: [{ type: 'text', text: 'Paul, encore' }] },
     { type: 'text', text: ', Jeanne' }
   ]);
-  assert.equal(D.remplacements([s], { ...m, casse: true }, ['contenu']).length, 1);
-  assert.equal(D.remplacements([s], { ...m, mot: false }, ['contenu']).length, 4);
-  assert.equal(D.remplacements([s], { ...m, cherche: "l'ami" }, D.CHAMPS).length, 1);
-  assert.equal(D.remplacements([s], { ...m, cherche: 'a.*' }, D.CHAMPS).length, 0);
-  assert.equal(D.remplacements([s], { ...m, cherche: '' }, D.CHAMPS).length, 0);
+  assert.equal(D.remplacements([s], { ...m, casse: true }, ['contenu'], REGLES).length, 1);
+  assert.equal(D.remplacements([s], { ...m, mot: false }, ['contenu'], REGLES).length, 4);
+  assert.equal(D.remplacements([s], { ...m, cherche: "l'ami" }, D.CHAMPS, REGLES).length, 1);
+  assert.equal(D.remplacements([s], { ...m, cherche: 'a.*' }, D.CHAMPS, REGLES).length, 0);
+  assert.equal(D.remplacements([s], { ...m, cherche: '' }, D.CHAMPS, REGLES).length, 0);
 });
 test('nettoyage : chaque retouche séparée ; tout accepter égale le nettoyage', () => {
   const s = src('a', [

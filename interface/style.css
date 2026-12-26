@@ -193,6 +193,7 @@ body.barre:not(.focus) #app.projet{grid-template-rows:82px minmax(0,1fr) 38px}
   overflow-wrap:anywhere;
 }
 .res:hover,.res:focus{background:var(--choisi);outline:none;box-shadow:var(--ombre)}
+.res[aria-current]{background:var(--choisi)}
 .res b{display:block;font:650 14px var(--ui);color:var(--encre)}
 .res small{color:var(--doux)}
 .note{color:var(--doux);padding:8px;font-size:13px}
@@ -252,13 +253,61 @@ body.barre:not(.focus) #app.projet{grid-template-rows:82px minmax(0,1fr) 38px}
   display:none;
 }
 #trouver {
-  display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:8px 12px; background:var(--creux);
+  display:grid;
+  grid-template:
+    "champ fleches options plus bout" "par agir agir agir agir" "rien rien rien rien rien"/
+    minmax(160px,380px) auto minmax(max-content,1fr) auto auto;
+  column-gap:10px; align-items:center; padding:8px 8px 8px 14px; background:var(--creux);
   border-bottom:1px solid var(--trait); font-size:13px;
 }
-#trouver input[type=text]{width:180px;padding:5px 10px}
-#trouver button{padding:5px 10px}
-#trouver .rond{width:30px;height:30px;padding:0}
-#trouver label{display:flex;gap:6px;align-items:center;padding:0 4px}
+#trouver button{height:30px;padding:0 11px;white-space:nowrap}
+#trouver .rond{width:30px;padding:0}
+.tr-champ {
+  grid-area:champ; display:flex; align-items:center; gap:8px; min-width:0; height:32px; padding:0 10px;
+  border:1px solid var(--fort); border-radius:9px; background:var(--champ); color:var(--doux);
+}
+.tr-champ.tr-par{grid-area:par}
+.tr-champ:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.tr-champ svg{flex:none}
+.tr-champ input {
+  flex:1; min-width:70px; height:100%; padding:0; border:0; outline:0; background:none; color:var(--encre);
+  font-size:14px;
+}
+.tr-champ small {
+  flex:0 1 auto; font-size:12.5px; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden;
+  text-overflow:ellipsis;
+}
+#trouver.rien .tr-champ:not(.tr-par){border-color:var(--alerte);box-shadow:none}
+#trouver.rien small{color:var(--alerte);font-weight:600}
+.tr-fleches{grid-area:fleches;display:flex}
+.tr-options{grid-area:options;display:flex;gap:6px}
+.tr-options label {
+  position:relative; height:28px; padding:0 11px; display:flex; align-items:center; border:1px solid var(--trait);
+  border-radius:14px; white-space:nowrap; cursor:pointer;
+}
+.tr-options label:hover{background:var(--survol)}
+.tr-options input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.tr-options label:has(:checked){background:var(--accent);border-color:var(--accent);color:var(--sur);font-weight:600}
+.tr-options label:has(:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.tr-bout{grid-area:bout;display:flex}
+.tr-plus{grid-area:plus;display:flex;align-items:center;gap:5px}
+.tr-plus svg{transition:transform .12s}
+.tr-plus[aria-expanded=true]{background:var(--teinte);color:var(--accent)}
+.tr-plus[aria-expanded=true] svg{transform:rotate(180deg)}
+.tr-agir{grid-area:agir;display:flex;gap:6px}
+.tr-rien{grid-area:rien;display:flex;align-items:center;gap:12px;color:var(--doux)}
+:is(.tr-par,.tr-agir,.tr-rien),.court .tr-options,.court .tr-plus{margin-top:8px}
+.court #trouver {
+  grid-template:
+    "champ fleches bout" "options plus plus" "par agir agir" "rien rien rien"/minmax(0,1fr) auto auto;
+}
+.court .tr-plus{justify-self:end}
+.etroit #trouver {
+  grid-template:
+    "champ fleches bout" "options plus plus" "par par par" "agir agir agir" "rien rien rien"/minmax(0,1fr) auto auto;
+}
+.etroit .tr-plus span{display:none}
+.etroit .tr-rien{flex-wrap:wrap}
 .zone{flex:1;overflow:auto;position:relative;min-height:0}
 .surface{flex:1;min-height:0;display:flex;flex-direction:column}
 .surface>*{flex:1;min-height:0;overflow:auto;outline:none}
@@ -537,8 +586,8 @@ p[data-style=epigraphe] em{font-style:normal}
 hr.ProseMirror-selectednode{background:var(--teinte)}
 .faute{text-decoration:underline wavy var(--alerte) 1px;text-underline-offset:3px}
 .langue{border-bottom:1px dotted var(--accent)}
-.ProseMirror-search-match{background:color-mix(in srgb,var(--abricot) 28%,transparent)}
-.ProseMirror-active-search-match{background:color-mix(in srgb,var(--abricot) 58%,transparent)}
+.trouvaille{background:color-mix(in srgb,var(--abricot) 28%,transparent);border-radius:3px}
+.trouvaille.courante{background:color-mix(in srgb,var(--abricot) 62%,transparent);box-shadow:0 0 0 2px var(--abricot)}
 .invisible{position:relative}
 .invisible::after {
   content:attr(data-s); position:absolute; left:50%; transform:translateX(-50%); color:var(--accent); opacity:.75;
