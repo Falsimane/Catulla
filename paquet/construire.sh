@@ -1,9 +1,14 @@
 #!/bin/bash
 # Construit paquet/catulla_VERSION_amd64.deb, sans les outils d'essai.
-set -e; cd "$(dirname "$0")/.."; . outils/env.sh; npm run -s types; npm run -s build; touch src-tauri/build.rs; cargo build --release -j 6 -p catulla
-if grep -qa essai_touche target/release/catulla; then echo "outils d'essai présents dans le programme : arrêt"; exit 1; fi
+set -e; cd "$(dirname "$0")/.."; . outils/env.sh; npm run -s types; npm run -s build; touch src-tauri/build.rs
+# Compilé à part (target/paquet) : le programme d'essai reste en place. Aucun chemin de cet ordinateur ne doit entrer dans le paquet.
+export CARGO_TARGET_DIR=$PWD/target/paquet CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$PWD=/catulla"
+case $PWD in *" "*) ;; *) export CFLAGS="-ffile-prefix-map=$PWD=/catulla" CXXFLAGS="-ffile-prefix-map=$PWD=/catulla" ;; esac
+P=$CARGO_TARGET_DIR/release/catulla; cargo build --release -j 6 -p catulla
+if grep -qa essai_touche "$P"; then echo "outils d'essai présents dans le programme : arrêt"; exit 1; fi
+if grep -qaF -e "$PWD" -e "$HOME/" "$P"; then echo "chemin personnel présent dans le programme : arrêt"; exit 1; fi
 V=$(sed -n 's/^version *= *"\(.*\)"/\1/p' src-tauri/Cargo.toml | head -1); R=$(mktemp -d); trap 'rm -rf "$R"' EXIT; chmod 755 "$R"
-install -Dm755 -s target/release/catulla "$R/usr/bin/catulla"; install -Dm644 paquet/catulla.desktop "$R/usr/share/applications/catulla.desktop"
+install -Dm755 -s "$P" "$R/usr/bin/catulla"; install -Dm644 paquet/catulla.desktop "$R/usr/share/applications/catulla.desktop"
 install -Dm644 src-tauri/icons/icon.svg "$R/usr/share/icons/hicolor/scalable/apps/catulla.svg"; install -Dm644 src-tauri/icons/icon.png "$R/usr/share/icons/hicolor/256x256/apps/catulla.png"
 for f in $(cd dist/pdf && find . -name "LICENSE*" | sed "s|^\./||"); do install -Dm644 "dist/pdf/$f" "$R/usr/share/doc/catulla/pdfjs/$(echo "$f" | tr / -)"; done
 python3 paquet/licences.py "$R/usr/share/doc/catulla/licences.txt.gz"; chmod 644 "$R/usr/share/doc/catulla/licences.txt.gz"

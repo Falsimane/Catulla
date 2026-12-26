@@ -1,0 +1,90 @@
+# Catulla
+
+Catulla est un logiciel d'écriture longue pour Linux, pensé pour les romans et les nouvelles. On écrit par scènes, on les range et on les déplace librement, puis on en tire un livre.
+
+Il fonctionne entièrement hors ligne : ni compte, ni télémétrie, ni intelligence artificielle. L'interface est en français.
+
+![Le texte d'un chapitre, scène après scène](docs/images/ecrire.png)
+
+| Tableau de liège | Thème sombre |
+|---|---|
+| ![Les scènes d'un chapitre en fiches](docs/images/liege.png) | ![Le même chapitre en thème sombre](docs/images/sombre.png) |
+
+## Ce qu'il fait
+
+- **Écrire** : typographie française, notes de bas de page, correcteur d'orthographe, styles, mode focus, objectifs, abréviations, noms des personnages proposés à la frappe.
+- **Structurer** : classeur, tableau de liège, plan, synopsis, étiquettes, statuts, mots-clés, collections, recherche, plusieurs volets.
+- **Relire et réviser** : versions de chaque document et comparaison, commentaires, passes de révision en couleurs, répétitions, écoute du texte.
+- **Importer** : Scrivener, DOCX, ODT, RTF, Markdown.
+- **Faire le livre** : DOCX, ODT, EPUB, PDF, page HTML, Markdown et texte.
+
+La liste complète, avec ce qui est testé, partiel ou absent, est dans [docs/PARITE.md](docs/PARITE.md).
+
+## Installer
+
+Il faut une distribution Debian ou dérivée, sur un ordinateur 64 bits (amd64). Catulla est essayé sous Debian 13, avec GNOME.
+
+Téléchargez le paquet `.deb` depuis la page « Releases » du dépôt, puis installez-le depuis le dossier où il se trouve :
+
+```bash
+sudo apt install ./catulla_1.0.1_amd64.deb
+```
+
+Au premier lancement, la page d'accueil propose un projet d'exemple pour faire le tour du logiciel.
+
+## Où sont vos textes
+
+| Quoi | Où |
+|---|---|
+| Un projet | un dossier `Nom.catulla`, là où vous l'avez créé |
+| Les sauvegardes automatiques | `~/.local/share/catulla/sauvegardes` |
+| Les préférences et les modèles | `~/.config/catulla` |
+
+Chaque document est un fichier à part, que l'export Markdown ou texte rend lisible partout. Une copie des sauvegardes sur un autre disque se règle dans Préférences → Enregistrement : c'est la meilleure protection contre une panne.
+
+**Ce dépôt ne contient que le code.** Il ne sauvegarde aucun manuscrit, et `.gitignore` écarte les projets `.catulla`.
+
+## Limites connues
+
+- Les fichiers DOCX sont vérifiés avec LibreOffice, pas avec Microsoft Word.
+- L'import Scrivener est essayé sur un projet fabriqué pour les essais, pas encore sur un vrai manuscrit.
+- Il n'y a ni listes à puces, ni tableaux, ni images dans le texte, ni gestion de citations.
+
+## Pour les développeurs
+
+Catulla repose sur Tauri 2, WebKitGTK, ProseMirror et Rust.
+
+| Dossier | Contenu |
+|---|---|
+| `coeur/` | le noyau en Rust : projets, versions, sauvegardes, imports, compilation du livre |
+| `src-tauri/` | la fenêtre et les commandes |
+| `interface/` | l'interface en TypeScript |
+| `essais/` | les essais dans la vraie fenêtre |
+| `paquet/` | la fabrication du `.deb` |
+| `outils/` | les contrôles et la mise en page du code |
+| `maquette/` | les scripts qui dessinent les écrans de référence |
+| `prototype/` | le prototype de départ, gardé pour mémoire |
+
+Il faut Rust 1.85, Node 22.6 ou plus récent, npm et les fichiers de développement de WebKitGTK 4.1 et de GTK 3 (`libwebkit2gtk-4.1-dev` et `libgtk-3-dev` sous Debian).
+
+```bash
+npm ci
+```
+
+```bash
+outils/verifier.sh
+```
+
+```bash
+paquet/construire.sh
+```
+
+La première commande installe les dépendances de l'interface, la deuxième lance les contrôles rapides, la troisième fabrique le paquet dans `paquet/`. Si des outils sont installés dans `outils/sys`, les scripts les utilisent ; sinon, ils prennent ceux du système.
+
+Les règles du projet, les décisions prises et les mesures de vitesse sont dans [CLAUDE.md](CLAUDE.md).
+
+## Droits
+
+Aucune licence n'est accordée pour l'instant : tous droits réservés. Les bibliothèques libres utilisées gardent la leur ; la liste est installée avec le paquet, dans `/usr/share/doc/catulla`.
+
+Catulla est un projet indépendant, sans lien avec Literature & Latte, l'éditeur de Scrivener.

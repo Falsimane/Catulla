@@ -1,5 +1,7 @@
 # Outils installés dans ce dossier, où qu'il se trouve. À charger, pas à lancer : . outils/env.sh
 _outils=$(dirname "$(readlink -f "${BASH_SOURCE[0]:-$0}")")
+# Copie neuve du dépôt : ces outils n'y sont pas, ceux du système servent.
+[ -d "$_outils/sys" ] || { unset _outils; return 0; }
 export SYS="$_outils/sys"
 export CARGO_HOME="$_outils/cargo-home" npm_config_cache="$_outils/npm-cache"
 export PATH="$_outils/bin:$_outils/sys/usr/bin:$PATH"

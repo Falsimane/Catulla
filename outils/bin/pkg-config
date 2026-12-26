@@ -1,3 +1,8 @@
 #!/bin/sh
 O=$(dirname "$(dirname "$(readlink -f "$0")")")
-LD_LIBRARY_PATH="$O/sys/usr/lib/x86_64-linux-gnu" exec "$O/sys/usr/bin/pkgconf" "$@"
+export LD_LIBRARY_PATH="$O/sys/usr/lib/x86_64-linux-gnu"
+# Une bibliothèque inscrit ce dossier dans le programme pour y chercher X11 : il faut celui du système, pas le nôtre.
+case " $* " in
+  *" --variable=libdir "*) r=$("$O/sys/usr/bin/pkgconf" "$@") || exit $?; echo "${r#"$O/sys"}" ;;
+  *) exec "$O/sys/usr/bin/pkgconf" "$@" ;;
+esac
