@@ -1,4 +1,4 @@
-// Captures du README, sur le projet d'exemple. Voir essais/captures.sh.
+// Captures du README et du manuel, sur le projet d'exemple. Voir essais/captures.sh.
 (async () => {
   const { K, S, A, fiche, $, cliche, dors, attendre, vrai, fin, pret, invoke } = outils();
   const theme = async x => {
@@ -24,12 +24,29 @@
   // Les avis de l'ouverture cacheraient le texte.
   await attendre(() => !$('#avis')?.children.length, 12000);
   await theme('clair');
-  await voir("L'arrivée", 'texte');
+  await voir('L’arrivée', 'texte');
   await cliche('ecrire');
   await voir('La marée basse', 'liege');
   await cliche('liege');
+  K.lancer('compiler');
+  await attendre(() => $('dialog.compiler'));
+  $('[data-sortie=pdf] input').click();
+  await dors(300);
+  [...document.querySelectorAll('dialog.compiler button,dialog.compiler label')].find(x =>
+    x.textContent.includes('140 × 205')).click();
+  document.activeElement.blur();
+  await dors(3000);
+  $('dialog.compiler .milieu>*').scrollTop = 1560;
+  await dors(700);
+  await cliche('compiler');
+  $('dialog.compiler').dispatchEvent(new Event('fermer'));
+  await dors(400);
+  await K.lancer('i_fiche');
+  await voir('Jeanne Morvan', 'texte');
+  await cliche('fiche');
+  await K.lancer('inspecteur');
   await theme('sombre');
-  await voir("L'arrivée", 'texte');
+  await voir('L’arrivée', 'texte');
   await cliche('sombre');
   await fin();
 })();

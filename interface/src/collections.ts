@@ -178,7 +178,8 @@ const teinter = () => {
 };
 const nb = (id: string) => { const n = fiches.get(id)?.mots; return n ? n.toLocaleString('fr-FR') : ''; };
 let dessine = '';
-function dessiner() {
+/** Aussi appelé à l'ouverture d'un projet : rien n'y change dans le classeur, et le bouton des collections resterait vide. */
+export function dessiner() {
   if (!S.P) return;
   const c = montrees(), l = collections();
   if (montree && !c) { montree = ''; H.accorder(); }

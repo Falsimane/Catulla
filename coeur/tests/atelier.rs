@@ -342,7 +342,9 @@ fn partie(o: &[u8], n: &str) -> Option<String> {
         let p = modeles::creer(&m, &i.id, true, &c, "Mon livre", lieux(d.path())).unwrap();
         assert_eq!(p.manifeste.titre, "Mon livre");
         let ap = modeles::apercu(&m, &i.id, true).unwrap();
-        assert_eq!(ap.len(), p.docs.len() - 1, "l’aperçu montre tout, sauf la corbeille");
+        let mut jetes = vec![];
+        trouver(&mut p.manifeste.arbre.clone(), p.manifeste.racines.corbeille).unwrap().ids(&mut jetes);
+        assert_eq!(ap.len(), p.docs.len() - jetes.len(), "l’aperçu montre tout, sauf la corbeille");
         for (_, t) in &ap { assert!(p.docs.values().any(|d| d.titre == *t), "{t}") }
         assert!(p.docs.len() > 8);
         let r = &p.manifeste.racines;

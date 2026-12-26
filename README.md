@@ -27,10 +27,18 @@ Il faut une distribution Debian ou dérivée, sur un ordinateur 64 bits (amd64).
 Téléchargez le paquet `.deb` depuis la page « Releases » du dépôt, puis installez-le depuis le dossier où il se trouve :
 
 ```bash
-sudo apt install ./catulla_1.0.3_amd64.deb
+sudo apt install ./catulla_1.1.0_amd64.deb
 ```
 
-Au premier lancement, la page d'accueil propose un projet d'exemple pour faire le tour du logiciel.
+## Apprendre
+
+La page d'accueil et le menu Aide proposent trois façons de découvrir Catulla :
+
+- **Apprendre pas à pas** : un didacticiel dans un petit projet d'exercice. Il montre où cliquer et attend que chaque geste soit fait.
+- **Voir un livre terminé** : « Le dernier feu », une nouvelle entière avec ses fiches, ses versions, ses collections, et sept pages qui disent où regarder.
+- **Manuel de Catulla** (F1) : chapitre par chapitre, avec une recherche. Il se lit aussi ici : [docs/MANUEL.md](docs/MANUEL.md).
+
+![L'aperçu du livre avant de le produire](docs/images/compiler.png)
 
 ## Où sont vos textes
 

@@ -9,6 +9,7 @@ lancer types node node_modules/typescript/bin/tsc --noEmit -p interface --noUnus
 lancer ordre node outils/ordre.mjs
 lancer mise-en-page node outils/ranger.mjs --verifier
 lancer mise-en-page-rust node outils/ranger-rust.mjs --verifier
+lancer manuel node --experimental-strip-types --no-warnings outils/manuel.mjs --verifier
 lancer interface npm test
 lancer coeur cargo test --offline -p coeur --release
 bilan=0

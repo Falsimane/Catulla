@@ -253,6 +253,29 @@
     K.lancer('inspecteur');
     await dors(150);
   });
+  await partie('espaces insécables', async () => {
+    // WebKit coupe aux insécables d'une zone modifiable : un guillemet finissait seul en bout de ligne.
+    const [i] = await planter(rac().manuscrit, [['Insécables', {
+      contenu: [
+        para('elle disait toujours, sans y penser, «\u00a0bonjour\u00a0» puis «\u00a0pourquoi\u202f?\u00a0» en passant')
+      ]
+    }]]);
+    await K.ouvrir(i);
+    await dors(300);
+    const p = [...document.querySelectorAll('.ProseMirror p')].find(x => x.textContent.includes('pourquoi')),
+      n = p.firstChild, zone = p.closest('.ProseMirror'), r = document.createRange(), mal = [], y = k => {
+        r.setStart(n, k);
+        r.setEnd(n, k + 1);
+        return [...r.getClientRects()].at(-1).top;
+      }, w0 = zone.style.width;
+    for (let l = 240; l < 760; l += 8) {
+      zone.style.width = l + 'px';
+      for (const m of n.data.matchAll(/[\u00a0\u202f]/g))
+        if (Math.abs(y(m.index - 1) - y(m.index + 1)) > 8) mal.push(l);
+    }
+    zone.style.width = w0;
+    egal(mal, [], 'TYP une espace insécable ne se coupe jamais à l’écran');
+  });
   await partie('mode focus', async () => {
     await K.ouvrir(b);
     K.actif().focus();
@@ -356,8 +379,8 @@
       $('#accueil').textContent
     );
     vrai(
-      $$('#accueil .gestes button').length === 5 && $('#bandeau .fenetre'),
-      'INT-09 cinq gestes, fenêtre maniable'
+      $$('#accueil .gestes button').length === 4 && $('#bandeau .fenetre'),
+      'INT-09 quatre gestes, fenêtre maniable'
     );
     await cliche('accueil');
     await touche('F10');

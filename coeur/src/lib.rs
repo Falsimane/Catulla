@@ -3,7 +3,7 @@ pub mod atomique;
 pub mod compilation;
 pub mod envoi;
 pub mod erreur;
-mod exemple;
+pub mod exemple;
 pub mod frequences;
 pub mod index;
 mod instantanes;

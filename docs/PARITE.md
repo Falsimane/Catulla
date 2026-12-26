@@ -1,6 +1,6 @@
 # Matrice de parité fonctionnelle
 
-Validée par l'utilisateur le 24 décembre 2026, phases proposées comprises. État au 26 décembre 2026. Phase 1a : 50 fonctions testées, 6 partielles. Phase 1b : 54 fonctions testées, 1 partielle. Phase 1c : 26 fonctions testées, 2 partielles. Phase 2, première tranche (0.5.0) : 9 fonctions testées, 3 partielles ; deuxième tranche (0.6.0) : 16 fonctions testées ; troisième tranche (0.7.0) : 21 fonctions testées, dont trois avancées de la phase 3 (VUE-06, VUE-07, OBJ-06). Quatrième tranche (0.8.0) : 11 fonctions testées et une partielle, dont sept avancées de la phase 3 (VUE-09, VUE-15, INS-10, NAV-06, NAV-07, NAV-09, NOT-08) et REC-09. Cinquième tranche (0.9.0) : 12 fonctions testées, dont neuf avancées de la phase 3 (PRJ-03, PRJ-17, CLA-14, CLA-20, EDT-28, LIE-02, OBJ-07, OBJ-08, IPR-02), et l'audit du code (table « Robustesse »). Version 1.0.0 : cinq fonctions partielles passées à testées (PRJ-01, PRJ-12, PRJ-14, PRJ-15, NAV-12), EDT-29 ajoutée, six lignes de robustesse (SUR-11 à SUR-16).
+Validée par l'utilisateur le 24 décembre 2026, phases proposées comprises. État au 26 décembre 2026. Phase 1a : 50 fonctions testées, 6 partielles. Phase 1b : 54 fonctions testées, 1 partielle. Phase 1c : 26 fonctions testées, 2 partielles. Phase 2, première tranche (0.5.0) : 9 fonctions testées, 3 partielles ; deuxième tranche (0.6.0) : 16 fonctions testées ; troisième tranche (0.7.0) : 21 fonctions testées, dont trois avancées de la phase 3 (VUE-06, VUE-07, OBJ-06). Quatrième tranche (0.8.0) : 11 fonctions testées et une partielle, dont sept avancées de la phase 3 (VUE-09, VUE-15, INS-10, NAV-06, NAV-07, NAV-09, NOT-08) et REC-09. Cinquième tranche (0.9.0) : 12 fonctions testées, dont neuf avancées de la phase 3 (PRJ-03, PRJ-17, CLA-14, CLA-20, EDT-28, LIE-02, OBJ-07, OBJ-08, IPR-02), et l'audit du code (table « Robustesse »). Version 1.0.0 : cinq fonctions partielles passées à testées (PRJ-01, PRJ-12, PRJ-14, PRJ-15, NAV-12), EDT-29 ajoutée, six lignes de robustesse (SUR-11 à SUR-16). Version 1.1.0 : manuel, didacticiel et livre d'exemple (PRF-08, INT-14 à INT-16).
 
 Source : manuel officiel de Scrivener 3 pour Windows, révision 3.1.6.0-02 (mars 2026).
 Les descriptions sont rédigées pour Catulla ; rien n'est repris du manuel.
@@ -374,7 +374,7 @@ Tirés de vos captures d'écran, puis versés dans les tableaux : CLA-26, VUE-16
 | PRF-05 | Apparence détaillée et fonds | Personnaliser | 3* | absent | Thème exporté et réimporté | B.5.3, B.5.6, B.5.8, B.5.9, B.5.10, B.5.12, B.5.13, C.8 |
 | PRF-06 | Réglages d'import et d'export | Valeurs habituelles | 2* | absent | Appliqués au dialogue suivant | B.8 |
 | PRF-07 | Interface français puis anglais | Diffusion | 3 | absent | Aucune chaîne en dur dès la phase 1 ; bascule complète en phase 3 | 4.3 |
-| PRF-08 | Projet d'exemple guidé | Apprendre en faisant | 2* | testé | Une nouvelle inachevée, ses fiches et quatre pages de guide, tous nos textes ; proposé à l’accueil [noyau, voisins] | A.11 |
+| PRF-08 | Projet d'exemple guidé | Voir à quoi ressemble un livre fini | 2* | testé | Une nouvelle terminée : fiches et portraits, styles, versions, passe, collections, historique, corbeille, et sept pages de visite dont chaque commande citée existe ; tous nos textes et dessins [noyau, voisins, unitaires] | A.11 |
 | PRF-09 | Hors ligne, sans télémétrie | Vie privée | 1a | testé | Exécution sans réseau ; aucune connexion observée [hors-ligne.sh] | amendements |
 | PRF-10 | X11 et Wayland | Tous les bureaux Linux | 1a | testé | Parcours complet sur les deux [bout-en-bout, structure, vues, echanges sous X11 (Xvfb) et Wayland (GNOME sans écran)] | amendements |
 | PRF-11 | Flatpak | Installer partout | 3 | absent | Installation neuve, portails de fichiers | 3.1 |
@@ -412,6 +412,9 @@ Ajoutée le 25 décembre 2026 (0.4.0), d'après la maquette validée. Ces lignes
 | INT-11 | Chercher une commande en tête du menu | Trouver sans savoir où c'est rangé | testé | Taper suffit ; chaque résultat dit son menu et son sous-menu ; ce qu'on ne peut pas faire ici vient après, grisé [interface] |
 | INT-12 | Menus courts : 12 lignes au plus, le reste en sous-menus ; clic droit du texte de même | Lire un menu d'un coup d'œil | testé | Longueur, place unique de chaque commande [unitaires] ; sous-menus parcourus au clavier [structure] ; clic droit [interface] |
 | INT-13 | Barre de menus, en option | Un clic de moins | testé | Absente au départ ; passage d'un menu à l'autre à la souris et aux flèches ; ne recouvre rien, disparaît en mode focus [interface] |
+| INT-14 | Didacticiel : 34 gestes à faire, en huit chapitres, dans un projet d'exercice à part | Prendre en main sans lire | testé | Chaque geste fait pour de bon, aucune étape ne se valide seule, le halo montre où et la carte ne le couvre pas ; reprise, chapitre au choix, projet refait à neuf sans rien effacer d'autre [didacticiel, noyau, unitaires] |
+| INT-15 | Manuel dans l'application (F1), avec recherche et liste de toutes les commandes | Trouver la réponse sans connexion | testé | Commandes, renvois et images cités existent [unitaires] ; recherche, renvoi vers les exercices [didacticiel] |
+| INT-16 | Un guillemet ou un « ? » ne finit jamais seul en bout de ligne, à l'écran non plus | Lire un texte français bien composé | testé | Toutes largeurs [interface] |
 
 ### Robustesse
 

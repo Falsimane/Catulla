@@ -194,14 +194,75 @@ fn riche(d: &Path) -> (Projet, [Uuid; 4]) {
     assert!(montres.iter().all(|(_, t)| reels.contains(t)), "{montres:?} {reels:?}");
     assert!(p.annuler("x").unwrap().is_none());
     // Les fiches se retrouvent dans l'histoire.
-    let jeanne = p.docs.values().find(|d| d.titre == "Jeanne Morvan").unwrap().id;
-    assert!(p.citations(jeanne).unwrap().len() >= 3);
-    // Le livre ne contient que la nouvelle.
-    let q = coeur::compilation::Demande::default();
-    let s = coeur::compilation::Source::depuis(&p, &q);
-    let l = coeur::compilation::livre::assembler(&s, &q, &coeur::compilation::format::integres()[0].clone());
-    let t = format!("{:?}", l.parties);
-    assert!(t.contains("négligence") && !t.contains("Découvrir"));
+    let par = |t: &str| p.docs.values().find(|d| d.titre == t).unwrap_or_else(|| panic!("{t}")).id;
+    for (f, n) in [
+        ("Jeanne Morvan", 9),
+        ("Yves Kermeur", 3),
+        ("Hélène Morvan", 2),
+        ("Loïc Tanguy", 2),
+        ("Le phare", 5)
+    ] {
+        assert!(p.citations(par(f)).unwrap().len() >= n, "{f}");
+    }
+    // Presque tout y sert : rien de ce que la visite annonce ne manque.
+    let r = &p.manifeste.reglages;
+    for k in ["etiquettes", "motsCles", "champs", "collections", "styles", "revisions", "signets", "noms"] {
+        assert!(!r[k].as_array().unwrap().is_empty(), "{k}");
+    }
+    for m in ["commentaire", "surligne", "revision", "caractere", "langue", "note", "separateur", "italique", "gras"] {
+        assert!(tout.contains(&format!("\"type\":\"{m}\"")), "{m}");
+    }
+    assert_eq!(p.docs.values().filter(|d| d.image.is_some()).count(), 3);
+    assert!(p.docs.values().filter(|d| d.fichier.is_some()).all(|d| p.media(d.id).unwrap().len() > 1000));
+    assert_eq!(p.versions().len(), 3);
+    assert!(p.historique().len() > 10);
+    let lettre = p.instantanes(par("La buée")).unwrap();
+    let avant = p.instantane(par("La buée"), lettre[0].id).unwrap().document.corps();
+    assert!(!avant.contains("Il faut imaginer") && p.doc(par("La buée")).unwrap().corps().contains("Il faut imaginer"));
+    // Une scène écartée sait d'où elle vient.
+    let c = trouver(&mut p.manifeste.arbre.clone(), p.manifeste.racines.corbeille).unwrap().enfants.clone();
+    assert!(c.len() == 1 && c[0].origine.is_some());
+    // Le livre ne contient que la nouvelle, terminée, avec sa dédicace quand on la demande.
+    use coeur::compilation::{format::integres, livre::assembler, Demande, Source};
+    let d_: Uuid = p.docs.values().find(|d| d.titre == "Pages de début").unwrap().id;
+    for q in [
+        Demande::default(), serde_json::from_value(json!({ "liminaires": d_ })).unwrap()
+    ] {
+        let s = Source::depuis(&p, &q);
+        for f in integres() {
+            let t = format!("{:?}", assembler(&s, &q, &f).parties);
+            assert!(!t.contains("Visite du projet"), "{}", f.nom);
+            // Le format « Synopsis » n'imprime pas le texte.
+            if f.id != "synopsis" {
+                assert!(t.contains("négligence") && t.contains("feu interrompu quatre"), "{}", f.nom)
+            }
+            assert!(!t.contains("Au café du port") && !t.contains("Qui parle ici"));
+        }
+    }
+}
+#[test] fn projet_d_exercice() {
+    let d = tempfile::tempdir().unwrap();
+    let c = d.path().join("X.catulla");
+    let p = coeur::exemple::exercice(&c, "Premiers pas", lieux(d.path())).unwrap();
+    let cles = p.manifeste.reglages["exercice"].as_object().unwrap().clone();
+    for k in ["page", "quai", "deux", "perdue", "trop", "depart", "alma", "personnages"] {
+        let i: Uuid = serde_json::from_value(cles[k].clone()).unwrap();
+        assert!(p.docs.contains_key(&i), "{k}");
+    }
+    drop(p);
+    let (p, r) = Projet::ouvrir(&c, false, lieux(d.path())).unwrap();
+    assert!(!r.migre && r.recuperes.is_empty() && r.manquants.is_empty());
+    drop(p);
+    // Repris tel quel, puis refait à neuf ; un autre projet, à cette place, n'est jamais effacé.
+    let dos = d.path().join("didacticiel");
+    let ouvrir = |neuf| coeur::exemple::ouvrir_exercice(&dos, "Premiers pas", neuf, || lieux(d.path()));
+    let un = ouvrir(false).unwrap().0.manifeste.id;
+    assert_eq!(ouvrir(false).unwrap().0.manifeste.id, un);
+    assert_ne!(ouvrir(true).unwrap().0.manifeste.id, un);
+    std::fs::remove_dir_all(dos.join("Premiers pas.catulla")).unwrap();
+    drop(Projet::creer(&dos.join("Premiers pas.catulla"), "Mon roman", lieux(d.path())).unwrap());
+    assert_eq!(ouvrir(true).err().unwrap().code, "exercice");
+    assert!(dos.join("Premiers pas.catulla/projet.json").exists());
 }
 fn tirage(p: &Projet, fiches_: bool, n: u8) -> fiches::Tirage {
     fiches::Tirage {

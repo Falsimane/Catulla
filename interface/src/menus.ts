@@ -14,7 +14,7 @@ export const MENUS: [Cle, Ligne[]][] = [
     'nouveau_projet', 'ouvrir_projet', '-', 'enregistrer', 'enregistrer_sous',
     sm('sm_sauvegardes', 'sauvegarder_vers', 'afficher_sauvegardes', 'restaurer_sauvegarde'), '-',
     sm('sm_importer', 'importer', 'importer_medias', '-', 'importer_scriv', 'reprendre_projet'), 'exporter',
-    sm('sm_modeles', 'modele_projet', 'projet_exemple'), '-', 'compiler', 'imprimer', '-', 'fermer_projet'
+    'modele_projet', '-', 'compiler', 'imprimer', '-', 'fermer_projet'
   ]],
   ['m_edition', [
     'annuler', 'retablir', '-', 'couper', 'copier', 'coller', 'coller_simple', 'tout', '-', 'trouver',
@@ -70,7 +70,7 @@ export const MENUS: [Cle, Ligne[]][] = [
     'gras', 'italique', 'souligne', 'surligner', sm('sm_caracteres', 'barre', 'exposant', 'indice', 'capitales'), '-',
     sm('sm_styles', ...STYLES_PARA), 'styles_projet', 'style_chercher', '-', 'defaut', 'effacer'
   ]],
-  ['m_aide', ['raccourcis', 'journal', 'a_propos']]
+  ['m_aide', ['manuel', 'didacticiel', 'projet_exemple', '-', 'raccourcis', 'journal', 'a_propos']]
 ];
 /** Commandes posées directement au premier niveau du menu. */
 export const DIRECTES: Cle[] = ['preferences', 'quitter'];

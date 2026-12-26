@@ -7,7 +7,7 @@ import { invoke } from './api.ts';
 import { avis, cadre, champ, confirmer, h, inter } from './dom.ts';
 import { boutonsFenetre } from './fenetre.ts';
 import { pic } from './icones.ts';
-import { sansTexte, assurer, fiches, dansCorbeille, lecture, liste, modifier, nomDe, S } from './etat.ts';
+import { sansTexte, assurer, fiches, dansCorbeille, lecture, liste, modifier, nomDe, S, temoigner } from './etat.ts';
 import {
   defaut, demande, LIVRE, miseEnPageDe, nomFichier, reprendre, SORTIES, typeSelon, type Apercu,
   type Bilan, type Format, type MiseEnPage, type Remplacement, type Trois
@@ -1021,6 +1021,7 @@ export async function compiler(selection: string[]): Promise<void> {
       if (!await assurer()) return;
       await invoke<Bilan>('compiler', { demande: demande(c), format: format(), chemin });
       modifie = true;
+      temoigner('livre_produit');
       d.dispatchEvent(new Event('fermer'));
       avis(t('co_fait', { n: chemin.split('/').at(-1)! }), 12000, {
         nom: t('co_ouvrir'),

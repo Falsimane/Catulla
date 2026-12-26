@@ -29,6 +29,9 @@ export type Evt = 'arbre' | 'mots' | 'choix' | 'courant' | 'pied' | 'inst';
 const ecoute = new Map<Evt, (() => void)[]>();
 export const quand = (e: Evt, f: () => void) => { ecoute.set(e, [...(ecoute.get(e) ?? []), f]); };
 export const dire = (...l: Evt[]) => { for (const e of l) for (const f of ecoute.get(e) ?? []) f(); };
+/** Ce qui vient d'être fait : une commande lancée, un livre produit. Le didacticiel écoute ; personne d'autre n'en dépend. */
+export const temoins = new Set<(quoi: string) => void>(),
+  temoigner = (quoi: string) => { for (const f of temoins) f(quoi); };
 export const racines = () => S.P!.manifeste.racines,
   fixes = () => Object.values(racines()),
   estRacine = (i: string) => fixes().includes(i), lecture = () => !!S.P?.rapport.lectureSeule;

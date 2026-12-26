@@ -1,0 +1,485 @@
+# « Le dernier feu », projet d'exemple. Tous les textes sont les nôtres.
+# === clé genre niveau Titre, puis des réglages « nom: valeur », une ligne vide, et le texte (un paragraphe par ligne).
+# *italique* **gras** [texte](clé) {jaune:texte} {rev:texte} {la:texte} {nef:texte} {?texte|remarque} ^[note de bas de page]
+# ## intertitre, *** séparateur de scène, @cahier et @epigraphe : style du paragraphe.
+
+=== manuscrit racine 0 Manuscrit
+
+=== basse dossier 1 La marée basse
+synopsis: Jeanne vient vider la maison du gardien. Elle trouve une lettre à son nom.
+
+=== arrivee texte 2 L'arrivée
+statut: 3
+etiquette: jeanne
+mots: mer
+champs: pdv=jeanne, quand=2024-02-02
+synopsis: Jeanne traverse la chaussée à pied, avec la clé et deux heures devant elle.
+signets: maree, phare
+note: La première image doit rester celle de la mer absente. Tout le livre attend qu'elle revienne.
+
+La mer s'était retirée si loin qu'on aurait cru à une négligence. Jeanne posa le pied sur la première pierre de la chaussée et regarda sa montre : deux heures, avait dit la femme de la mairie, deux heures et pas une minute de plus.
+Au bout, le [phare](phare) avait l'air d'attendre quelqu'un d'autre. On l'avait éteint en octobre. {?On ne l'avait dit à personne.|Qui parle ici ? Si c'est Jeanne, elle ne peut pas encore le savoir. À garder si c'est le village.} Un matin, simplement, les pêcheurs étaient rentrés plus tard que d'habitude.
+Elle avait emporté des sacs-poubelle, un thermos et la clé, trop lourde pour une clé.
+— Vous êtes de la famille ? avait demandé la femme de la mairie.
+— C'est ce que dit le papier.
+La femme avait tourné vers elle le registre des remises, un doigt sur la ligne à signer. Elle s'appelait Maryvonne Le Goff, c'était écrit sur le petit chevalet devant elle, et elle avait connu tout le monde.
+— Il ne recevait personne, vous savez. Trente et un ans. On lui portait le pain et on repartait avec la marée.
+— Et il disait quoi ?
+— Merci. Il disait merci.
+Jeanne marchait vite. Les pierres étaient noires, couvertes d'une herbe grasse qui cherchait les chevilles. À mi-chemin elle se retourna : la côte était déjà un trait, et sur ce trait, tout au bout, une maison blanche aux volets fermés. Elle la reconnut sans plaisir. Elle y avait appris à lire.
+La maison de la pointe était vendue depuis deux ans. Jeanne se remit en marche. Elle relisait des manuels scolaires pour gagner sa vie, et le métier lui avait laissé une manie : dans un paysage comme dans une page, elle voyait d'abord ce qui n'était pas à sa place. Ici, il n'y avait rien à corriger. C'était presque désagréable.
+
+=== maison texte 2 La maison basse
+statut: 3
+etiquette: jeanne
+mots: lumiere
+champs: pdv=jeanne, quand=2024-02-02
+synopsis: Tout est rangé comme avant un long voyage. Sur la table, une enveloppe.
+
+La porte s'ouvrit du premier coup. Au-dessus, quelqu'un avait gravé trois mots dans le linteau, avec plus de soin que de talent : {la:sol lucet omnibus}^[« Le soleil brille pour tout le monde. » La formule est ancienne ; le graveur, sans doute, l'était moins.]. Pour un phare, c'était de l'humour, ou de la jalousie.
+À l'intérieur, tout était rangé comme avant un long voyage : les bols retournés sur un torchon, le lit au carré, la lampe-tempête pleine sur l'étagère, une boîte d'allumettes posée contre elle. Une seule chaise. Un seul crochet derrière la porte. Le poêle était garni, il n'y avait qu'à craquer l'allumette.
+Elle la craqua. On ne vide pas une maison par quatre degrés.
+Elle ouvrit un premier sac et commença par le plus facile, ce qui ne ressemblait à personne : des piles, des bouchons, des élastiques, une collection de bouts de ficelle classés par longueur. Elle remplit le sac. Puis elle en ressortit les ficelles, sans savoir pourquoi, et les remit dans leur tiroir.
+La table était au milieu de la pièce, nue, frottée. Au centre exact de la table, une enveloppe portait son prénom.
+Ce n'était pas l'écriture d'un mourant. C'était une écriture de caissier, droite, sans une rature, et une fine poussière s'était posée dessus. L'enveloppe attendait depuis l'automne. {?Elle attendait peut-être depuis toujours.|Trop. « Depuis l'automne » suffit : couper cette phrase ?}
+
+=== lettre texte 2 La lettre
+statut: 2
+etiquette: yves
+mots: cahiers
+champs: pdv=yves, quand=2023-10-14
+synopsis: Yves écrit à une nièce qu'il n'a vue qu'une fois. Il lui demande un service étrange.
+signets: yves
+
+@cahier Jeanne,
+@cahier Tu ne te souviens pas de moi et c'est bien normal, tu avais quatre ans et tu dormais. Je suis le demi-frère de ton père. Il a dû te le dire, ou ne pas te le dire, il y avait de bonnes raisons aux deux.
+@cahier Je ne laisse rien qui vaille le déplacement. Mais il y a dans l'armoire du haut trente et un cahiers, un par année, et je voudrais que quelqu'un les lise avant l'eau. On m'a dit que lire était ton métier. Tu verras, ce n'est pas de la littérature, il n'y a que le temps qu'il fait.
+@cahier On éteint demain. Ils ont été très corrects. Ils ont envoyé un jeune homme avec une tablette, qui m'a expliqué que les bateaux savaient désormais où ils étaient. J'ai dit que j'en étais heureux pour eux.
+@cahier Ne te presse pas. Si la mer monte, il y a du café.
+@cahier Yves Kermeur
+***
+Elle relut la dernière phrase, puis la date : le quatorze octobre. Il était mort en novembre, un mardi, dans un lit d'hôpital d'où l'on ne voyait pas la mer.
+*Si la mer monte.* Elle leva les yeux vers la fenêtre, et comprit que {?lentement, tranquillement, patiemment|Trois adverbes : un seul suffit. Voir Réécriture, Relire, Adverbes.}, la chaussée était en train de disparaître.
+
+=== haute dossier 1 La marée haute
+synopsis: La mer coupe la chaussée. Il faut passer la nuit au phare, et tout lire.
+
+=== eau texte 2 L'eau
+statut: 3
+etiquette: jeanne
+mots: mer
+champs: pdv=jeanne, quand=2024-02-02
+synopsis: Trop tard pour rentrer. Le premier appel de la mairie, le premier café.
+
+Elle courut jusqu'à la porte, ce qui ne servait à rien, et le savait en courant. Il restait de la chaussée une trentaine de pierres, puis dix, puis une idée de pierres sous une peau grise. L'eau ne montait pas : elle se refermait, comme on referme un livre sur un doigt.
+Son téléphone trouvait une barre de réseau à un seul endroit, sur la quatrième marche de l'escalier, bras tendu.
+— Vous êtes encore là-bas, dit Maryvonne Le Goff. Ce n'était pas une question.
+— J'ai mal regardé l'heure.
+— Tout le monde regarde mal l'heure. Vous repasserez vers {jaune:sept heures demain matin}. Vous avez de quoi manger ?
+— Il y a du café.
+— Il y a toujours eu du café.
+Un silence, avec du vent dedans.
+— Ils annoncent de la brume, reprit la femme de la mairie. Restez dans la maison. La tour, de toute façon, il n'y a plus rien à y voir.
+Jeanne redescendit la marche et la barre de réseau disparut. Elle fit le café. Il était bon, ce qui l'agaça. Elle but debout, devant la fenêtre, en regardant la terre s'éloigner sans bouger ; et quand il n'y eut plus ni terre ni fenêtre, mais un carré de coton gris, elle alla ouvrir l'armoire du haut.
+
+=== gardien texte 2 Les premiers cahiers
+statut: 3
+etiquette: yves
+mots: cahiers
+champs: pdv=jeanne, quand=2024-02-02
+synopsis: Le temps qu'il fait, le prix du beurre. Il faut sept ans à Yves pour écrire « je ».
+objectif: 250
+
+Ils étaient là tous les trente et un, le dos numéroté à l'encre, de 1993 à 2023. Des cahiers d'écolier à grands carreaux. Elle prit le premier et s'assit par terre, le dos contre le poêle, avec l'intention d'en lire dix lignes par conscience.
+@cahier 1er janvier. Vent de noroît^[Vent de nord-ouest. Sur cette côte, il apporte la houle, et les mauvaises nouvelles.], forte houle, rien à signaler.
+@cahier 2 janvier. Noroît faiblissant. Rien à signaler.
+@cahier 3 janvier. Calme. Monté deux fois. Rien à signaler.
+C'était donc cela : onze mille jours où il n'était rien arrivé, et un homme pour en témoigner. Elle tourna les pages par paquets. {rev:Elle cherchait la faute, par habitude ; il n'y en avait pas.} De loin en loin, une phrase dépassait. *Le beurre a encore augmenté. Une bernache s'est posée sur la galerie, elle est restée jusqu'à midi. Repeint l'escalier, cent douze marches, je n'en avais jamais fait le compte.*
+*Je.* Elle revint en arrière. Il avait fallu sept ans à Yves Kermeur pour employer le mot.
+Vers sept heures du soir, elle s'aperçut qu'elle avait cessé de sauter des pages. {rev:Elle savait à présent qu'il dormait mal en mars, qu'il parlait au baromètre, qu'il avait sauvé deux hommes en 1998 et l'avait noté entre une livraison de gazole et un changement de joint.} Elle avait remis du bois. Dehors la brume tenait bon, et il lui semblait, ce qui était absurde, que la maison penchait un peu du côté du phare, comme on se tourne vers quelqu'un qui va parler.
+
+=== onzieme texte 2 Le onzième cahier
+statut: 3
+etiquette: yves
+mots: cahiers, lumiere
+champs: pdv=jeanne, quand=2024-02-02
+synopsis: Au 2 février 2003, un prénom que Jeanne connaît.
+
+C'est dans le onzième cahier que le prénom de sa mère apparut.
+Elle ne le vit pas tout de suite. L'œil d'une relectrice glisse sur ce qui est juste. Elle avait déjà lu la ligne suivante lorsque quelque chose, derrière elle, la rappela.
+@cahier 2 février. Brume jusqu'au soir, puis clair. Hélène a mis la lampe. 22 h.
+Rien d'autre. Le 3 février, il avait graissé une charnière.
+Jeanne posa le cahier ouvert sur ses genoux. Des Hélène, il devait y en avoir plusieurs sur cette côte. Il y en avait une, en tout cas, qui avait vécu quarante ans dans la maison blanche de la pointe, en face, exactement en face ; qui avait épousé un Morvan, l'avait enterré, avait élevé une fille ; et qui n'avait jamais prononcé le nom d'Yves Kermeur que pour dire, un jour que Jeanne demandait qui habitait dans la lumière : *Un parent de ton père. Il est très occupé.*
+Elle feuilleta la suite du cahier, puis le suivant, puis encore le suivant. Plus d'Hélène. Pas une fois. L'homme avait laissé passer un prénom en trente et un ans, et le lendemain il avait graissé une charnière.
+
+=== nuit dossier 1 La nuit
+synopsis: Une phrase revient chaque année à la même date. Dehors, un bateau ne rentre pas.
+
+=== buee texte 2 La buée
+statut: 3
+etiquette: jeanne
+mots: cahiers, lumiere
+champs: pdv=jeanne, quand=2024-02-02, verifier=oui
+synopsis: Jeanne relit comme on corrige : elle cherche ce qui se répète.
+note: La clé du livre. Le lecteur doit comprendre une seconde avant Jeanne, pas plus.
+
+Alors elle fit ce qu'elle savait faire. Elle ne lut plus : elle relut.
+Relire est un autre métier que lire. On ne suit pas l'histoire, on la prend à rebours, on cherche ce qui manque et ce qui revient. Elle sortit les trente et un cahiers de l'armoire, les étala sur le plancher en trois rangées, et les ouvrit tous à la même date.
+{rev:Il faut imaginer cela : une femme à genoux, une lampe, et trente et un 2 février.}
+@cahier 1993. 2 février. Forte houle. 22 h, feu interrompu quatre secondes. Cause : buée.
+@cahier 1994. 2 février. Clair, gelée. 22 h, feu interrompu quatre secondes. Cause : buée.
+@cahier 1995. 2 février. Vent d'est. 22 h, feu interrompu quatre secondes. Cause : buée.
+{rev:Elle passait de l'un à l'autre sur les mains.} 1999, buée. 2003, le prénom. 2004, buée de nouveau, et la plume avait appuyé davantage. 2011, buée, par une nuit que lui-même disait sèche et sans un souffle.
+Elle chercha la buée ailleurs. En mars, en août, en novembre. Elle chercha avec méthode, le doigt sur la marge. En trente et un ans, les vitres du phare ne s'étaient embuées qu'à une seule date, à une seule heure, et toujours quatre secondes.
+Un phare ne s'éteint pas. C'est même tout ce qu'on lui demande. Un gardien qui coupe son feu risque sa place, et des vies ; il n'y a pas, dans ce métier, de geste plus grave. {?Il l'avait fait trente et une fois.|Vérifier le compte : de 1993 à 2023, cela fait bien trente et un.}
+
+=== cuisine texte 2 La lampe de la cuisine
+statut: 3
+etiquette: helene
+mots: lumiere
+champs: pdv=jeanne, quand=1994-02-02
+synopsis: Souvenir. Chaque année, à la Chandeleur, Hélène pose une lampe à la fenêtre.
+signets: helene
+
+Chez elle, on ne fêtait rien. Son père trouvait que les fêtes faisaient du bruit. Il n'y avait qu'une exception, si petite que Jeanne n'avait jamais pensé que c'en était une.
+Le soir de la Chandeleur, sa mère faisait des crêpes, comme tout le monde. Puis, la vaisselle rangée, elle prenait sur le buffet la lampe à pétrole qui ne servait pas, l'allumait, et la posait sur le rebord de la fenêtre de la cuisine. La cuisine donnait sur la mer.
+— C'est pour qui ? demandait Jeanne.
+— Pour ceux qui rentrent tard.
+Il n'y avait pas de bateaux, à cette heure-là, en février. Jeanne avait huit ans et savait déjà qu'on ne corrige pas sa mère. Elles restaient toutes les deux dans le noir, à cause de la lampe, qui se voyait mieux ainsi. Le grand faisceau passait sur le plafond, régulier, comme quelqu'un qui caresse un chien en pensant à autre chose.
+Et puis, une fois, il ne passait pas.
+C'était très court. On aurait pu croire qu'on avait mal compté. Sa mère, qui ne bougeait jamais les mains sans raison, posait alors la paume sur la vitre froide et la laissait là.
+— Voilà, disait-elle.
+Elle soufflait la lampe et montait se coucher.
+***
+Jeanne regarda les cahiers. Le dernier, celui de 2023, elle l'avait gardé pour la fin, comme on garde une mauvaise nouvelle. Hélène Morvan était morte au printemps 2022, et cet hiver-là il n'y avait plus eu personne à la fenêtre.
+@cahier 2023. 2 février. Rien à terre. 22 h, feu interrompu quatre secondes. Cause : buée.
+
+=== bateau texte 2 Le bateau de Loïc
+statut: 2
+etiquette: loic
+mots: mer
+champs: pdv=jeanne, quand=2024-02-02, verifier=oui
+synopsis: Neuf heures et demie. L'Obstinée n'est pas rentrée, et la brume est revenue.
+
+Le téléphone sonna sur la quatrième marche, où elle l'avait laissé.
+— Vous n'auriez pas vu une lumière ? demanda Maryvonne Le Goff.
+La voix avait changé. Derrière, on entendait une radio, des gens, une porte.
+— Quelle lumière ?
+— N'importe laquelle. C'est Loïc Tanguy. {nef:L'Obstinée} devait rentrer à six heures. Il a appelé à huit, son électricité avait lâché, il n'avait plus d'écran, plus rien. Il disait qu'il allait se guider au phare. Et puis il s'est souvenu.
+Jeanne ne répondit pas. Elle regardait la fenêtre, où il n'y avait que du gris.
+— On a appelé les secours, ils font le tour par le sud, ils en ont pour une heure et demie. Avec cette purée, il est peut-être à dix milles, il est peut-être sous vos pieds. C'est plein de cailloux, chez vous. Il a vingt-six ans.
+— Il n'y a plus de courant dans la tour ?
+— Ils l'ont coupé en octobre. Ils ont mis un cadenas sur le tableau. {?Ils ont été très corrects.|Écho de la lettre d'Yves. À garder absolument.}
+Jeanne vivait depuis des heures dans la même écriture. Il lui sembla que quelqu'un, dans la pièce, attendait poliment qu'elle ait trouvé la faute.
+Elle se tourna vers l'étagère. La lampe-tempête était pleine. Les allumettes étaient posées contre.
+— Je vous rappelle, dit-elle.
+
+=== marches texte 2 Cent douze marches
+statut: 3
+etiquette: jeanne
+mots: lumiere, mer
+champs: pdv=jeanne, quand=2024-02-02
+synopsis: Une petite flamme, une grande lentille.
+objectif: 300
+
+Il avait raison, il y en avait cent douze. Elle les compta parce que compter empêchait de penser au reste, et le reste était qu'une lampe de cuisine n'a jamais sauvé personne.
+En haut, l'air sentait le métal et la cire. Au milieu de la cage de verre se dressait l'optique, plus haute qu'elle : des anneaux de cristal emboîtés les uns dans les autres, comme les ondes autour d'une pierre jetée, mais arrêtées. On avait emporté l'ampoule. On avait laissé la lentille, trop lourde, ou trop belle, ou parce que personne n'avait rempli le bon formulaire.
+Elle ouvrit le petit portillon de cuivre, posa la lampe à la place du feu, et craqua l'allumette.
+La flamme était ridicule. Elle tremblait un peu. Jeanne referma le portillon, recula d'un pas, et la vit entrer dans le verre.
+Ce ne fut pas un éclat. Ce fut une chose lente et entière, comme lorsqu'on comprend. Chaque anneau prit la petite flamme, la redressa, la passa au suivant ; et une barre de lumière jaune sortit de la tour et s'allongea dans la brume, droite, sans une rature.
+Elle ne tournait pas. Le moteur était mort avec le reste. Alors Jeanne mit l'épaule contre la monture et poussa. Cela pesait le poids d'une maison, et cela glissait sans un bruit : il l'avait graissée jusqu'au dernier jour.
+Elle poussa longtemps. Elle ne pensait plus à rien. Elle faisait le tour, et la lumière faisait le tour devant elle.
+***
+À un moment, elle regarda sa montre. Il était dix heures moins une.
+C'était une idée absurde. Il y avait un garçon de vingt-six ans quelque part dans ce coton. Elle fit encore un demi-tour, amena le faisceau en face de la pointe, là où une maison blanche avait les volets fermés, et s'arrêta.
+Puis elle posa les deux mains à plat sur le verre, devant la flamme, et compta jusqu'à quatre.
+Lorsqu'elle les retira, la lumière reprit sa place. Et de la mer, assez près, monta une corne de brume : un coup bref, un coup long, comme quelqu'un qui rit et qui pleure.
+
+=== jusant dossier 1 Le jusant
+synopsis: La mer se retire. Il reste une ligne à écrire.
+
+=== matin texte 2 Le matin
+statut: 3
+etiquette: jeanne
+mots: mer
+champs: pdv=jeanne, quand=2024-02-03
+synopsis: Maryvonne attend au bout de la chaussée. Elle a une question.
+
+La mer rendit la chaussée à sept heures, pierre après pierre, comme on rend la monnaie.
+Jeanne avait mis les cahiers dans les sacs-poubelle. Il en avait fallu quatre, doublés, et elle n'était pas fière de l'emballage. Elle avait lavé le bol. Elle avait garni le poêle et posé les allumettes contre la lampe, à leur place, puis elle avait tiré la porte sous les trois mots latins.
+Maryvonne Le Goff l'attendait de l'autre côté, avec une fourgonnette et des yeux qui n'avaient pas dormi. Assis sur le marchepied, un garçon en ciré tenait une tasse à deux mains. Il se leva quand Jeanne arriva, chercha quelque chose à dire, ne trouva pas, et lui prit deux sacs.
+— Il est passé à trente mètres des cailloux, dit Maryvonne. Trente mètres.
+— J'ai vu la lumière, dit Loïc. J'ai cru que je devenais fou. Elle était jaune.
+Ils chargèrent les cahiers. Le jour se levait sans insister. Au moment de fermer la portière, la femme de la mairie garda la main sur la poignée.
+— Il dit aussi qu'elle s'est coupée. Vers dix heures. Il a compté quatre secondes, il dit que ce sont les plus longues de sa vie. Qu'est-ce qui s'est passé, là-haut ?
+Jeanne se retourna. La tour était au bout de ses pierres noires, éteinte, tranquille, avec l'air de quelqu'un qui a dit ce qu'il avait à dire. Plus près, sur la pointe, une vitre de cuisine prenait le premier soleil.
+Maryvonne avait suivi son regard. Elle avait connu tout le monde. Elle ne dit rien, et ce fut une chose généreuse.
+— Je ne sais pas encore, répondit Jeanne. Je vous dirai ce qu'en dit le cahier.
+
+=== trentedeux texte 2 Trente-deux
+statut: 3
+etiquette: jeanne
+mots: cahiers, lumiere
+champs: pdv=jeanne, quand=2024-02-03
+synopsis: Un cahier neuf, à grands carreaux.
+
+Elle l'acheta au bourg, dans une boutique qui vendait aussi des appâts. Un cahier d'écolier, à grands carreaux. La marchande chercha la monnaie et demanda si c'était pour un enfant.
+— Pour un parent, dit Jeanne. Il est très occupé.
+Elle s'installa au café, près de la vitre. Elle écrivit d'abord l'année sur la couverture, puis le numéro au dos, à l'encre, en s'appliquant. Elle n'avait jamais rien écrit de sa vie que des corrections dans des marges. Elle fut surprise de voir comme une page est large, une fois qu'on est au milieu.
+Elle relut sa phrase deux fois. Il n'y avait rien à corriger.
+@cahier 2024. 2 février. Brume. Un bateau rentré. 22 h, feu interrompu quatre secondes. Cause : buée.
+
+=== recherche racine 0 Recherche
+
+=== visite dossier 1 Visite du projet
+icone: livre
+synopsis: Sept pages courtes : ce que ce projet montre, et où le regarder.
+
+Ce livre est terminé, et presque toutes les fonctions de Catulla y ont servi. Ces pages disent où les voir. Rien de ce que vous ferez ici ne touche à vos vrais livres : ouvrez, déplacez, effacez.
+1. [Le classeur et les scènes](v1)
+2. [Le liège et le plan](v2)
+3. [Les personnages et la recherche](v3)
+4. [Commentaires, couleurs et versions](v4)
+5. [Retrouver et rassembler](v5)
+6. [Objectifs et historique](v6)
+7. [Le livre fini](v7)
+Un lien se suit avec Ctrl et un clic. Alt et la flèche gauche ramènent où vous étiez.
+Pour apprendre en faisant plutôt qu'en regardant, prenez le didacticiel : menu Aide, **Didacticiel**.
+
+=== v1 texte 2 1. Le classeur et les scènes
+synopsis: Quatre chapitres, douze scènes, et tout ce qui les entoure.
+
+À gauche, le classeur. Le Manuscrit contient ce qui fera le livre : quatre dossiers, qui sont les chapitres, et douze textes, qui sont les scènes. Les titres des scènes ne sortiront pas dans le livre, ceux des chapitres si.
+## À regarder
+Cliquez sur [La nuit](nuit) : ses quatre scènes se lisent à la suite, et s'écrivent de même.
+Ouvrez [La lettre](lettre) : l'écriture d'Yves a son propre style, « Cahier ». Changer ce style change d'un coup toutes les pages où il sert : menu Format, **Styles…**
+Dans [La maison basse](maison), une note de bas de page et une phrase en latin, que le correcteur laisse tranquille.
+Dans la Corbeille, une scène écartée. Clic droit, **Remettre à sa place** : elle revient d'où elle venait.
+
+=== v2 texte 2 2. Le liège et le plan
+synopsis: Le livre vu de haut, en cartes ou en liste.
+
+Choisissez le Manuscrit ou un chapitre, puis **Tableau de liège** : chaque scène devient une carte, avec son résumé. Faites-en glisser une, le livre suit.
+Le bouton Affichage, en haut du volet, montre ou cache les pastilles, les numéros, les images et l'avancement. Il range aussi les cartes en colonnes : par étiquette, on voit d'un coup d'œil quand Yves disparaît du livre.
+**Plan** montre la même chose en liste, avec les mots et les statuts. Le bouton Affichage y ajoute d'autres colonnes, dont deux propres à ce projet : le point de vue, et la date du récit.
+## À regarder
+Le dossier [Pistes](pistes), en tableau libre : bouton Affichage, puis « Librement ». Les cartes restent où on les pose.
+
+=== v3 texte 2 3. Les personnages et la recherche
+synopsis: Une fiche par personnage, avec son portrait et ses passages.
+
+Ouvrez [Jeanne Morvan](jeanne). À droite, l'inspecteur montre son portrait, puis les scènes où l'on parle d'elle : Catulla les trouve seul, d'après son nom et ses autres noms.
+Dans le dossier Personnages, chaque nouveau document part du modèle « Personnage », rangé dans les Modèles. Le dossier Lieux fait de même.
+## À regarder
+Pendant que vous écrivez, un nom commencé se propose sous le curseur ; la touche Tab l'écrit. **Noms du livre…** règle lesquels.
+**Garder à côté** pose une fiche dans l'inspecteur : elle reste sous les yeux pendant que vous passez d'une scène à l'autre.
+Dans la [Documentation](doc), une carte dessinée, un horaire de marées et la [chronologie](chrono) du récit.
+
+=== v4 texte 2 4. Commentaires, couleurs et versions
+synopsis: Se relire, corriger, et pouvoir revenir en arrière.
+
+Dans [La lettre](lettre), un passage est souligné : c'est un commentaire. Il ne sortira jamais dans le livre. **Commentaire suivant** mène d'un doute à l'autre.
+Dans [La buée](buee), les phrases en couleur ont été ajoutées pendant le deuxième jet : c'est une passe de révision. **Comparer avec l'état d'avant…** montre ce qui a changé.
+## À regarder
+[La lettre](lettre) garde aussi son premier jet : inspecteur, onglet Versions. On le lit, on le compare, on le reprend.
+**Relire** n'allume qu'une chose à la fois : les dialogues, les adverbes, les phrases longues. Essayez les adverbes sur [La lettre](lettre).
+**Écouter le texte** : l'oreille entend ce que l'œil ne voit plus.
+
+=== v5 texte 2 5. Retrouver et rassembler
+synopsis: Chercher un mot, suivre un fil, garder une liste.
+
+**Rechercher ou agir…** trouve tout : un document, un mot du texte, une commande. C'est le raccourci à retenir.
+Au-dessus du classeur, deux collections. « À revoir » se remplit seule : elle réunit les scènes dont le statut est « À revoir ». « Le fil d'Hélène » est une liste faite à la main, les scènes où sa lampe s'allume. Une collection ne déplace rien.
+## À regarder
+Cherchez « buée » dans tout le projet : le mot n'est nulle part avant la nuit, c'est voulu.
+**Remplacer dans tout le projet…** change un nom partout, après vous avoir montré chaque passage.
+
+=== v6 texte 2 6. Objectifs et historique
+synopsis: Où l'on en est, et ce que l'on écrit chaque jour.
+
+En bas de la fenêtre, la barre du manuscrit : ce livre visait deux mille cinq cents mots. **Objectifs…** règle la longueur, l'échéance, et ce qu'il faut écrire chaque jour. Une scène peut avoir le sien, comme [Cent douze marches](marches).
+**Historique d'écriture** montre les jours de travail. Ceux de ce projet sont inventés, pour que le graphique ne soit pas vide.
+**Statistiques…** compte les mots, les signes et les feuillets.
+
+=== v7 texte 2 7. Le livre fini
+synopsis: Un bouton, et le manuscrit devient un fichier Word, un PDF ou un livre numérique.
+
+Le bouton Compiler, en haut à droite, réunit les scènes, numérote les chapitres et met en page. L'aperçu change à mesure que vous choisissez.
+Ce livre a une page de dédicace, prise dans [Pages de début](debut). Ce qui est dans la Recherche n'entre jamais dans le livre, sauf si on le demande ainsi.
+## À regarder
+Choisissez EPUB, puis PDF au format « Livre imprimé » : le même texte, deux livres.
+Quand vous aurez fait le tour, fermez ce projet et créez le vôtre : **Nouveau projet…**, modèle « Roman » ou « Recueil de nouvelles ».
+
+=== trait separateur 1 Le livre
+
+=== personnages dossier 1 Personnages
+modele: personnage
+icone: groupe
+synopsis: Ceux qu'on voit, et celle qu'on ne voit pas.
+
+=== jeanne texte 2 Jeanne Morvan
+icone: personnage
+autres: Jeanne
+etiquette: jeanne
+image: jeanne
+synopsis: Veut en finir vite avec une succession qui ne la regarde pas. Ce qui l'en empêche : elle sait lire.
+
+## En deux mots
+Trente-huit ans, relectrice de manuels scolaires. Trouve les fautes, pas les mots.
+## Ce qu'on voit d'elle
+Marche vite. Une montre d'homme. Range avant de jeter, puis ne jette pas.
+## Sa façon de parler
+Phrases courtes. Répond aux questions par une autre question, ou par un fait.
+## Ce qu'elle cherche, ce qu'elle craint
+Que rien ne dépasse. Que quelque chose lui ait échappé.
+## Avant le début du livre
+A grandi dans [la maison de la pointe](pointe), l'a vendue à la mort de [sa mère](helene).
+## Ce qui change en elle
+Elle arrive pour vider une maison ; elle repart avec trente et un cahiers et en commence un.
+
+=== yves texte 2 Yves Kermeur
+icone: personnage
+autres: Yves, Kermeur, le gardien
+etiquette: yves
+image: yves
+synopsis: Gardien du phare pendant trente et un ans. On ne l'entend que par ses cahiers.
+
+## En deux mots
+Mort avant la première page. Écrivait tous les soirs, ne l'a dit à personne.
+## Sa façon de parler
+Le temps, l'heure, la cause. Tout ce qu'il ressent passe par la buée.
+## Ce qu'il cherche, ce qu'il craint
+Être vu une fois l'an, quatre secondes. Être pris.
+## Avec les autres
+Demi-frère du père de [Jeanne](jeanne). A aimé [Hélène](helene), et s'est tu.
+
+=== helene texte 2 Hélène Morvan
+icone: personnage
+autres: Hélène, sa mère
+etiquette: helene
+synopsis: La mère de Jeanne. Une lampe à la fenêtre, une fois par an.
+
+## En deux mots
+Morte au printemps 2022. Ne bouge jamais les mains sans raison.
+## Ce qu'elle cherche, ce qu'elle craint
+Dire une chose sans que personne puisse la répéter.
+## Avec les autres
+A épousé un Morvan. N'a jamais traversé la chaussée. {bleu:Le livre ne dit pas pourquoi, et ne doit pas le dire.}
+
+=== loic texte 2 Loïc Tanguy
+icone: personnage
+autres: Loïc
+etiquette: loic
+synopsis: Vingt-six ans, patron d'un bateau plus vieux que lui.
+
+## En deux mots
+Pêche seul. Son bateau s'appelle {nef:L'Obstinée}.
+## Avec les autres
+Le seul qui ait vu la lumière de la mer. Il compte les secondes, lui aussi.
+
+=== maryvonne texte 2 Maryvonne Le Goff
+icone: personnage
+autres: Maryvonne, la femme de la mairie
+synopsis: A connu tout le monde. Comprend tout, le dit rarement.
+
+## En deux mots
+Secrétaire de mairie. Tient le registre des clés et, sans registre, celui des secrets.
+
+=== lieux dossier 1 Lieux
+modele: lieu
+icone: carte
+synopsis: Deux maisons face à face, et la mer entre elles.
+
+=== phare texte 2 Le phare
+icone: lieu
+autres: phare, la tour
+image: phare
+synopsis: Relié à la terre deux heures par marée. C'est la mer qui décide de la durée de l'histoire.
+
+## Ce qu'on voit en arrivant
+Une chaussée de pierres noires, puis la tour, puis la maison basse, collée contre elle comme un chien.
+## Bruits, odeurs, lumière
+Le poêle, le sel, la cire, et la nuit le silence neuf du feu éteint.
+## Ce qui s'y est passé avant
+Trente et un ans de *rien à signaler*.
+
+=== pointe texte 2 La maison de la pointe
+icone: maison
+autres: maison blanche
+synopsis: En face du phare, exactement en face.
+
+## Ce qu'on voit en arrivant
+Des murs blancs, des volets fermés. Une seule fenêtre sur la mer : celle de la cuisine.
+
+=== doc dossier 1 Documentation
+icone: loupe
+synopsis: Ce qu'il faut savoir pour ne pas se tromper.
+
+=== carte media 2 Carte de la côte
+fichier: carte.png
+synopsis: La pointe, la chaussée, le phare, et la route de L'Obstinée.
+
+=== maree texte 2 Horaire des marées
+synopsis: Basse mer à midi, pleine mer le soir, basse mer au matin.
+
+Basse mer vers midi : Jeanne traverse. La chaussée est couverte deux heures plus tard.
+Pleine mer vers dix-huit heures. La chaussée ne se découvre à nouveau que le lendemain, vers sept heures, assez pour passer.
+{rose:Les heures sont arrangées pour le récit} : aucune vraie côte n'a tout à fait ces marées.
+
+=== chrono texte 2 Chronologie
+icone: horloge
+synopsis: Les dates qui tiennent le livre.
+
+**1986.** Naissance de Jeanne.
+**1990.** Yves la voit une fois, endormie.
+**1993.** Yves devient gardien. Premier cahier, premier 2 février.
+**2003.** Le onzième cahier : le prénom d'Hélène.
+**2022.** Mort d'Hélène, au printemps. La maison est vendue.
+**2023.** Le feu est éteint en octobre. Yves meurt en novembre.
+**2 février 2024.** Le livre commence.
+
+=== pistes dossier 1 Pistes
+icone: idee
+synopsis: Des idées à étaler, avec leurs flèches qui vont dans tous les sens.
+
+=== p1 texte 2 Et si Hélène avait répondu ?
+synopsis: Une lettre jamais envoyée. Non : la main sur la vitre suffit.
+=== p2 texte 2 Le jeune homme à la tablette
+synopsis: Revient-il ? Il pourrait rallumer le courant. Ce serait dommage.
+=== p3 texte 2 Titre
+synopsis: Le dernier feu. Quatre secondes. Cause : buée.
+=== p4 texte 2 Une suite ?
+synopsis: Le 2 février suivant. Qui pose une lampe à la fenêtre ?
+
+=== debut dossier 1 Pages de début
+synopsis: Ce qui précède le premier chapitre. Le bouton Compiler va les chercher ici.
+
+=== dedicace texte 2 Dédicace
+type: liminaire
+
+@centre *À ceux qui rentrent tard.*
+
+=== modeles racine 0 Modèles
+
+=== corbeille racine 0 Corbeille
+
+=== coupee texte 1 Le téléphone du village
+statut: 1
+synopsis: Scène coupée : on apprenait trop tôt que Loïc était en mer.
+origine: haute
+
+Au café du port, le téléphone sonna trois fois, puis se tut. Personne ne leva la tête. On savait que c'était pour Loïc, et que Loïc n'était pas rentré.
+
+=== version lettre 21 Premier jet
+
+@cahier Chère Jeanne,
+@cahier Tu ne te souviens certainement pas de moi. C'est tout à fait normal, puisque tu avais quatre ans et que tu dormais profondément. Je suis ton oncle.
+@cahier Il y a dans l'armoire du haut trente et un cahiers. Je voudrais vraiment que quelqu'un les lise. J'ai aimé quelqu'un, tu verras.
+@cahier Ne te presse pas. Si la mer monte, il y a du café.
+@cahier Yves
+***
+Elle relut la dernière phrase. Puis elle regarda par la fenêtre, et comprit que lentement, tranquillement, patiemment, la chaussée était en train de disparaître.
+
+=== avant gardien 9
+
+=== avant buee 9

@@ -74,7 +74,9 @@ export type Reglages = Record<Liste, Valeur[]> & {
   /** Noms propres proposés pendant la frappe, en plus de ceux des fiches. */
   noms?: string[];
   /** Places des fiches d'un tableau libre : dossier, document, [x, y]. */
-  tableaux?: Record<string, Record<string, [number, number]>>
+  tableaux?: Record<string, Record<string, [number, number]>>;
+  /** Projet d'exercice du didacticiel : clé d'une étape, document. */
+  exercice?: Record<string, string>
 };
 export interface Manifeste {
   id: string;

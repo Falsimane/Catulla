@@ -102,6 +102,7 @@ fn main() {
         projet::creer_projet,
         projet::creer_depuis,
         projet::ouvrir_projet,
+        projet::ouvrir_exercice,
         projet::fermer_projet,
         projet::quitter,
         projet::annuler_fermeture,

@@ -9,7 +9,7 @@ import { jour, pied, seance, zoomer } from './pied.ts';
 import * as A from './arbre.ts';
 import {
   annulerOp, conteneur, dansCorbeille, dire, enfantsDe, estRacine, estTrait, fiches, lecture,
-  modifier, nomDe, racines, retablirOp, S, sansTexte
+  modifier, nomDe, racines, retablirOp, S, sansTexte, temoigner
 } from './etat.ts';
 import {
   allerA, choisirIcone, demanderLien, nettoyerTypo, objectifs, reglagesProjet, remplacerPartout,
@@ -68,6 +68,8 @@ import { envoyerAilleurs, reprendreAutre } from './envoi.ts';
 import { ecouter, enLecture } from './ecouter.ts';
 import { gererNoms, trouverNom } from './repertoire.ts';
 import { chercherStyle, editerStyles, entreesStyles } from './feuille.ts';
+import { ouvrirManuel } from './aide.ts';
+import { presenterDidacticiel } from './didacticiel.ts';
 import { TextSelection } from 'prosemirror-state';
 
 interface Cmd {
@@ -643,7 +645,9 @@ export const C: Partial<Record<Cle, Cmd>> = {
       aller: allerPassage
     }, poste.actif.vue === 'texte' ? styleCourant(ed().vue.state) ?? '' : '')
   },
-  raccourcis: { touche: 'F1', faire: raccourcis, hors: true },
+  manuel: { touche: 'F1', faire: () => ouvrirManuel(), hors: true },
+  didacticiel: { faire: () => presenterDidacticiel(), hors: true },
+  raccourcis: { touche: 'Ctrl+F1', faire: raccourcis, hors: true },
   journal: {
     hors: true, faire: async () => {
       const chemin = await invoke<string | null>('journal');
@@ -724,6 +728,7 @@ export const permis = (x: Cmd) => (S.P || x.hors) && !(x.ecrit && lecture()) && 
 export const lancer = (c: string) => {
   const x = C[c as Cle];
   validerCommentaire();
+  if (x && permis(x)) temoigner(c);
   if (x && permis(x)) void commande(x.faire).catch(e => avis(erreur(e), 8000));
 };
 export const entreeDe = (c: string): Entree => {

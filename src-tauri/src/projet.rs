@@ -122,6 +122,14 @@ pub fn installer(a: &App, p: Projet, r: Rapport) -> Value {
     let p = modeles::creer(&modeles_perso(), &modele, fourni, &chemin, &titre, lieux())?;
     Ok(installer(&a, p, Rapport::default()))
 }
+/// Projet d'exercice du didacticiel, rangé avec les données de Catulla et non parmi les livres.
+#[tauri::command(async)] pub fn ouvrir_exercice(a: S, titre: String, neuf: bool) -> Res<Value> {
+    *a.projet() = None;
+    proteger(|| {
+        let (p, r) = coeur::exemple::ouvrir_exercice(&donnees().join("didacticiel"), &titre, neuf, lieux)?;
+        Ok(installer(&a, p, r))
+    })
+}
 #[tauri::command(async)] pub fn ouvrir_projet(a: S, chemin: PathBuf, lecture: bool) -> Res<Value> {
     let chemin = fs::canonicalize(&chemin)?;
     a.projet().take_if(|p| p.racine == chemin);

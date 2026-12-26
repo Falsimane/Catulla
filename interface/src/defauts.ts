@@ -98,6 +98,8 @@ export interface Prefs {
   /** Espaces de travail de l'utilisateur, après les trois fournis. */
   espaces: Espace[];
   recents: string[];
+  /** Didacticiel : étape où l'on s'est arrêté, étapes faites, carte réduite. */
+  didacticiel: { etape: string; faites: string[]; reduite: boolean };
   projets: Record<string, EtatProjet>
 }
 export const DEFAUT: Prefs = {
@@ -158,6 +160,7 @@ export const DEFAUT: Prefs = {
   phrase: 40,
   espaces: [],
   recents: [],
+  didacticiel: { etape: '', faites: [], reduite: false },
   projets: {}
 };
 /** Valeurs par défaut de l'ancienne apparence : laissées telles quelles par l'utilisateur, elles prennent les nouvelles, une seule fois. Depuis la 3, Catulla s'ouvre sur l'accueil. */
@@ -184,7 +187,7 @@ function rajeunir(v: Record<string, unknown>): Record<string, unknown> {
   return r;
 }
 /** Réglages à plusieurs champs : un champ ajouté depuis garde sa valeur par défaut. */
-const COMPOSES = ['typo', 'focus', 'impression', 'tirage', 'voix'];
+const COMPOSES = ['typo', 'focus', 'impression', 'tirage', 'voix', 'didacticiel'];
 /** Ce qui range la fenêtre. Remis à neuf si Catulla n'a pas pu s'ouvrir ; rien d'autre n'est perdu. */
 const RANGEMENT = [
   'division', 'ratio', 'volets', 'colonnes', 'classeur', 'classeurVisible', 'inspecteur', 'inspecteurVisible', 'acote',
@@ -205,6 +208,7 @@ export function fusion(v: Record<string, unknown>): Prefs {
   const r = p as unknown as Prefs;
   r.recents = r.recents.filter(c => typeof c === 'string');
   r.favoris = r.favoris.filter(c => typeof c === 'string');
+  if (!Array.isArray(r.didacticiel.faites)) r.didacticiel.faites = [];
   r.volets = DEFAUT.volets.map((d, i) => ({ ...d, ...(r.volets[i] ?? {}) }));
   return r;
 }

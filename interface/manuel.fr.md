@@ -1,0 +1,347 @@
+# Premiers pas {premiers-pas}
+
+Catulla sert à écrire des livres longs : un roman, un recueil de nouvelles. Au lieu d'un seul long fichier, le livre est fait de petits textes, une scène chacun, que l'on range, que l'on déplace et que l'on relit séparément. Quand tout est prêt, Catulla les réunit et en fait un livre.
+
+Tout reste sur votre ordinateur. Catulla n'envoie rien, nulle part, et fonctionne sans connexion.
+
+![La fenêtre de Catulla : le classeur à gauche, le texte au milieu](ecrire)
+
+## Trois façons de commencer
+
+- **Apprendre en faisant.** [[didacticiel]] ouvre un petit projet d'exercice et vous guide geste par geste. Vos livres n'y sont pas.
+- **Regarder un livre terminé.** [[projet_exemple]] crée « Le dernier feu », une nouvelle complète où presque toutes les fonctions ont servi. Une visite en sept pages dit où regarder.
+- **Se lancer.** [[nouveau_projet]] crée le vôtre. Le modèle « Roman » pose des parties, des chapitres et des fiches de personnages ; « Recueil de nouvelles » pose une suite de textes ; le projet vide ne pose rien.
+
+## La fenêtre
+
+- À gauche, **le classeur** : tout ce que contient le projet, en arborescence. [[classeur]] le montre ou le cache.
+- Au milieu, **la page** : le texte choisi, ou un groupe de textes, ou leurs cartes.
+- À droite, **l'inspecteur** : ce que l'on sait du texte choisi. [[inspecteur]] le montre ou le cache.
+- En bas, le nombre de mots, votre séance du jour et l'avancement du livre.
+
+## Trouver une commande
+
+Trois chemins mènent à tout. Le bouton de menu, en haut à gauche (F10), classe les commandes par thème ; tapez quelques lettres et il les cherche. [[aller_a]] trouve à la fois un document, un mot du livre ou une commande. [[raccourcis]] montre les touches.
+
+Dans ce manuel, une commande s'écrit ainsi : [[relire]]. Son menu est donné dans la liste complète, au dernier chapitre.
+
+## Le projet sur le disque
+
+Un projet est un dossier dont le nom finit par « .catulla ». Rangez-le où vous voulez ; pour le déplacer, fermez d'abord Catulla. [[ouvrir_projet]] ouvre ce dossier, et l'accueil garde la liste des derniers. L'étoile, à droite d'un projet, le garde en tête. [[fermer_projet]] ramène à l'accueil, [[quitter]] ferme tout.
+
+# Écrire {ecrire}
+
+Cliquez sur un texte du classeur et écrivez. Il n'y a rien à enregistrer : Catulla le fait une seconde après votre dernière frappe. [[enregistrer]] force la chose, pour qui aime le geste.
+
+## La typographie se fait seule
+
+Tapez des guillemets droits, ils deviennent « français », avec leurs espaces insécables. L'apostrophe se courbe, deux tirets font un tiret long, trois points font des points de suspension, et l'espace avant un point d'interrogation ne passera jamais seule à la ligne. Un tiret en début de paragraphe ouvre une réplique.
+
+Si une correction vous gêne, [[annuler]] la retire et garde ce que vous avez tapé. Chaque règle se désactive dans [[preferences]], page Typographie. Pour un texte venu d'ailleurs, [[nettoyer]] propose toutes les corrections d'un coup ; vous cochez celles que vous voulez.
+
+## Les noms de vos personnages
+
+Commencez un nom par sa majuscule et deux lettres : il se propose sous le curseur. **Tab** l'écrit, **Échap** le renvoie. Les noms viennent de vos fiches ; [[noms_livre]] en ajoute d'autres. S'il vous manque un nom, [[trouver_nom]] en propose, par époque et par pays.
+
+## Se concentrer
+
+[[focus]] ne laisse que la page. **Échap** en sort. Le fond, la largeur et l'estompage des autres paragraphes se règlent dans les préférences, page Mode focus.
+
+[[machine]] garde la ligne que vous écrivez au milieu de l'écran. [[invisibles]] montre les espaces et les fins de paragraphe ; si vous voyez un petit signe à la fin de chaque paragraphe, c'est elle, et la même commande le retire.
+
+## Les gestes du texte
+
+- [[annuler]] et [[retablir]] reviennent en arrière et en avant, pas à pas.
+- [[couper]], [[copier]], [[coller]] ; [[coller_simple]] ne garde que les mots.
+- [[tout]] prend tout le texte affiché.
+- [[para_haut]] et [[para_bas]] déplacent le paragraphe entier.
+- [[trier_paras]] les range par ordre alphabétique.
+- [[majuscules]], [[minuscules]], [[initiales]] changent la casse des mots choisis.
+
+## L'orthographe
+
+Un mot inconnu est souligné. Clic droit : des corrections, ou l'ajout au dictionnaire de ce projet. Un passage en anglais ou en latin n'a pas à être souligné : choisissez-le, puis [[langue]]. [[langue_fin]] rend la main au français.
+
+## Les abréviations
+
+Dans les préférences, page Typographie, une abréviation tapée puis suivie d'une espace se remplace par ce que vous voulez : « mlg » par « Maryvonne Le Goff ». [[caracteres]] donne les signes que le clavier n'a pas, et [[inserer_date]] pose la date du jour.
+
+# Mettre en forme {forme}
+
+Dans Catulla on ne choisit pas une police pour chaque phrase. On dit ce qu'est un passage, une citation, un vers, une lettre, et le livre décide de son allure à la compilation.
+
+## Quelques mots
+
+Choisissez des mots : une petite barre paraît au-dessus. [[gras]], [[italique]], [[souligne]], et plus rarement [[barre]], [[exposant]], [[indice]] et [[capitales]]. [[effacer]] retire tout cela.
+
+## Un paragraphe
+
+Le style se choisit en bas à gauche de la fenêtre, ou au clavier : [[corps]], [[titre]], [[soustitre]], [[citation]], [[epigraphe]], [[vers]], [[centre]], [[code]]. [[defaut]] revient au style ordinaire.
+
+## Vos propres styles
+
+[[styles_projet]] change l'allure des styles fournis, et en crée d'autres : « Lettre », « Journal », « Nom de bateau ». Changer un style change tous les passages qui l'utilisent. [[style_chercher]] retrouve chaque passage d'un style, ou tout ce qui est en italique.
+
+## Changer de scène dans un même texte
+
+[[saut_scene]] pose un séparateur. Le livre l'imprime comme son format le veut : trois étoiles, un blanc.
+
+# Ranger dans le classeur {ranger}
+
+Le classeur a quatre tiroirs. **Manuscrit** : ce qui fera le livre. **Recherche** : vos fiches, vos notes, vos images ; rien de cela n'entre dans le livre. **Modèles** : des documents tout prêts à copier. **Corbeille** : ce que vous avez jeté, et qui attend.
+
+## Créer
+
+- [[nouveau_texte]] crée une scène après celle qui est choisie. Tapez son titre, puis Entrée.
+- [[nouveau_dossier]] crée un chapitre. [[nouveau_haut]] crée un dossier à côté du Manuscrit, pour ce qui n'est ni du livre ni de la recherche.
+- [[nouveau_trait]] pose une ligne entre deux groupes, pour l'œil seulement.
+- [[renommer]] change un titre. Une scène peut rester sans titre : ses premiers mots en tiennent lieu.
+
+## Déplacer
+
+Faites glisser une ligne du classeur : un trait montre où elle ira. Avec **Ctrl** ou **Maj**, on en prend plusieurs. Pour aller loin sans glisser, [[deplacer_vers]] demande la destination, [[copier_vers]] y laisse une copie, et [[trier]] range par titre, par date ou par longueur.
+
+[[dupliquer]] copie un chapitre et ce qu'il contient, [[dupliquer_seul]] le seul document. [[grouper]] réunit les documents choisis dans un dossier neuf, [[degrouper]] fait l'inverse. [[convertir]] change un texte en dossier, ou un dossier en texte.
+
+Tout s'annule : [[annuler]] remet les choses comme avant, même après un grand rangement.
+
+## Lire plusieurs scènes à la suite
+
+Cliquez sur un chapitre : ses scènes s'affichent l'une sous l'autre, et s'écrivent comme un seul texte. C'est vrai aussi de tout le Manuscrit. Dans cette vue, [[aller_session]] saute à une scène, [[isoler]] n'en garde qu'une à l'écran et [[elargir]] rend les autres.
+
+## Ne voir qu'une partie
+
+- [[deplier]], [[replier]], [[replier_niveau]] ouvrent et ferment les dossiers.
+- [[isoler_branche]] : seulement ce chapitre, et ce qu'il contient.
+- [[seuls_compiles]] : le livre, sans ce que vous en avez écarté.
+- [[classeur_entier]] rend tout.
+- [[reveler]] retrouve dans le classeur le texte que vous lisez.
+
+## Jeter
+
+[[jeter]] envoie à la corbeille, sans rien effacer. [[restaurer]] remet le document là où il était. [[supprimer_def]] et [[vider]] effacent pour de bon : Catulla demande confirmation, parce que cela ne s'annule pas.
+
+# Couper et réunir {couper}
+
+On écrit souvent deux scènes en croyant n'en écrire qu'une.
+
+- [[scinder]] coupe le texte à l'endroit du curseur. La suite devient un nouveau document, juste après.
+- [[scinder_titre]] fait de même, et prend les mots choisis comme titre.
+- [[fusionner]] réunit les documents choisis en un seul, dans l'ordre du classeur.
+- [[sel_deplacer]] et [[sel_copier]] envoient le passage choisi au bout d'un autre document. C'est pratique pour une phrase que l'on veut garder sans savoir où.
+
+# Voir le livre de haut {haut}
+
+Choisissez un chapitre, ou le Manuscrit, puis changez de regard. [[v_texte]] montre le texte, [[v_liege]] des cartes, [[v_plan]] une liste. Ce sont les mêmes documents : ce que vous changez ici change partout.
+
+![Le tableau de liège : une carte par scène](liege)
+
+## Le tableau de liège
+
+Une carte par scène, avec son titre et son **synopsis**, le résumé en deux phrases que vous écrivez dessus. Faites glisser une carte : le livre suit. Un double-clic sur une carte, en dehors de son texte, l'ouvre.
+
+Le bouton **Affichage**, en haut du volet, règle ce que montrent les cartes : étiquette, statut, mots-clés, images, avancement. Il range aussi les cartes **par étiquette** ou **par statut**, en colonnes : on voit alors d'un coup qu'un personnage disparaît pendant cent pages. **Librement**, les cartes restent où vous les posez, sans rien changer au livre ; « Appliquer l'ordre » donne ensuite cet ordre au manuscrit, si vous le voulez.
+
+## Le plan
+
+La même chose en liste, avec des colonnes : mots, statut, étiquette, objectif, avancement, et vos propres champs. Un clic sur un en-tête trie la vue sans déplacer les documents.
+
+## Écrire les synopsis
+
+[[synopsis_du_texte]] en tire un du début du texte, ou du passage choisi. [[texte_du_synopsis]] fait l'inverse, pour partir d'un résumé et l'écrire. Une histoire peut commencer par là : vingt cartes, vingt phrases, puis les scènes.
+
+# Fiches, étiquettes et personnages {fiches}
+
+## Ce que l'on sait d'une scène
+
+Dans l'inspecteur, l'onglet [[i_fiche]] montre le synopsis, l'étiquette, le statut, les mots-clés, l'objectif et la place dans le livre.
+
+- **L'étiquette** est une couleur : souvent, le personnage qui voit la scène. [[etiqueter]] la choisit, [[teinter]] colore le classeur avec elle.
+- **Le statut** dit où en est le texte : à faire, premier jet, à revoir, terminé. [[statuer]] le change.
+- **Les mots-clés** sont autant que vous voulez : un lieu, un objet, un fil de l'histoire.
+- [[reglages_projet]] change ces listes, et ajoute vos **champs** : une date du récit, une case « à vérifier », une liste de points de vue.
+
+## Une fiche par personnage
+
+Dans la Recherche, les dossiers Personnages et Lieux ont chacun leur modèle : [[nouveau_texte]], dans ces dossiers, crée une fiche déjà préparée. Si votre projet n'en a pas, [[poser_fiches]] les ajoute.
+
+Dans la fiche, **Autres noms** reçoit le prénom seul, le surnom : Catulla trouve alors toutes les scènes où l'on parle de ce personnage, et les liste dans l'inspecteur. [[image_choisir]] lui donne un portrait, [[image_retirer]] le retire. [[choisir_icone]] change le dessin dans le classeur.
+
+## Vos modèles
+
+[[faire_modele]] copie n'importe quel document dans les Modèles. [[nouveau_modele]] en crée ensuite un d'après lui, et [[modele_enfants]] décide de ce que reçoit chaque nouveau document d'un dossier.
+
+# Avoir plusieurs choses sous les yeux {cote}
+
+## À côté du texte
+
+[[i_signets]] est un panneau où vous posez des documents : la fiche d'un personnage, une carte, la scène d'avant. [[garder_cote]] y ajoute le document choisi. Il y reste pendant que vous passez d'un texte à l'autre, et s'y corrige directement. [[detacher]] le met dans sa propre fenêtre, pour un second écran.
+
+En bas de ce panneau, les **références** : des documents, des adresses, des fichiers attachés à ce texte. [[signet_projet]] en attache une à tout le projet.
+
+## Deux volets
+
+[[diviser_cote]] ou [[diviser_dessous]] coupent la page en deux ; [[un_volet]] revient à une seule. [[autre_volet]] passe de l'un à l'autre, [[ouvrir_autre]] ouvre le document choisi en face. Les deux peuvent montrer le même texte à deux endroits.
+
+[[verrouiller]] fige un volet : ce que vous ouvrez va dans l'autre. [[suivre_fiche]] ouvre dans l'autre volet chaque carte que vous choisissez sur le liège. [[cible_clic]] décide une fois pour toutes où mène un clic du classeur.
+
+## Les espaces de travail
+
+[[espaces]] range la fenêtre en un geste : [[espace_ecrire]], [[espace_construire]], [[espace_relire]]. [[garder_espace]] retient la vôtre, que [[espace_vous]] rappelle, et [[gerer_espaces]] les range.
+
+## Se déplacer
+
+[[doc_prec]] et [[doc_suiv]] suivent l'ordre du livre. [[retour]] et [[avance]] suivent votre chemin, comme dans un navigateur.
+
+# Chercher et remplacer {chercher}
+
+- [[aller_a]] : le plus rapide. Quelques lettres d'un titre, un mot du texte, une commande.
+- [[trouver]] : dans le texte affiché, avec remplacement si on le demande.
+- [[chercher_projet]] : partout. Le bouton à droite du champ limite aux titres, aux synopsis, aux notes ; les filtres ajoutent un statut, une étiquette, un mot-clé.
+- [[remplacer_partout]] montre chaque passage avant de le changer. Une version de chaque texte touché est gardée, et l'ensemble s'annule d'un coup.
+
+## Les collections
+
+Une collection est une liste de documents, au-dessus du classeur. Elle ne les déplace pas. [[collection_nouvelle]] en crée une avec les documents choisis : les scènes d'un fil de l'histoire, par exemple.
+
+Une recherche peut aussi devenir une collection : elle se met alors à jour seule. « À revoir », dans les projets neufs, réunit ainsi toutes les scènes qui ont ce statut.
+
+# Notes, commentaires et liens {notes}
+
+## Pour vous
+
+[[commenter]] accroche une remarque au passage choisi. [[comm_suivant]] et [[comm_precedent]] vont de l'une à l'autre ; l'onglet [[i_notes]] les montre toutes. [[surligner]] met une couleur sur des mots. Rien de cela ne sort dans le livre.
+
+Chaque document a aussi une page de **notes de travail**, dans l'onglet Fiche.
+
+## Pour le lecteur
+
+[[note]] pose une vraie note de bas de page. Son numéro se calcule seul, et le livre l'imprime en bas de page, en fin de chapitre ou en fin de volume, à votre choix.
+
+## Les liens
+
+[[lien_doc]] mène à un autre document du projet ; on peut aussi taper son titre entre doubles crochets. [[lien]] mène à une adresse web. **Ctrl** et un clic les suivent, comme [[ouvrir_lien]] ; [[lien_retirer]] garde les mots et retire le lien. L'inspecteur d'un document liste ceux qui mènent à lui.
+
+# Se relire {relire}
+
+## Une chose à la fois
+
+[[relire]] n'allume qu'un aspect du texte et pâlit le reste : les dialogues, la narration, les adverbes, les phrases longues, les répétitions proches. Rien n'est écrit dans votre texte, ce n'est qu'un éclairage.
+
+[[frequences]] compte les mots qui reviennent dans tout le livre. Un clic montre où.
+
+## Avec l'oreille
+
+[[ecouter]] lit à voix haute à partir du curseur. On entend les phrases trop longues, et les mots que l'œil saute. Si rien ne se passe, voyez le chapitre « En cas de souci ».
+
+## Un deuxième jet en couleur
+
+[[passe_nouvelle]] ouvre une **passe de révision** : tout ce que vous écrivez ensuite prend une couleur, et Catulla garde une version de chaque texte tel qu'il était. [[colorer]] met la couleur en pause ou la reprend.
+
+[[passe_suivante]] et [[passe_precedente]] vont d'un passage coloré à l'autre. [[passe_comparer]] montre ce qui a été ajouté et retiré. Quand la passe est finie, [[passe_effacer]] rend au texte sa couleur, sans changer un mot.
+
+# Garder les anciennes versions {versions}
+
+Avant de reprendre une scène, gardez-la telle qu'elle est.
+
+- [[prendre]] : tout de suite, sans question. [[prendre_nomme]] lui donne un nom.
+- [[prendre_selection]] : pour tout un chapitre.
+- [[instantanes]] : les versions de ce texte, dans l'inspecteur. Cliquez sur l'une d'elles, puis **Aperçu** pour la lire, **Comparer** pour voir ce qui a changé, **Rétablir** pour la reprendre.
+- [[versions_projet]] : toutes celles du livre, pour faire le tri.
+
+Rétablir une version ne perd rien : le texte qu'elle remplace devient lui-même une version. Catulla en prend aussi une sans qu'on le demande, avant chaque remplacement dans tout le projet.
+
+# Se fixer un but {buts}
+
+[[objectifs]] règle la longueur visée pour le livre, une échéance et votre séance. Avec une échéance, Catulla calcule ce qu'il faut écrire chaque jour, et le recalcule le lendemain. L'avancement se lit en bas de la fenêtre.
+
+Une scène peut avoir le sien : dans sa fiche, « Objectif », au moins ou au plus.
+
+[[historique]] montre ce que vous avez écrit, jour après jour. Déplacer ou importer un texte n'y compte pas : seul ce qui se tape compte. [[statistiques]] donne les mots, les signes, les feuillets et le temps de lecture.
+
+# Faire le livre {compiler}
+
+[[compiler]] réunit les scènes, numérote les chapitres et met en page. Vos textes ne changent pas : c'est une copie qui sort. L'aperçu, au centre, montre les premières pages à mesure que vous choisissez.
+
+![L'écran de compilation : le contenu à gauche, l'aperçu au centre, la présentation à droite](compiler)
+
+## Quel fichier
+
+- **DOCX** : pour un éditeur, ou pour Word et LibreOffice. **ODT** : pour LibreOffice.
+- **EPUB** : pour les liseuses.
+- **PDF** : pour imprimer, ou pour relire tel quel.
+- **Page HTML**, **Markdown** et **texte** : pour tout le reste.
+
+## Quel format
+
+La colonne de droite choisit la présentation : manuscrit pour un éditeur, livre imprimé, livre numérique, épreuve à corriger, synopsis. Modifier un format fourni en crée une copie à vous, que vos autres projets verront aussi.
+
+## Ce qui entre dans le livre
+
+La colonne de gauche liste les documents : décochez ce qui doit rester dehors. On peut compiler tout le manuscrit, un chapitre, la sélection ou une collection.
+
+Un dossier de niveau un est une partie s'il contient des chapitres, un chapitre sinon ; un texte rangé dedans est une scène, et son titre ne s'imprime pas. Pour faire exception, changez le « type de section » dans la fiche du document.
+
+**Avant le texte** et **Après le texte** prennent un dossier rangé hors du manuscrit : dédicace, remerciements. Titre, auteur, ISBN et couverture se remplissent dans les renseignements du livre.
+
+# Imprimer {imprimer}
+
+[[imprimer]] ouvre d'abord un choix, puis la boîte de votre ordinateur. **Le texte** sort comme il est, ou en épreuve : lignes écartées et grandes marges pour le crayon.
+
+**L'histoire** sort en fiches à découper, une carte par scène avec son synopsis, ou en plan. Étalées sur une vraie table, les cartes montrent parfois ce que l'écran cachait.
+
+# Faire entrer et sortir des textes {echanges}
+
+- [[importer]] : DOCX, ODT, RTF, Markdown et texte. Un long fichier peut se découper à chaque titre et à chaque séparateur de scène ; un aperçu montre les documents qui seront créés.
+- [[importer_medias]] : images et PDF, rangés dans la Recherche.
+- [[importer_scriv]] : votre projet Scrivener n'est que lu, jamais modifié. Un bilan dit ce qui a été repris et ce qui ne l'a pas été.
+- [[reprendre_projet]] : tout un autre projet Catulla, dans celui-ci.
+- [[envoyer_projet]] : l'inverse, pour les documents choisis.
+- [[exporter]] : tout le projet en fichiers Markdown, lisibles sans Catulla.
+- [[modele_projet]] : ce projet servira de point de départ aux suivants.
+
+# Ne rien perdre {perdre}
+
+## Ce que Catulla fait seul
+
+Le texte s'enregistre une seconde après la frappe. Une **sauvegarde** de tout le projet se fait à chaque heure de travail et à la fermeture. Les dernières sont gardées, puis une par jour pendant deux semaines, une par semaine pendant trois mois, et une par mois ensuite.
+
+## Ce qu'il vaut mieux faire vous-même
+
+Dans [[preferences]], page Enregistrement, choisissez un **autre disque** ou une clé : les sauvegardes y seront aussi copiées. Si l'ordinateur tombe en panne, votre livre n'y sera pas resté.
+
+## Retrouver un livre
+
+[[afficher_sauvegardes]] montre celles du projet ouvert. [[restaurer_sauvegarde]] en ouvre une dans un nouveau dossier : le projet actuel n'est pas touché. [[sauvegarder_vers]] en fait une où vous voulez, tout de suite ; [[enregistrer_sous]] fait une copie et continue dans la copie.
+
+Pour une seule scène, les versions suffisent : voyez [Garder les anciennes versions](#versions).
+
+# Régler Catulla {regler}
+
+[[preferences]] tient en quelques pages : affichage, typographie, mode focus, orthographe, enregistrement. Le thème suit celui du bureau, ou reste clair ou sombre.
+
+- [[zoom_plus]], [[zoom_moins]] et [[zoom_normal]] changent la taille du texte à l'écran, pas dans le livre.
+- La **barre de menus**, en option dans la page Affichage, étale les menus en haut de la fenêtre.
+- [[reinitialiser]] remet les panneaux et les tailles comme au premier jour. Vos textes ne changent pas.
+
+# En cas de souci {souci}
+
+**Un signe étrange à la fin de chaque paragraphe.** Ce sont les caractères invisibles : [[invisibles]] les retire.
+
+**Le classeur a disparu.** [[classeur]] le ramène. S'il ne montre qu'un chapitre, [[classeur_entier]].
+
+**Une scène a disparu.** Regardez la corbeille, puis cherchez un de ses mots avec [[chercher_projet]].
+
+**J'ai abîmé un texte.** [[annuler]] d'abord ; puis [[instantanes]] ; puis [[restaurer_sauvegarde]].
+
+**Une scène manque dans le livre compilé.** Elle est peut-être décochée, ou rangée hors du Manuscrit. [[seuls_compiles]] montre exactement ce qui entre dans le livre.
+
+**Aucun mot n'est souligné.** Le dictionnaire français manque : installez le paquet « hunspell-fr », puis relancez Catulla.
+
+**La lecture à voix haute ne dit rien.** Installez les paquets « speech-dispatcher » et « espeak-ng ».
+
+**Le projet est déjà ouvert ailleurs.** Catulla propose de l'ouvrir en lecture seule. Fermez l'autre fenêtre, puis rouvrez-le.
+
+**Un fichier a changé pendant que Catulla était ouvert**, par un dossier synchronisé par exemple. Catulla relit le texte venu d'ailleurs et garde le vôtre en version : rien n'est écrasé.
+
+**Un message d'erreur.** Votre texte continue d'être enregistré. [[journal]] note ce qui s'est passé, sans jamais noter vos phrases ; il reste sur cet ordinateur. [[a_propos]] donne le numéro de version. [[manuel]] rouvre ces pages.

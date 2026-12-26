@@ -1,14 +1,31 @@
-//! « Le dernier feu », projet d'exemple : une nouvelle inachevée, ses fiches, et quatre pages qui montrent Catulla en l'ouvrant. Tous les textes sont les nôtres.
+//! Projets écrits d'avance : « Le dernier feu », livre d'exemple terminé où presque tout a servi, et le projet d'exercice du didacticiel.
+//! Leurs textes sont les nôtres, dans `exemple/livre.txt` et `exemple/exercice.txt` ; l'écriture est décrite en tête du premier.
 use crate::{
-    erreur::Res,
+    atomique,
+    compilation::variables::civile,
+    erreur::{err, Res},
+    historique::Jour,
     modele::*,
     modeles,
     operations::{Nouveau, Operation},
-    projet::{Lieux, Projet}
+    projet::{Lieux, Projet, Rapport}
 };
 use serde_json::{json, Map, Value};
-use std::path::Path;
+use std::{collections::{BTreeMap, HashMap}, fs, path::Path};
 use uuid::Uuid;
+const LIVRE: &str = include_str!("exemple/livre.txt");
+const EXERCICE: &str = include_str!("exemple/exercice.txt");
+const PASSE: &str = "rv-deuxieme";
+const JOUR: i64 = 86_400_000;
+fn image(nom: &str) -> &'static [u8] {
+    match nom {
+        "jeanne" => include_bytes!("exemple/jeanne.png"),
+        "yves" => include_bytes!("exemple/yves.png"),
+        "phare" => include_bytes!("exemple/phare.png"),
+        "carte.png" => include_bytes!("exemple/carte.png"),
+        _ => panic!("image inconnue : {nom}")
+    }
+}
 /// Espaces insécables du français : les textes d'ici s'écrivent avec des espaces ordinaires.
 fn typo(s: &str) -> String {
     [
@@ -24,260 +41,255 @@ fn typo(s: &str) -> String {
         .iter()
         .fold(s.to_string(), |s, (a, b)| s.replace(a, b))
 }
-fn n(s: &str) -> Value { json!({ "type": "text", "text": typo(s) }) }
-fn m(s: &str, marque: Value) -> Value { json!({ "type": "text", "text": typo(s), "marks": [marque] }) }
-fn italique(s: &str) -> Value { m(s, json!({ "type": "italique" })) }
-fn gras(s: &str) -> Value { m(s, json!({ "type": "gras" })) }
-fn lien(s: &str, i: Uuid) -> Value { m(s, json!({ "type": "lien", "attrs": { "href": format!("catulla:{i}") } })) }
-fn note(s: &str, remarque: &str) -> Value {
-    m(s, json!({
-        "type": "commentaire",
-        "attrs": { "id": Uuid::new_v4().to_string(), "texte": typo(remarque), "date": maintenant() }
-    }))
-}
-fn p(c: Vec<Value>) -> Value { json!({ "type": "paragraphe", "attrs": { "style": "corps" }, "content": c }) }
-fn titre(s: &str) -> Value { json!({ "type": "paragraphe", "attrs": { "style": "soustitre" }, "content": [n(s)] }) }
-fn l(s: &str) -> Value { p(vec![n(s)]) }
-fn blanc() -> Value { json!({ "type": "separateur" }) }
 
-/// Titres montrés avant de créer, avec leur niveau.
-pub(crate) fn apercu() -> Vec<(usize, String)> {
-    [
-        (0, "Manuscrit"), (1, "La marée basse"), (2, "L’arrivée"), (2, "La lettre"), (1, "La marée haute"),
-        (2, "Le gardien"), (2, "Le matin"), (0, "Recherche"), (1, "Découvrir Catulla"),
-        (2, "1. Écrire"), (2, "2. Ranger son histoire"), (2, "3. Se relire"), (2, "4. Faire le livre"),
-        (1, "Personnages"), (2, "Jeanne Morvan"), (2, "Yves Kermeur"),
-        (1, "Lieux"), (2, "Le phare"), (0, "Modèles"), (1, "Personnage"), (1, "Lieu")
-    ].iter().map(|(n, t)| (*n, t.to_string())).collect()
+// ——— Lecture ———
+struct Piece<'a> {
+    cle: &'a str,
+    genre: &'a str,
+    niveau: usize,
+    titre: String,
+    reglages: Vec<(&'a str, &'a str)>,
+    texte: Vec<&'a str>
 }
-struct Chantier { nouveaux: Vec<Nouveau> }
-impl Chantier {
-    fn doc(&mut self, id: Uuid, v: Value) -> Uuid {
-        let mut champs: Map<String, Value> = v.as_object().cloned().unwrap_or_default();
-        for k in ["titre", "synopsis", "autresNoms"] {
-            if let Some(s) = champs.get(k).and_then(Value::as_str).map(typo) { champs.insert(k.into(), s.into()); }
+impl<'a> Piece<'a> {
+    fn dit(&self, k: &str) -> Option<&'a str> { self.reglages.iter().find(|r| r.0 == k).map(|r| r.1) }
+}
+fn lire(source: &str) -> Vec<Piece<'_>> {
+    let mut v: Vec<Piece> = vec![];
+    let mut en_tete = false;
+    for l in source.lines() {
+        if let Some(t) = l.strip_prefix("=== ") {
+            let mut m = t.splitn(4, ' ');
+            let (cle, genre) = (m.next().unwrap(), m.next().unwrap());
+            let niveau = m.next().and_then(|n| n.parse().ok()).unwrap_or(0);
+            v.push(Piece {
+                cle,
+                genre,
+                niveau,
+                titre: typo(m.next().unwrap_or("")),
+                reglages: vec![],
+                texte: vec![]
+            });
+            en_tete = true;
+        } else if let Some(p) = v.last_mut() {
+            if l.is_empty() { en_tete = false } else if en_tete {
+                let (k, x) = l.split_once(": ").expect("réglage sans valeur");
+                p.reglages.push((k, x));
+            } else { p.texte.push(l) }
         }
-        self.nouveaux.push(Nouveau { id, copie_de: None, champs });
-        id
+    }
+    v
+}
+type Cles<'a> = HashMap<&'a str, Uuid>;
+fn texte(s: &str, marque: Option<Value>) -> Value {
+    match marque {
+        Some(m) => json!({ "type": "text", "text": s, "marks": [m] }),
+        None => json!({ "type": "text", "text": s })
     }
 }
-pub(crate) fn creer(cible: &Path, titre_projet: &str, lieux: Lieux) -> Res<Projet> {
-    let mut pr = Projet::creer(cible, titre_projet, lieux)?;
+/// Marques en ligne ; elles ne s'emboîtent pas.
+fn ligne(s: &str, cles: &Cles) -> Vec<Value> {
+    let (mut v, mut nu, mut r) = (vec![], String::new(), s);
+    while !r.is_empty() {
+        let pris = [
+            ("**", "**"), ("*", "*"), ("^[", "]"), ("[", ")"), ("{", "}")
+        ].iter().find_map(|(a, b)| r.strip_prefix(a).and_then(|x| x.split_once(b)).map(|(d, f)| (*a, d, f)));
+        let Some((a, d, f)) = pris else {
+            let c = r.chars().next().unwrap();
+            nu.push(c);
+            r = &r[c.len_utf8()..];
+            continue
+        };
+        if !nu.is_empty() { v.push(texte(&std::mem::take(&mut nu), None)) }
+        v.push(match a {
+            "**" => texte(d, Some(json!({ "type": "gras" }))),
+            "*" => texte(d, Some(json!({ "type": "italique" }))),
+            "^[" => json!({ "type": "note", "content": [texte(d, None)] }),
+            "[" => {
+                let (t, c) = d.split_once("](").expect("lien");
+                let i = cles.get(c).unwrap_or_else(|| panic!("lien vers {c}"));
+                texte(t, Some(json!({ "type": "lien", "attrs": { "href": format!("catulla:{i}") } })))
+            }
+            _ => {
+                if let Some((t, remarque)) = d.strip_prefix('?').and_then(|x| x.split_once('|')) {
+                    texte(t, Some(json!({ "type": "commentaire", "attrs": {
+                        "id": Uuid::new_v4().to_string(), "texte": remarque, "date": maintenant() - 3 * JOUR
+                    } })))
+                } else {
+                    let (k, t) = d.split_once(':').expect("marque");
+                    texte(t, Some(match k {
+                        "jaune" | "vert" | "bleu" | "rose" => json!({ "type": "surligne", "attrs": { "couleur": k } }),
+                        "rev" => json!({ "type": "revision", "attrs": { "passe": PASSE } }),
+                        "nef" => json!({ "type": "caractere", "attrs": { "id": "s-navire" } }),
+                        _ => json!({ "type": "langue", "attrs": { "code": k } })
+                    }))
+                }
+            }
+        });
+        r = f;
+    }
+    if !nu.is_empty() { v.push(texte(&nu, None)) }
+    v
+}
+fn blocs(l: &[&str], cles: &Cles) -> Vec<Value> {
+    l.iter().map(|x| {
+        if *x == "***" { return json!({ "type": "separateur" }) }
+        let (style, s) = [("## ", "soustitre"), ("@cahier ", "s-cahier"), ("@centre ", "centre")].iter()
+            .find_map(|(a, n)| x.strip_prefix(a).map(|s| (*n, s)))
+            .unwrap_or(("corps", x));
+        json!({ "type": "paragraphe", "attrs": { "style": style }, "content": ligne(&typo(s), cles) })
+    }).collect()
+}
+/// Le texte d'avant la passe de révision : sans ce qu'elle a ajouté.
+fn avant_passe(l: &[Value]) -> Vec<Value> {
+    l.iter().filter_map(|b| {
+        let mut b = b.clone();
+        if let Some(c) = b.get_mut("content").and_then(Value::as_array_mut) {
+            c.retain(|x| x["marks"][0]["type"] != "revision");
+            if c.is_empty() { return None }
+        }
+        Some(b)
+    }).collect()
+}
+
+// ——— Construction ———
+/// Titres montrés avant de créer, avec leur niveau.
+pub(crate) fn apercu() -> Vec<(usize, String)> {
+    let mut v = vec![];
+    for p in lire(LIVRE).into_iter().take_while(|p| p.cle != "corbeille") {
+        v.push((p.niveau, p.titre));
+        if p.cle == "modeles" { v.extend(modeles::fiches().iter().map(|f| (1, f.titre.to_string()))) }
+    }
+    v
+}
+/// Pose tous les documents d'une source. Rend les clés, qui servent ensuite aux réglages.
+fn poser<'a>(pr: &mut Projet, l: &[Piece<'a>]) -> Res<Cles<'a>> {
     let r = pr.manifeste.racines.clone();
+    let mut cles: Cles = HashMap::from([
+        ("manuscrit", r.manuscrit), ("recherche", r.recherche), ("modeles", r.modeles), ("corbeille", r.corbeille)
+    ]);
+    let ancien = |p: &Piece| ["version", "avant"].contains(&p.cle);
+    for p in l { if p.genre != "racine" && !ancien(p) { cles.insert(p.cle, Uuid::new_v4()); } }
+    let mut nouveaux = vec![];
+    for f in modeles::fiches() {
+        let id = Uuid::new_v4();
+        cles.insert(f.cle, id);
+        nouveaux.push(Nouveau { id, copie_de: None, champs: json!({ "genre": "texte", "titre": f.titre, "synopsis": f.synopsis, "icone": f.icone,
+            "contenu": f.contenu, "inclureCompilation": false }).as_object().unwrap().clone() });
+    }
+    let modeles_: Vec<Noeud> = modeles::fiches().iter().map(|f| Noeud::feuille(cles[f.cle])).collect();
+    let mut racine = "";
+    for p in l {
+        if p.genre == "racine" { racine = p.cle; continue }
+        if ancien(p) { continue }
+        let id = cles[p.cle];
+        let mut c = Map::new();
+        let mut met = |k: &str, v: Value| { c.insert(k.into(), v); };
+        met("genre", p.genre.into());
+        met("titre", p.titre.clone().into());
+        met("contenu", blocs(&p.texte, &cles).into());
+        if racine == "recherche" { met("inclureCompilation", false.into()) }
+        for (k, x) in &p.reglages {
+            match *k {
+                "synopsis" => met("synopsis", typo(x).into()),
+                "autres" => met("autresNoms", typo(x).into()),
+                "icone" => met("icone", (*x).into()),
+                "statut" => met("statut", format!("st-{x}").into()),
+                "etiquette" => met("etiquette", format!("et-{x}").into()),
+                "type" => met("typeSection", (*x).into()),
+                "mots" => met("motsCles", x.split(", ").map(|m| format!("mc-{m}")).collect::<Vec<_>>().into()),
+                "objectif" => met("objectif", json!({ "min": x.parse::<u32>().unwrap() })),
+                "note" => met("notes", blocs(&[x], &cles).into()),
+                "modele" => met("modeleEnfants", json!(cles[x])),
+                "signets" => met("signets", x.split(", ")
+                        .map(|s| json!({ "genre": "doc", "cible": cles[s] }))
+                        .collect::<Vec<_>>()
+                        .into()),
+                "champs" => met("champs", x.split(", ").map(|s| {
+                    let (k, v) = s.split_once('=').unwrap();
+                    (format!("ch-{k}"), match k {
+                        "pdv" => format!("pv-{v}").into(),
+                        "verifier" => true.into(),
+                        _ => v.into()
+                    })
+                }).collect::<Map<String, Value>>().into()),
+                "image" => met("image", json!(pr.deposer_image(image(x))?)),
+                "fichier" => {
+                    let (_, ext) = x.rsplit_once('.').unwrap();
+                    pr.deposer_media(id, ext, image(x))?;
+                    met("fichier", json!({ "nom": x, "ext": ext }))
+                }
+                "origine" => (),
+                _ => panic!("réglage inconnu : {k}")
+            }
+        }
+        nouveaux.push(Nouveau { id, copie_de: None, champs: c });
+    }
     let mut arbre = pr.manifeste.arbre.clone();
-    let mut c = Chantier { nouveaux: vec![] };
-    let [un, deux, arrivee, lettre, gardien, matin] = std::array::from_fn(|_| Uuid::new_v4());
-    let [guide, ecrire, ranger, relire, livre] = std::array::from_fn(|_| Uuid::new_v4());
-    let [personnages, jeanne, yves, lieux_, phare] = std::array::from_fn(|_| Uuid::new_v4());
-    let fiches = modeles::fiches();
-    let types: Vec<Uuid> = fiches.iter().map(|f| c.doc(Uuid::new_v4(), json!({
-        "genre": "texte",
-        "titre": f.titre,
-        "synopsis": f.synopsis,
-        "icone": f.icone,
-        "contenu": f.contenu,
-        "inclureCompilation": false
-    }))).collect();
-
-    // ——— La nouvelle ———
-    c.doc(un, json!({
-        "genre": "dossier",
-        "titre": "La marée basse",
-        "synopsis": "Jeanne vient vider la maison du gardien. Elle trouve une lettre à son nom."
-    }));
-    c.doc(deux, json!({
-        "genre": "dossier",
-        "titre": "La marée haute",
-        "synopsis": "La mer coupe la chaussée. Il faut passer la nuit au phare, et tout lire."
-    }));
-    c.doc(arrivee, json!({ "genre": "texte", "titre": "L'arrivée", "statut": "st-3", "etiquette": "et-jeanne",
-        "synopsis": "Jeanne traverse la chaussée à pied, avec les clés et deux heures devant elle.",
-        "contenu": [
-            p(vec![n(
-                "La mer s'était retirée si loin qu'on aurait cru à une négligence. Jeanne posa le pied sur la première pierre de la chaussée et regarda sa montre : deux heures, avait dit la femme de la mairie, deux heures et pas une minute de plus."
-            )]),
-            p(vec![
-                n("Au bout, le "),
-                lien("phare", phare),
-                n(" avait l'air d'attendre quelqu'un d'autre. On l'avait éteint en octobre. "),
-                note(
-                    "On ne l'avait dit à personne.",
-                    "Qui parle ici ? Si c'est Jeanne, elle ne peut pas encore le savoir."
-                ),
-                n(" Un matin, simplement, les pêcheurs étaient rentrés plus tard que d'habitude.")
-            ]),
-            l("Elle avait emporté des sacs-poubelle, un thermos, et la clé, trop lourde pour une clé."),
-            l("— Vous êtes de la famille ? avait demandé la femme de la mairie."),
-            l("— C'est ce que dit le papier."),
-            l(
-                "La porte s'ouvrit du premier coup. À l'intérieur, tout était rangé comme avant un long voyage : les bols retournés sur un torchon, le lit au carré, la lampe-tempête pleine. Sur la table, une enveloppe portait son prénom."
-            )
-    ] }));
-    c.doc(lettre, json!({ "genre": "texte", "titre": "La lettre", "statut": "st-2", "etiquette": "et-yves",
-        "synopsis": "Yves écrit à une nièce qu'il n'a vue qu'une fois. Il lui demande un service étrange.",
-        "contenu": [
-            p(vec![italique("Jeanne,")]),
-            p(vec![italique(
-                "Tu ne te souviens pas de moi et c'est bien normal, tu avais quatre ans et tu dormais. Je ne laisse rien qui vaille le déplacement. Mais il y a dans l'armoire du haut trente et un cahiers, un par année, et je voudrais que quelqu'un les lise avant l'eau."
-            )]),
-            p(vec![italique("Ne te presse pas. Si la mer monte, il y a du café.")]),
-            blanc(),
-            p(vec![
-                n("Elle relut la dernière phrase. "),
-                n("Puis elle regarda par la fenêtre, et comprit que "),
-                note("lentement, tranquillement, patiemment", "Trois adverbes : un seul suffit."),
-                n(", la chaussée était en train de disparaître.")
-            ])
-    ] }));
-    c.doc(gardien, json!({ "genre": "texte", "titre": "Le gardien", "statut": "st-1", "etiquette": "et-yves",
-        "synopsis": "Les cahiers d'Yves : des naufrages évités, le prix du beurre, et un nom qui revient.",
-        "objectif": { "min": 400 },
-        "contenu": [
-            p(vec![
-                n("Les premiers cahiers ne disaient que le temps. "),
-                italique("Vent de noroît, forte houle, rien à signaler."),
-                n(
-                    " Yves Kermeur avait une écriture de caissier, droite et sans ratures, et il lui fallut sept ans pour employer le mot « je »."
-                )
-            ]),
-            l(
-                "Jeanne lisait assise par terre, le dos contre le poêle. Vers minuit, elle s'aperçut qu'elle avait cessé de sauter des pages."
-            ),
-            l("C'est dans le onzième cahier que revenait, pour la première fois, le prénom de sa mère.")
-    ] }));
-    c.doc(matin, json!({ "genre": "texte", "titre": "Le matin", "statut": "st-0", "etiquette": "et-jeanne",
-        "synopsis": "La mer s'est retirée. Jeanne peut partir. Elle monte d'abord rallumer le feu. À vous d'écrire la fin.",
-        "contenu": [] }));
-
-    // ——— Les pages qui montrent le logiciel ———
-    c.doc(guide, json!({ "genre": "dossier", "titre": "Découvrir Catulla", "icone": "livre", "inclureCompilation": false,
-        "synopsis": "Quatre pages courtes, à lire dans l'ordre. Rien de ce que vous ferez ici ne touche à vos vrais livres.",
-        "contenu": [
-            p(vec![gras("Ce projet est à vous."), n(
-                " Écrivez dedans, déplacez, jetez : il n'est là que pour ça. Il contient une nouvelle inachevée, ses personnages, et quatre pages comme celle-ci."
-            )]),
-            p(vec![n("1. "), lien("Écrire", ecrire)]),
-            p(vec![n("2. "), lien("Ranger son histoire", ranger)]),
-            p(vec![n("3. "), lien("Se relire", relire)]),
-            p(vec![n("4. "), lien("Faire le livre", livre)]),
-            l("Un lien se suit avec Ctrl et un clic. Pour revenir où vous étiez : Alt et la flèche gauche.")
-    ] }));
-    c.doc(ecrire, json!({ "genre": "texte", "titre": "1. Écrire", "inclureCompilation": false,
-        "synopsis": "Une scène par document, et rien d'autre à l'écran.",
-        "contenu": [
-            p(vec![
-                n("À gauche, le classeur : le "),
-                gras("Manuscrit"),
-                n(" contient ce qui fera le livre, la "),
-                gras("Recherche"),
-                n(" tout ce qui l'entoure. Une scène, un document. Ouvrez "),
-                lien("Le matin", matin),
-                n(" : la page est blanche, son résumé vous attend dans la fiche.")
-            ]),
-            l("Tout s'enregistre seul. Il n'y a pas de bouton à penser."),
-            titre("À essayer"),
-            l("F11 : il ne reste que la page. Échap pour revenir."),
-            l(
-                "Tapez des guillemets droits, ou une question : les guillemets et les espaces du français se posent d'eux-mêmes. Ctrl+Z les retire."
-            ),
-            l("Commencez à taper « Jea » : Catulla propose les noms de vos personnages, la touche Tab les écrit."),
-            l("Cliquez sur « La marée basse » : les deux scènes se lisent à la suite, et s'écrivent de même.")
-    ] }));
-    c.doc(ranger, json!({ "genre": "texte", "titre": "2. Ranger son histoire", "inclureCompilation": false,
-        "synopsis": "Voir le livre de haut, déplacer une scène comme on déplace une carte.",
-        "contenu": [
-            p(vec![n(
-                "Choisissez le Manuscrit, puis Ctrl+2 : chaque scène devient une carte, avec son résumé. Faites-en glisser une, le livre suit. Ctrl+3 montre la même chose en plan, Ctrl+1 rend le texte."
-            )]),
-            titre("À essayer"),
-            p(vec![n("Ouvrez la fiche de "), lien("Jeanne", jeanne), n(
-                " : l'inspecteur, à droite, dit dans quelles scènes on parle d'elle."
-            )]),
-            l("Clic droit sur une scène, « Étiquette » ou « Statut » : une couleur, un état d'avancement."),
-            l("Menu Fichier, « Imprimer », puis « Fiches à découper » : l'histoire s'étale sur une vraie table.")
-    ] }));
-    c.doc(relire, json!({ "genre": "texte", "titre": "3. Se relire", "inclureCompilation": false,
-        "synopsis": "Garder les anciennes versions, noter ses doutes, entendre ses phrases.",
-        "contenu": [
-            p(vec![n("Dans "), lien("La lettre", lettre), n(
-                ", un passage est souligné : c'est un commentaire, il ne sortira jamais dans le livre. F8 va au suivant, Ctrl+Alt+C en pose un."
-            )]),
-            titre("À essayer"),
-            l(
-                "Ctrl+5 garde une version de la scène. Changez tout ensuite : l'onglet Versions la rend, ou montre ce qui a changé."
-            ),
-            l("F7 : ne voir que les dialogues, ou que les adverbes."),
-            l("Menu Réécriture, « Écouter le texte » : l'oreille entend les répétitions que l'œil ne voit plus.")
-    ] }));
-    c.doc(livre, json!({ "genre": "texte", "titre": "4. Faire le livre", "inclureCompilation": false,
-        "synopsis": "Un bouton, et le manuscrit devient un fichier Word, un PDF ou un livre numérique.",
-        "contenu": [
-            l(
-                "Le bouton « Compiler », en haut à droite, réunit les scènes, numérote les chapitres et met en page. L'aperçu change à mesure que vous choisissez."
-            ),
-            l(
-                "Ce qui est dans la Recherche n'y entre jamais. Pour écarter aussi une scène, décochez-la dans sa fiche, sous « Compilation »."
-            ),
-            titre("À essayer"),
-            l("Compilez cette nouvelle en EPUB, puis en DOCX au format « Manuscrit »."),
-            p(vec![n(
-                "Quand vous aurez fini, fermez ce projet et créez le vôtre : modèle « Roman » ou « Recueil de nouvelles »."
-            )])
-    ] }));
-
-    // ——— Les fiches ———
-    let fiche = |k: usize| fiches[k].icone;
-    c.doc(personnages, json!({
-        "genre": "dossier",
-        "titre": "Personnages",
-        "modeleEnfants": types[0],
-        "inclureCompilation": false
-    }));
-    c.doc(jeanne, json!({ "genre": "texte", "titre": "Jeanne Morvan", "autresNoms": "Jeanne", "icone": fiche(0), "etiquette": "et-jeanne", "inclureCompilation": false,
-        "synopsis": "Veut en finir vite avec une succession qui ne la regarde pas. Ce qui l'en empêche : elle sait lire.",
-        "contenu": [
-            titre("En deux mots"),
-            l(
-                "Trente-huit ans, relectrice dans une maison d'édition de manuels scolaires. Trouve les fautes, pas les mots."
-            ),
-            titre("Sa façon de parler"), l("Phrases courtes. Répond aux questions par une autre question."),
-            titre("Ce qui change en elle"),
-            l("Elle arrive pour vider une maison ; elle repart avec trente et un cahiers.")
-    ] }));
-    c.doc(yves, json!({ "genre": "texte", "titre": "Yves Kermeur", "autresNoms": "Yves, Kermeur, le gardien", "icone": fiche(0), "etiquette": "et-yves", "inclureCompilation": false,
-        "synopsis": "Gardien du phare pendant trente et un ans. On ne l'entend que par ses cahiers.",
-        "contenu": [
-            titre("En deux mots"), l("Mort avant la première page. Écrivait tous les soirs, ne l'a dit à personne."),
-            titre("Avec les autres"),
-            p(vec![n("L'oncle de "), lien("Jeanne", jeanne), n(". A aimé sa mère, et s'est tu.")])
-    ] }));
-    c.doc(lieux_, json!({
-        "genre": "dossier",
-        "titre": "Lieux",
-        "modeleEnfants": types[1],
-        "inclureCompilation": false
-    }));
-    c.doc(phare, json!({ "genre": "texte", "titre": "Le phare", "autresNoms": "phare", "icone": fiche(1), "inclureCompilation": false,
-        "synopsis": "Relié à la terre deux heures par marée. C'est la mer qui décide de la durée de l'histoire.",
-        "contenu": [
-            titre("Ce qu'on voit en arrivant"),
-            l("Une chaussée de pierres noires, puis la tour, puis la maison basse, collée contre elle comme un chien."),
-            titre("Bruits, odeurs, lumière"), l("Le poêle, le sel, et la nuit le silence neuf du feu éteint.")
-    ] }));
-
-    let b = |i: Uuid,
-    e: &[Uuid]| Noeud { id: i, enfants: e.iter().copied().map(Noeud::feuille).collect(), origine: None };
-    trouver(&mut arbre, r.manuscrit).unwrap().enfants = vec![b(un, &[arrivee, lettre]), b(deux, &[gardien, matin])];
-    trouver(&mut arbre, r.recherche).unwrap().enfants = vec![
-        b(guide, &[ecrire, ranger, relire, livre]),
-        b(personnages, &[jeanne, yves]),
-        b(lieux_, &[phare])
-    ];
-    trouver(&mut arbre, r.modeles).unwrap().enfants = types.into_iter().map(Noeud::feuille).collect();
-    pr.regler(json!({
+    trouver(&mut arbre, r.modeles).unwrap().enfants = modeles_;
+    let mut parents: Vec<Uuid> = vec![];
+    for p in l {
+        if ancien(p) { continue }
+        let id = cles[p.cle];
+        parents.truncate(p.niveau);
+        if let Some(q) = parents.last() {
+            let mut n = Noeud::feuille(id);
+            n.origine = p.dit("origine").map(|o| Origine { parent: cles[o].to_string(), rang: 0 });
+            trouver(&mut arbre, *q).unwrap().enfants.push(n);
+        }
+        parents.push(id);
+    }
+    pr.operer(Operation { nom: "creer".into(), arbre: Some(arbre), nouveaux, ..Default::default() })?;
+    Ok(cles)
+}
+fn version(pr: &Projet, id: Uuid, titre: &str, jours: i64, contenu: Vec<Value>) -> Res<()> {
+    let mut d = pr.doc(id)?.clone();
+    d.contenu = contenu;
+    let i = pr.deposer(id, titre, d)?;
+    let mut v = pr.instantane(id, i)?;
+    v.date -= jours * JOUR;
+    atomique::ecrire(&pr.dossier_inst(id).join(format!("{i}.json")), &serde_json::to_vec(&v)?)
+}
+/// Trois semaines de travail inventées : le graphique de l'historique a quelque chose à montrer.
+fn passe_invente(pr: &mut Projet, total: u64) -> Res<()> {
+    const ECRITS: [u64; 20] = [0, 120, 0, 85, 210, 190, 0, 0, 340, 265, 150, 0, 420, 310, 95, 0, 0, 380, 275, 460];
+    let auj = maintenant() / JOUR;
+    let (mut l, mut reste) = (BTreeMap::new(), total);
+    for (k, e) in ECRITS.into_iter().enumerate().filter(|x| x.1 > 0) {
+        let (a, m, j) = civile(auj - 1 - k as i64);
+        let retires = e / 7;
+        l.insert(format!("{a}-{m:02}-{j:02}"), Jour { ecrits: e, retires, total: reste, ..Default::default() });
+        reste = reste.saturating_sub(e - retires);
+    }
+    pr.noter_historique(&l)
+}
+fn objet(v: Value) -> Map<String, Value> { v.as_object().cloned().unwrap_or_default() }
+pub(crate) fn creer(cible: &Path, titre: &str, lieux: Lieux) -> Res<Projet> {
+    let mut pr = Projet::creer(cible, titre, lieux)?;
+    let l = lire(LIVRE);
+    let c = poser(&mut pr, &l)?;
+    let debut = c["debut"];
+    let annexes: Map<String, Value> = ["docx", "odt", "epub", "pdf", "html"].iter()
+        .map(|s| (s.to_string(), json!({ "liminaires": debut })))
+        .collect();
+    pr.regler(objet(json!({
         "etiquettes": [
             { "id": "et-jeanne", "nom": "Jeanne", "couleur": "#3b6fb5" },
-            { "id": "et-yves", "nom": "Yves", "couleur": "#c9822b" }
+            { "id": "et-yves", "nom": "Yves", "couleur": "#c9822b" },
+            { "id": "et-helene", "nom": "Hélène", "couleur": "#8a5aa8" },
+            { "id": "et-loic", "nom": "Loïc", "couleur": "#2e8b74" }
+        ],
+        "motsCles": [
+            { "id": "mc-mer", "nom": "La mer", "couleur": "#2b5fa3" },
+            { "id": "mc-lumiere", "nom": "La lumière", "couleur": "#c9822b" },
+            { "id": "mc-cahiers", "nom": "Les cahiers", "couleur": "#6a7b74" }
+        ],
+        "champs": [
+            { "id": "ch-pdv", "nom": "Point de vue", "genre": "liste", "options": [
+                { "id": "pv-jeanne", "nom": "Jeanne" }, { "id": "pv-yves", "nom": "Yves" }
+            ] },
+            { "id": "ch-quand", "nom": "Date du récit", "genre": "date" },
+            { "id": "ch-verifier", "nom": "À vérifier", "genre": "case" }
         ],
         "collections": [{
             "id": "co-a-revoir", "nom": "À revoir", "couleur": "#c9822b", "ids": [],
@@ -288,10 +300,80 @@ pub(crate) fn creer(cible: &Path, titre_projet: &str, lieux: Lieux) -> Res<Proje
                 "accents": false,
                 "filtres": [{ "c": "statut", "v": ["st-2"] }]
             }
+        }, {
+            "id": "co-helene", "nom": typo("Le fil d'Hélène"), "couleur": "#8a5aa8",
+            "ids": [c["onzieme"], c["cuisine"], c["marches"], c["matin"]]
         }],
-        "signets": [{ "genre": "doc", "cible": guide }]
-    }).as_object().unwrap().clone())?;
-    pr.operer(Operation { nom: "creer".into(), arbre: Some(arbre), nouveaux: c.nouveaux, ..Default::default() })?;
+        "styles": [
+            { "id": "s-cahier", "nom": "Cahier", "base": "corps", "allure": {
+                "italique": true, "alinea": 0, "gauche": 2, "droite": 1, "avant": 0.4, "apres": 0.4
+            } },
+            { "id": "s-navire", "nom": "Nom de bateau", "caractere": true, "allure": { "italique": true } }
+        ],
+        "revisions": [{
+            "id": PASSE, "nom": "Deuxième jet", "couleur": "r2", "date": maintenant() - 9 * JOUR,
+            "avant": typo("Avant « Deuxième jet »")
+        }],
+        "signets": [{ "genre": "doc", "cible": c["visite"] }, { "genre": "doc", "cible": c["chrono"] }],
+        "noms": ["Chandeleur", typo("L'Obstinée")],
+        "tableaux": { c["pistes"].to_string(): {
+            c["p1"].to_string(): [0, 40], c["p2"].to_string(): [300, 0],
+            c["p3"].to_string(): [610, 70], c["p4"].to_string(): [330, 230]
+        } },
+        "but": { "mots": 2500, "session": 250 },
+        "compilation": { "livre": { "sousTitre": "Nouvelle", "auteur": "Exemple de Catulla" }, "annexes": annexes }
+    })))?;
+    for p in &l {
+        match p.cle {
+            // « version » et « avant » : la clé du document suit, puis l'ancienneté en jours.
+            "version" => version(&pr, c[p.genre], &p.titre, p.niveau as i64, blocs(&p.texte, &c))?,
+            "avant" => {
+                let a = avant_passe(&pr.doc(c[p.genre])?.contenu);
+                version(&pr, c[p.genre], &typo("Avant « Deuxième jet »"), p.niveau as i64, a)?
+            }
+            _ => ()
+        }
+    }
+    let mut ids = vec![];
+    if let Some(n) = trouver(&mut pr.manifeste.arbre.clone(), pr.manifeste.racines.manuscrit) { n.ids(&mut ids) }
+    let total = ids.iter().filter_map(|i| pr.doc(*i).ok()).map(|d| compter(&d.corps()).0 as u64).sum();
+    passe_invente(&mut pr, total)?;
+    noms_propres(&pr, &["Catulla", "Morvan", "Kermeur", "Goff", "Tanguy", "Loïc", "Maryvonne", "ciré", "gazole"])?;
     pr.oublier_operations();
     Ok(pr)
+}
+fn noms_propres(pr: &Projet, l: &[&str]) -> Res<()> {
+    Ok(fs::write(pr.racine.join("dictionnaire.txt"), l.join("\n") + "\n")?)
+}
+/// Projet d'exercice du didacticiel. Rend aussi les clés de ses documents, que les étapes désignent.
+pub fn exercice(cible: &Path, titre: &str, lieux: Lieux) -> Res<Projet> {
+    let mut pr = Projet::creer(cible, titre, lieux)?;
+    let c = poser(&mut pr, &lire(EXERCICE))?;
+    let cles: Map<String, Value> = c.iter().map(|(k, v)| (k.to_string(), json!(v))).collect();
+    pr.regler(objet(json!({
+        "etiquettes": [
+            { "id": "et-alma", "nom": "Alma", "couleur": "#3b6fb5" },
+            { "id": "et-martin", "nom": "Martin", "couleur": "#c9822b" }
+        ],
+        "exercice": cles
+    })))?;
+    noms_propres(&pr, &["Alma", "accordeuse"])?;
+    pr.oublier_operations();
+    Ok(pr)
+}
+/// Le projet d'exercice, dans son propre dossier : repris où il en était, ou refait à neuf. Rien d'autre que lui n'y est jamais effacé.
+pub fn ouvrir_exercice(dossier: &Path, titre: &str, neuf: bool, lieux: impl Fn() -> Lieux) -> Res<(Projet, Rapport)> {
+    let c = dossier.join(format!("{}.catulla", crate::echange::nom_fichier(titre)));
+    if c.exists() && neuf {
+        if !est_exercice(&c) { return err("exercice", "") }
+        fs::remove_dir_all(&c)?;
+    }
+    if c.exists() { return Projet::ouvrir(&c, false, lieux()) }
+    fs::create_dir_all(dossier)?;
+    Ok((exercice(&c, titre, lieux())?, Rapport::default()))
+}
+fn est_exercice(c: &Path) -> bool {
+    ["projet.json", "projet.secours.json"].iter().any(|n| fs::read(c.join(n)).ok()
+            .and_then(|o| serde_json::from_slice::<Value>(&o).ok())
+            .is_some_and(|m| m["reglages"]["exercice"].is_object()))
 }

@@ -315,17 +315,23 @@
     await dors(500);
     const l = A.aplatir(S.arbre).map(x => fiche(x.id).titre);
     vrai([
-      'Découvrir Catulla', '1. Écrire', '4. Faire le livre', 'Jeanne Morvan'
-    ].every(x => l.includes(x)), 'PRF-08 quatre pages et une nouvelle', l);
+      'Visite du projet', '1. Le classeur et les scènes', '7. Le livre fini', 'Jeanne Morvan'
+    ].every(x => l.includes(x)), 'PRF-08 une visite et une nouvelle entière', l);
     // Chaque lien du guide mène quelque part.
-    const guide = A.aplatir(S.arbre).map(x => x.id).find(i => fiche(i).titre === 'Découvrir Catulla');
+    const guide = A.aplatir(S.arbre).map(x => x.id).find(i => fiche(i).titre === 'Visite du projet');
     const d = await invoke('lire_plusieurs', { ids: A.descendants(A.trouver(S.arbre, guide)) }),
       cibles = [...JSON.stringify(d).matchAll(/catulla:([0-9a-f-]{36})/g)].map(m => m[1]);
     vrai(cibles.length > 6 && cibles.every(i => K.fiches.has(i)), 'PRF-08 aucun lien mort', cibles.length);
-    // Chaque commande citée existe sous ce nom.
-    const cites = JSON.stringify(d), menus = K.commandes?.() ?? [];
-    void menus;
-    vrai(/Écouter le texte/.test(cites) && /Fiches à découper/.test(cites), 'PRF-08 le guide cite les vrais noms');
+    // Ce que la visite annonce est là : versions, fiches, collections, révision, corbeille.
+    const g = S.P.manifeste.reglages;
+    vrai(S.avecInst.size >= 3 && g.collections.length === 2 && g.revisions.length === 1 && g.but.mots > 0,
+      'PRF-08 versions, collections, passe et objectif', [S.avecInst.size, g.collections, g.revisions, g.but]);
+    vrai(
+      /Classeur/.test($('#collection').textContent),
+      'NAV collections à portée dès l’ouverture',
+      $('#collection').outerHTML
+    );
+    vrai(A.fils(S.arbre, S.P.manifeste.racines.corbeille).length === 1, 'PRF-08 une scène coupée dans la corbeille');
     K.reveler(guide);
     await K.ouvrir(guide);
     K.actif().regarder('texte');

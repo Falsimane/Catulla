@@ -22,6 +22,7 @@ import { ouvrir } from './structurer.ts';
 import { boutonEspace } from './espaces.ts';
 import { cote } from './inspecteur.ts';
 import { chip } from './revision.ts';
+import { ETAPES } from './etapes.ts';
 import { invoke } from './api.ts';
 import { Volet } from './volet.ts';
 import { plat } from './schema.ts';
@@ -170,6 +171,7 @@ export function atelier() {
     role: 'toolbar'
   }, h('div', {}, bMenu, bClasseur, bProjet, elEtat), h('button', {
     id: 'agir',
+    'data-c': 'aller_a',
     title: aide('aller_a'),
     onclick: () => lancer('aller_a')
   }, pic('chercher', 17), h('span', {}, t('agir')), h('kbd', {}, C.aller_a!.touche!)), h('div', {
@@ -233,6 +235,17 @@ function etoile(c: string): HTMLElement {
     }
   }, pic('etoile', 18));
 }
+/** Apprendre, regarder, lire : en grand tant qu'aucun projet n'existe, en petit ensuite. */
+const decouvrir = (grand: boolean) => h('div', { class: 'decouvrir' + (grand ? ' grand' : '') },
+  h('h2', {}, t('decouvrir')), h('div', {}, ...([
+    ['didacticiel', 'coche', 'didacticiel_court', 'didacticiel_aide'],
+    ['projet_exemple', 'livre', 'exemple_court', 'exemple_aide'],
+    ['manuel', 'page', 'manuel', 'manuel_aide']
+  ] as [Cle, Trace, Cle, Cle][]).map(([c, i, n, a]) => h('button', {
+    type: 'button', 'data-c': c, title: grand ? '' : t(a, { n: ETAPES.length }), onclick: () => lancer(c)
+  }, pic(i, grand ? 22 : 17), h('span', {}, h('b', {}, t(n)), grand
+    ? h('small', {}, t(a, { n: ETAPES.length }))
+    : null)))));
 export async function accueil() {
   app.classList.remove('projet');
   void invoke('titre', { texte: 'Catulla' });
@@ -268,9 +281,8 @@ export async function accueil() {
     'importer_scriv',
     'importer',
     'importer_scriv_court'
-  ), geste('restaurer_sauvegarde', 'horloge', 'restaurer_court'),
-    geste('projet_exemple', 'livre', 'exemple_court'))),
-    l.length ? h('div', {
+  ), geste('restaurer_sauvegarde', 'horloge', 'restaurer_court')), l.length ? decouvrir(false) : null),
+    !l.length ? decouvrir(true) : h('div', {
       class: 'recents'
     }, h('h2', {}, t('recents')), h('div', {}, ...l.map((c, i) => h('div', { class: 'connu' }, h('button', {
       class: 'rec',
@@ -279,7 +291,7 @@ export async function accueil() {
       onclick: () => void ouvrirProjet(c)
     }, h('span', {}, h('b', {}, base(c)), h('small', {}, d[i] == null ? t('projet_absent') : dossier(c))), h('span', {
       class: 'quand'
-    }, d[i] == null ? '' : quandFut(d[i]!))), etoile(c))))) : null));
+    }, d[i] == null ? '' : quandFut(d[i]!))), etoile(c)))))));
   (app.querySelector<HTMLElement>('.rec:not(:disabled)') ?? app.querySelector<HTMLElement>('.gestes .fort'))?.focus();
 }
 export function menuClavier() {

@@ -645,7 +645,7 @@
     await dors(300);
     vrai(dernierId().length > n && $('#arbre input'), 'PRF-13 commande lancée au clavier seul');
     await touche('Escape');
-    await touche('F1');
+    await touche('F1', 4);
     await boite();
     vrai($$('dialog kbd').length === C.filter(c => K.C[c].touche).length, 'PRF-13 aide des raccourcis complète');
     await fort();

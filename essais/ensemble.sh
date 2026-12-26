@@ -5,7 +5,9 @@ genre=$1; shift
 if [ "$genre" = w ]; then lanceur=essais/wayland.sh; export BUS_VRAI=$DBUS_SESSION_BUS_ADDRESS; else lanceur=essais/lancer.sh; fi
 racine=$PWD/essais/sortie; mkdir -p "$racine"
 for suite in "$@"; do
-  SORTIE="$racine/$genre-$suite" "$lanceur" "essais/$suite.js" > "$racine/$genre-$suite.txt" 2>&1 &
+  # « suite:part » ne joue qu'une part d'une suite longue : les parts tournent ensemble.
+  case $suite in *:*) p=${suite#*:} ;; *) p=${PARTIE:-} ;; esac
+  PARTIE=$p SORTIE="$racine/$genre-$suite" "$lanceur" "essais/${suite%%:*}.js" > "$racine/$genre-$suite.txt" 2>&1 &
 done
 wait
 for suite in "$@"; do

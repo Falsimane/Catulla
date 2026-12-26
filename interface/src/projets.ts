@@ -1,4 +1,5 @@
 // Versions prises à la main, puis le projet entier : ouvrir, créer, reprendre, fermer, sauvegarder.
+import { dessiner as dessinerCollections } from './collections.ts';
 import { choisis, courant, poste, volets } from './poste.ts';
 import {
   aEcrire, assurer, attendreFile, depuisCtrlS, dire, enfantsDe, enFile, enregistrer, estTrait, fiches, lecture, nonEcrits,
@@ -57,8 +58,11 @@ export async function ouvrirProjet(chemin: string, lec = false): Promise<boolean
     return false;
   }
 }
+/** Le projet d'exercice du didacticiel n'est pas un livre : ni dans les projets récents, ni sur l'autre disque. */
+export const estExercice = () => !!S.P?.manifeste.reglages.exercice;
+const ailleurs = () => !estExercice() && prefs.ailleurs || null;
 export const nouveauProjet = async () => { const m = await choisirModele(); if (m) await creerProjet(m); };
-/** Le projet d'exemple : une nouvelle inachevée et quatre pages pour apprendre en faisant. */
+/** Le projet d'exemple : une nouvelle terminée, où presque tout a servi. */
 export const projetExemple = () => creerProjet({ id: 'exemple', fourni: true });
 async function creerProjet(mod: { id: string; fourni: boolean }) {
   const c = await invoke<string | null>('dialogue', {
@@ -99,7 +103,7 @@ export async function choisirProjet() {
   const c = await invoke<string | null>('dialogue', { genre: 'dossier', titre: t('ouvrir_projet'), nom: '' });
   if (c) await ouvrirProjet(c);
 }
-async function installer(p: Projet) {
+export async function installer(p: Projet) {
   oublierTout();
   oublierBranche();
   S.P = p;
@@ -119,7 +123,7 @@ async function installer(p: Projet) {
   oublierImages();
   const m = prefs.projets[p.chemin];
   S.ouverts = new Set(m?.ouverts?.filter(i => fiches.has(i)) ?? [racines().manuscrit, racines().recherche]);
-  prefs.recents = [p.chemin, ...prefs.recents.filter(x => x !== p.chemin)].slice(0, 12);
+  if (!estExercice()) prefs.recents = [p.chemin, ...prefs.recents.filter(x => x !== p.chemin)].slice(0, 12);
   garderPrefs();
   void invoke('titre', { texte: `${p.manifeste.titre} — Catulla` });
   poste.actif = volets[0];
@@ -144,6 +148,7 @@ async function installer(p: Projet) {
   const s = poste.actif.sel;
   choisir(s[0]);
   S.choix = new Set(s);
+  dessinerCollections();
   dire('choix', 'courant', 'pied');
   volets[0].ed.versCurseur();
   poste.actif.focus();
@@ -172,7 +177,7 @@ export async function sauvegarderEnMarche(force = false): Promise<void> {
   const { chemin } = S.P;
   try {
     const entier = !aEcrire() || await enregistrer();
-    const r = await invoke<string | null>('sauvegarder', { garder: prefs.garder, vers: prefs.ailleurs || null });
+    const r = await invoke<string | null>('sauvegarder', { garder: prefs.garder, vers: ailleurs() });
     if (S.P?.chemin !== chemin) return;
     direAilleurs(r);
     if (!entier && (force || !partielle)) avis(t('sauvegarde_partielle', { e: S.echec }), 12000);
@@ -200,7 +205,7 @@ export async function fermerProjet(): Promise<boolean> {
   await attendreFile();
   await ecrirePrefs();
   try {
-    direAilleurs(await invoke<string | null>('fermer_projet', { garder: prefs.garder, vers: prefs.ailleurs || null }));
+    direAilleurs(await invoke<string | null>('fermer_projet', { garder: prefs.garder, vers: ailleurs() }));
   } catch (e) { avis(t('sauvegarde_echec', { e: erreur(e) }).split('\n')[0], 9000); }
   viderAcote();
   oublierImages();

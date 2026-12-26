@@ -1,0 +1,74 @@
+# Projet d'exercice du didacticiel (interface/src/etapes.ts). Même écriture que livre.txt. Les clés servent aux étapes.
+
+=== manuscrit racine 0 Manuscrit
+
+=== depart dossier 1 Le départ
+synopsis: Alma prend un train, et une valise qui n'est pas la sienne.
+
+=== page texte 2 Une page blanche
+synopsis: Cette page est à vous. Écrivez-y ce que vous voulez.
+
+=== quai texte 2 Le quai
+statut: 1
+synopsis: Alma court. Le train n'attend pas.
+
+Le train de 17 h 12 n'attendait personne, et Alma arrivait toujours à 17 h 13.
+Ce soir-là, il y eut un miracle : une porte resta ouverte. Elle monta, tira la valise derrière elle, et s'assit sans regarder autour d'elle.
+Elle regarda la valise. Elle regarda l'étiquette. Elle regarda encore la valise.
+— Ce n'est pas la mienne, dit-elle à voix haute.
+Personne ne répondit. C'était un wagon poli.
+
+=== deux texte 2 Deux scènes en une
+statut: 1
+synopsis: Il y a ici deux scènes. La seconde commence dans la gare.
+
+Alma posa la valise sur ses genoux. Elle était légère, beaucoup trop légère, et quelque chose y glissait doucement d'un bord à l'autre à chaque virage.
+Le contrôleur passa. Il s'appelait Martin, c'était écrit sur sa veste. Martin regarda le billet, puis la valise, puis Alma.
+— Bon courage, dit Martin.
+La gare était vide, le lendemain matin. Un seul banc, une seule pendule, et sur le banc un homme qui tenait la valise d'Alma.
+— Je crois, dit l'homme, que nous avons fait le même voyage.
+
+=== arrivee dossier 1 L'arrivée
+synopsis: Tout ce qui se perd finit quelque part.
+
+=== bureau texte 2 Le bureau des objets trouvés
+statut: 0
+synopsis: Une pièce sans fenêtre, onze parapluies, et la réponse.
+
+Dans le bureau des objets trouvés, on ne trouvait jamais rien. On y rangeait. C'était Martin qui tenait le registre, depuis qu'il ne contrôlait plus personne.
+— Une valise, dit Alma.
+— Il y en a onze, dit Martin. Laquelle avez-vous perdue ?
+
+=== perdue texte 2 Une scène égarée
+statut: 1
+synopsis: Cette scène devrait ouvrir le premier chapitre : Alma n'est pas encore partie.
+
+La valise était dans le couloir depuis le matin. Alma tournait autour comme on tourne autour d'une question.
+Elle avait mis dedans ce qu'on met toujours, et rien de ce qu'il aurait fallu.
+
+=== trop texte 2 Une page de trop
+synopsis: Celle-ci peut partir à la corbeille.
+
+Rien de tout cela n'est utile à l'histoire.
+
+=== recherche racine 0 Recherche
+
+=== personnages dossier 1 Personnages
+modele: personnage
+icone: groupe
+
+=== alma texte 2 Alma Rivière
+icone: personnage
+autres: Alma
+synopsis: Toujours en retard d'une minute. Ne perd jamais rien, d'habitude.
+
+## En deux mots
+Trente ans, accordeuse de pianos. Entend ce qui sonne faux.
+
+=== lieux dossier 1 Lieux
+modele: lieu
+icone: carte
+
+=== modeles racine 0 Modèles
+
+=== corbeille racine 0 Corbeille
