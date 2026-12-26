@@ -1,6 +1,6 @@
 import { REGLES, type Regles } from './typo.ts';
 import { invoke } from './api.ts';
-import { boite, h, inter } from './dom.ts';
+import { boite, choixPolices, h, inter } from './dom.ts';
 import { pic, type Trace } from './icones.ts';
 import { t, type Cle } from './textes.ts';
 import { DEFAUT, fusion, sansRangement, type Prefs } from './defauts.ts';
@@ -188,9 +188,12 @@ export async function dialoguePrefs(change: () => void) {
       ecran: () => [
         h('div', { class: 'champ' }, h('span', {}, t('p_theme')), theme()),
         champ('p_barre', coche(prefs.barreMenus, v => { prefs.barreMenus = v; }, 'barreMenus')),
-        champ('p_police', liste(prefs.police, [...new Set([prefs.police, ...familles])].map(f => [f, f]), v => {
-          prefs.police = v;
-        }, 'police')),
+        champ('p_police', h('select', {
+          name: 'police', onchange: (e: Event) => {
+            prefs.police = (e.target as HTMLSelectElement).value;
+            maj();
+          }
+        }, ...choixPolices(prefs.police, familles))),
         champ('p_taille', glis('taille', 10, 40, 1, n => t('p_points', { n }))),
         champ('p_largeur', glis('largeur', 20, 80, 1, () => t('p_signes', { n: signesParLigne() }))),
         champ('p_interligne', glis('interligne', 1, 3, .1, nb)),

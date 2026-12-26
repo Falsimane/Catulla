@@ -19,7 +19,7 @@ Il fonctionne entièrement hors ligne : ni compte, ni télémétrie, ni intellig
 - **Structurer** : classeur, tableau de liège, liste, synopsis, étiquettes, statuts, mots-clés, collections, recherche, plusieurs volets.
 - **Relire et réviser** : versions de chaque document et comparaison, commentaires, passes de révision en couleurs, répétitions, écoute du texte.
 - **Importer** : Scrivener, DOCX, ODT, RTF, Markdown.
-- **Faire le livre** : DOCX, ODT, EPUB, PDF, page HTML, Markdown et texte.
+- **Faire le livre** : DOCX, ODT, EPUB, PDF, page HTML, Markdown et texte ; quatre polices de livre fournies, dont EB Garamond.
 
 La liste complète, avec ce qui est testé, partiel ou absent, est dans [docs/PARITE.md](docs/PARITE.md).
 
@@ -30,7 +30,7 @@ Il faut une distribution Debian ou dérivée, sur un ordinateur 64 bits (amd64).
 Téléchargez le paquet `.deb` depuis la page « Releases » du dépôt, puis installez-le depuis le dossier où il se trouve :
 
 ```bash
-sudo apt install ./catulla_1.2.0_amd64.deb
+sudo apt install ./catulla_1.2.1_amd64.deb
 ```
 
 ## Apprendre
@@ -96,6 +96,6 @@ Les règles du projet, les décisions prises et les mesures de vitesse sont dans
 
 ## Droits
 
-Aucune licence n'est accordée pour l'instant : tous droits réservés. Les bibliothèques libres utilisées gardent la leur ; la liste est installée avec le paquet, dans `/usr/share/doc/catulla`.
+Aucune licence n'est accordée pour l'instant : tous droits réservés. Les bibliothèques libres utilisées gardent la leur ; la liste est installée avec le paquet, dans `/usr/share/doc/catulla`. Les polices du dossier `polices/` sont libres elles aussi, sous leur propre licence, rangée à côté d'elles : SIL Open Font License pour EB Garamond, Crimson Pro et Baskervville, GUST Font License pour TeX Gyre Pagella.
 
 Catulla est un projet indépendant, sans lien avec Literature & Latte, l'éditeur de Scrivener.

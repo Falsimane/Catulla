@@ -314,6 +314,12 @@ Une scène peut avoir le sien : dans sa fiche, « Objectif », au moins ou au pl
 
 La colonne de droite choisit la présentation : manuscrit pour un éditeur, livre imprimé, livre numérique, épreuve à corriger, synopsis. Modifier un format fourni en crée une copie à vous, que vos autres projets verront aussi.
 
+## Quelle police
+
+Pour un roman, les polices des livres imprimés sont en tête de liste. **EB Garamond** est le Garamond des classiques. **Crimson Pro** ressemble à Minion, **TeX Gyre Pagella** à Palatino, et **Baskervville** est un Baskerville. Elles sont libres et viennent avec Catulla ; si vous avez acheté Adobe Garamond, Minion ou Sabon, elles paraîtront aussi en tête.
+
+La police du livre se choisit en modifiant un format, page Texte. Celle de l'écran, dans [[preferences]], ne change que votre confort. Un PDF emporte ses polices avec lui. Un fichier DOCX ou ODT n'en garde que le nom : si l'éditeur ne l'a pas, il en verra une autre. Pour un envoi, Times New Roman reste la plus sûre.
+
 ## Ce qui entre dans le livre
 
 La colonne de gauche liste les documents : décochez ce qui doit rester dehors. On peut compiler tout le manuscrit, un chapitre, la sélection ou une collection.

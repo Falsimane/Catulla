@@ -7,6 +7,8 @@ if [ -z "$P" ]; then P=$T/Essai.catulla; "$R/target/release/neuf" "$P" "$T/c"; f
 [ -d "$R/essais/corpus/Marée.scriv" ] || python3 "$R/essais/scriv.py" "$R/essais/corpus/Marée.scriv"
 { echo "window.__sortie='$SORTIE';window.__racine='$R';window.__dossier='$G';window.__partie='${PARTIE:-}';window.__voix='$T/voix.txt';"; cat "$R/essais/outils.js" "$R/essais/collage.js" "$1"; } > "$T/s.js"
 export XDG_CONFIG_HOME=$G/c XDG_CACHE_HOME=$G/k XDG_DATA_HOME=$G/d CATULLA_ESSAI=$T/s.js
+# Les polices livrées, comme si le paquet était installé.
+mkdir -p "$G/d/fonts"; ln -sfn "$R/polices" "$G/d/fonts/catulla"
 # Faux navigateur : il note l'adresse reçue au lieu de l'ouvrir. Aucun essai ne touche au vrai.
 mkdir -p "$G/d/applications" "$G/c"; printf '#!/bin/bash\nmkdir -p "%s/lien/$(printf %%s "$1" | tr -c "a-zA-Z0-9" _)"\ntouch "%s/lien/$(printf %%s "$1" | tr -c "a-zA-Z0-9" _)/projet.json"\n' "$G" "$G" > "$G/navigateur.sh"; chmod +x "$G/navigateur.sh"
 printf '[Desktop Entry]\nType=Application\nName=Essai\nExec=%s/navigateur.sh %%u\nMimeType=x-scheme-handler/http;x-scheme-handler/https;x-scheme-handler/mailto;\n' "$G" > "$G/d/applications/essai-navigateur.desktop"

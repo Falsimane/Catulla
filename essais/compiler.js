@@ -363,6 +363,14 @@
     await choisir('papier', 'pa_poche');
     await cliche('c-format');
     await onglet('texte');
+    egal(
+      [champ('te_police').value, champ('te_titres').value, $('optgroup option', champ('te_police')).value],
+      ['Times New Roman', '', 'EB Garamond'],
+      'PRF-14 à la compilation aussi, Garamond en tête'
+    );
+    remplir(champ('te_police'), 'EB Garamond', 'change');
+    await calme();
+    await cliche('c-format-garamond');
     remplir(champ('te_police'), 'Liberation Sans', 'change');
     remplir(champ('corps'), '9', 'change');
     await calme();

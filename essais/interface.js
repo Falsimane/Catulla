@@ -517,5 +517,55 @@
       $('#classeur').getBoundingClientRect().top
     ], [false, haut], 'INT-13 retirée, tout revient en place');
   });
+  // Polices des romans imprimés en tête de liste, livrées avec Catulla.
+  await partie('polices', async () => {
+    K.lancer('preferences');
+    await boite();
+    $('dialog [data-page=ecran]').click();
+    const s = $('dialog select[name=police]'), g = $$('optgroup', s), avant = K.prefs.police;
+    egal(g.map(x => x.label), ['Polices des romans imprimés', 'Toutes les autres'], 'PRF-14 deux groupes');
+    egal($$('option', g[0]).map(x => x.value).filter(x => /^(EB|Crimson Pro|TeX|Baskervv)/.test(x)), [
+      'EB Garamond', 'Crimson Pro', 'TeX Gyre Pagella', 'Baskervville'
+    ], 'PRF-14 les quatre polices livrées, Garamond d’abord');
+    vrai(/Garamond/.test($('option', g[0]).value), 'PRF-14 un Garamond en tête', $('option', g[0]).value);
+    egal([
+      s.value,
+      $$('option', s).filter(x => x.value === avant).length
+    ], [avant, 1], 'PRF-14 la police réglée, une fois');
+    vrai(
+      s.selectedIndex === 0,
+      'PRF-14 la liste s’ouvre en haut, pas au milieu de milliers de polices',
+      s.selectedIndex
+    );
+    const large = p => {
+      const c = document.createElement('canvas').getContext('2d');
+      c.font = p;
+      return c.measureText('Longtemps, je me suis couché de bonne heure.').width;
+    }, repli = large('100px serif'), l = [];
+    for (const p of ['EB Garamond', 'Crimson Pro', 'TeX Gyre Pagella', 'Baskervville']) {
+      remplir(s, p, 'change');
+      await dors(150);
+      l.push([p, Math.round(large(`100px "${p}",serif`)), Math.round(large(`italic 100px "${p}",serif`))]);
+      if (p === 'EB Garamond') await cliche('polices-garamond');
+    }
+    vrai(new Set(l.map(x => x[1])).size === 4 && l.every(x => x[1] !== Math.round(repli) && x[1] !== x[2]),
+      'PRF-14 quatre dessins différents, romain et italique', { l, repli });
+    remplir(s, 'EB Garamond', 'change');
+    await dors(200);
+    vrai(
+      /EB Garamond/.test(getComputedStyle($('dialog .essai')).fontFamily),
+      'PRF-02 l’exemple suit la police choisie'
+    );
+    await cliche('polices-exemple');
+    $('dialog .fort').click();
+    await dors(300);
+    vrai(
+      getComputedStyle($('.ProseMirror')).fontFamily.includes('EB Garamond')
+      && getComputedStyle($('.ProseMirror')).fontFamily.includes('Catulla Fine'),
+      'PRF-14 le texte en Garamond, avec ses espaces fines',
+      getComputedStyle($('.ProseMirror')).fontFamily
+    );
+    await cliche('polices-texte');
+  });
   void A; void clic; void fils; void MA; await fin();
 })();

@@ -1,5 +1,6 @@
 import { t, type Cle } from './textes.ts';
 import { pic } from './icones.ts';
+import { enTete, nomPolice } from './polices.ts';
 type Att = Record<string, unknown>; export type Enfant = Node | string | null | false | undefined;
 export function h<K extends keyof HTMLElementTagNameMap>(b: K, a: Att = {}, ...e: Enfant[]): HTMLElementTagNameMap[K] {
   const x = document.createElement(b);
@@ -13,6 +14,17 @@ export function h<K extends keyof HTMLElementTagNameMap>(b: K, a: Att = {}, ...e
       x.setAttribute(k, String(v));
   }
   x.append(...e.filter((n): n is Node | string => n != null && n !== false)); return x;
+}
+/** Choix d'une police : celles des romans imprimés, puis toutes les autres. Celle qui est réglée vient avant, même absente de l'ordinateur :
+ * la liste s'ouvre sur elle, donc sur les polices des romans, et non au milieu de milliers d'autres. */
+export function choixPolices(valeur: string, familles: string[], vide?: string): Enfant[] {
+  const { tete, reste } = enTete(familles),
+    o = (p: string, nom = nomPolice(p)) => h('option', { value: p, selected: p === valeur }, nom),
+    groupe = (c: Cle, l: string[]) => l.length > 0 && h('optgroup', { label: t(c) }, ...l.map(p => o(p)));
+  return [
+    vide != null && o('', vide), valeur !== '' && !tete.includes(valeur) && o(valeur), groupe('po_livre', tete),
+    groupe('po_autres', reste.filter(p => p !== valeur))
+  ];
 }
 export function avis(m: string, ms = 5000, action?: { nom: string; faire: () => void }) {
   let z = document.getElementById('avis');

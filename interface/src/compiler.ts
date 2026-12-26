@@ -4,7 +4,7 @@ import { STYLES_PARA } from './schema.ts';
 import type { Allure } from './styles.ts';
 import * as A from './arbre.ts';
 import { invoke } from './api.ts';
-import { avis, cadre, champ, confirmer, h, inter } from './dom.ts';
+import { avis, cadre, champ, choixPolices, confirmer, h, inter } from './dom.ts';
 import { boutonsFenetre } from './fenetre.ts';
 import { pic } from './icones.ts';
 import { sansTexte, assurer, fiches, dansCorbeille, lecture, liste, modifier, nomDe, S, temoigner } from './etat.ts';
@@ -793,22 +793,19 @@ export async function compiler(selection: string[]): Promise<void> {
       .5
     ), nombre(p.visAVis ? 'pa_ext' : 'pa_droite', p, 'exterieur', 0, 200, .5), note('pa_epub')];
   }
-  const fonte = (nom: Cle, v: string, f: (v: string) => void, vide = false) => {
-    const id = `polices-${nom}`;
-    return h('div', {}, champ(nom, h('input', {
-      type: 'text', name: nom, value: v, list: id, placeholder: vide ? t('te_comme') : '', onchange: (e: Event) => {
-        f((e.target as HTMLInputElement).value.trim());
-        change();
-      }
-    })), h('datalist', { id }, ...familles.map(x => h('option', { value: x }))));
-  };
+  const fonte = (nom: Cle, v: string, f: (v: string) => void, vide?: string) => champ(nom, h('select', {
+    name: nom, onchange: (e: Event) => {
+      f((e.target as HTMLSelectElement).value);
+      change();
+    }
+  }, ...choixPolices(v, familles, vide)));
   function fTexte(f: Format): Node[] {
     const x = f.texte;
     return [fonte('te_police', x.police, v => {
-      x.police = v || 'Times New Roman';
+      x.police = v;
     }), fonte('te_titres', f.policeTitres, v => {
       f.policeTitres = v;
-    }, true), nombre(
+    }, t('te_comme')), nombre(
       'te_corps',
       x,
       'corps',

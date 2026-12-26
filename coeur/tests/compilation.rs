@@ -320,6 +320,27 @@ fn regle(f: &mut Format, id: &str, r: impl FnOnce(&mut MiseEnPage)) {
     e.p.docs.values_mut().for_each(|d| d.inclure_compilation = false);
     assert_eq!(compiler(&Source::depuis(&e.p, &d), &d, &f).unwrap_err().code, "livre_vide");
 }
+#[test] fn police_payante_absente() {
+    let mut f = integres().remove(0);
+    for (nom, libre) in [
+        ("Adobe Garamond Pro", "EB Garamond"),
+        ("Sabon", "EB Garamond"),
+        ("Minion Pro", "Crimson Pro"),
+        ("Palatino Linotype", "TeX Gyre Pagella"),
+        ("Book Antiqua", "TeX Gyre Pagella"),
+        ("Baskerville", "Baskervville")
+    ] {
+        f.texte.police = nom.into();
+        let l = aspect::polices(&f, aspect::Police::Texte);
+        assert_eq!(l[..2], [nom.to_string(), libre.to_string()], "l'originale d'abord, puis la plus proche");
+        assert!(l.iter().any(|p| p == "Liberation Serif"))
+    }
+    f.texte.police = "EB Garamond".into();
+    let l = aspect::polices(&f, aspect::Police::Texte);
+    assert_eq!(l.iter().filter(|p| *p == "EB Garamond").count(), 1);
+    f.texte.police = "Times New Roman".into();
+    assert_eq!(aspect::polices(&f, aspect::Police::Texte)[1], "Liberation Serif")
+}
 #[test] fn formats_partages() {
     let d = tempfile::tempdir().unwrap();
     let c = d.path().join("formats");

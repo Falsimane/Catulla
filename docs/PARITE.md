@@ -380,6 +380,7 @@ Tirés de vos captures d'écran, puis versés dans les tableaux : CLA-26, VUE-16
 | PRF-11 | Flatpak | Installer partout | 3 | absent | Installation neuve, portails de fichiers | 3.1 |
 | PRF-12 | Licence, achat, version d'essai, mise à jour en ligne | Commerce de l'éditeur | Écarté* | — | Sans objet | 3.1.1, 3.1.2, 3.1.3, 3.1.4, 3.1.5 |
 | PRF-13 | Menu complet, sous un seul bouton (F10) | Trouver une commande sans connaître son raccourci | 1b | testé | Chaque commande y figure et s'atteint au clavier [structure] | captures |
+| PRF-14 | Polices des romans imprimés en tête de liste, quatre livrées (EB Garamond, Crimson Pro, TeX Gyre Pagella, Baskervville) | Donner au livre l'allure d'un livre | 2 | testé | Garamond en premier, à l'écran et à la compilation ; une police payante absente est remplacée par la plus proche ; romain, italique et gras incorporés au PDF [interface, compiler, compilation.py, unitaire, noyau] | demande de l'utilisateur |
 
 ## Bilan par phase
 

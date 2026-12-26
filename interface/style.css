@@ -782,14 +782,14 @@ dialog.prefs{width:840px;max-width:94vw}
   height:36px; display:flex; align-items:center; gap:10px; padding:0 10px; border:0; font-size:14px; text-align:left;
 }
 .pages [aria-selected=true]{background:var(--teinte);color:var(--accent);font-weight:650}
-.fond{flex:1;min-width:0;height:min(66vh,430px);overflow:auto;padding:22px 26px 14px}
+.fond{flex:1;min-width:0;height:min(66vh,480px);overflow:auto;padding:22px 26px 14px}
 .fond .champ{min-height:50px}
 .fond .champ select{max-width:240px}
 .glis{display:flex;align-items:center;gap:12px;font-size:13.5px;color:var(--doux);font-variant-numeric:tabular-nums}
 .glis input{width:180px}
 .glis output{min-width:124px;text-align:right}
 .essai {
-  margin-top:18px; border-radius:11px; border:1px solid var(--trait); background:var(--feuille); padding:18px 24px;
+  margin-top:14px; border-radius:11px; border:1px solid var(--trait); background:var(--feuille); padding:14px 20px;
   font-family:var(--police); font-size:var(--taille); line-height:var(--interligne);
 }
 .segments{display:flex;gap:2px;padding:3px;border-radius:9px;background:var(--table)}
@@ -1089,12 +1089,12 @@ dialog.styles{width:940px}
 .allure input[type=number]{width:84px;text-align:right}
 .allure input[type=text]{width:220px}
 .allure .actions{align-items:flex-start}
-.essai {
+.apercu-style {
   font:15px/1.5 var(--lecture); border:1px solid var(--trait); border-radius:11px; background:var(--feuille);
   padding:12px 16px; margin-top:12px; height:min(22vh,190px); overflow:auto;
 }
-.essai p{margin:0;white-space:normal}
-.essai p:nth-child(odd){color:var(--doux)}
+.apercu-style p{margin:0;white-space:normal}
+.apercu-style p:nth-child(odd){color:var(--doux)}
 .passages .occ button {
   border:0; background:none; text-align:left; padding:1px 4px; font-size:13.5px; min-width:0; flex:1; border-radius:6px;
 }

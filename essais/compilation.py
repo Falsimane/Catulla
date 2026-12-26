@@ -2,6 +2,7 @@
 """Essais de la compilation sur des fichiers réels : EPUBCheck, LibreOffice, poppler. usage : compilation.py (après avoir compilé l'exemple « compiler »)"""
 import html, json, os, re, unicodedata, shutil, subprocess, sys, tempfile, zipfile, concurrent.futures as cf
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); D = tempfile.mkdtemp(dir=f'{R}/essais/sortie', prefix='compil-'); B = f'{R}/target/release/examples/compiler'; bons = rates = 0
+os.makedirs(f'{D}/donnees/fonts'); os.symlink(f'{R}/polices', f'{D}/donnees/fonts/catulla'); os.environ['XDG_DATA_HOME'] = f'{D}/donnees'  # les polices livrées, comme si le paquet était installé
 def ok(nom, vrai, detail=''):
     global bons, rates
     if vrai: bons += 1; print('ok  ', nom)
@@ -60,6 +61,11 @@ try:
         ok('corps folioté à partir de 1', folio(P[ou('Tout commence') - 1]) == '1'); U = pages(f'{avec["manuscrit-us"]}/livre.pdf'); ok('en-tête américain dès la page 1', 'Exemple / Les Heures / 1\n' in next(p for p in U if 'Tout commence' in p) and '© 2026' in U[1] and 'Exemple / ' not in U[1])
         note = next(p for p in pages(f'{avec["manuscrit-fr"]}/livre.pdf') if 'puis rien' in p); ok('notes en bas de page', note.index('Une note avec') > note.index('Attente 1')); C = pages(f'{chap}/livre.pdf'); ok('notes en fin de chapitre', any('1. Une note avec' in p and 'Attente 12' in p for p in C)); E = pages(f'{fin}/livre.pdf'); ok('notes en fin de livre', '1. Une note avec' in E[-1])
         pol = sh('pdffonts', f'{avec["livre"]}/livre.pdf').stdout.split('\n')[2:-1]; ok('polices toutes incorporées', pol and all(re.search(r'yes yes yes', x) for x in pol), pol)
+        # ——— Polices des romans imprimés, livrées avec Catulla (PRF-14) ———
+        for voulue, eue in [('EB Garamond', 'EBGaramond'), ('Adobe Garamond Pro', 'EBGaramond'), ('Sabon', 'EBGaramond'), ('Minion Pro', 'CrimsonPro'), ('Crimson Pro', 'CrimsonPro'), ('Book Antiqua', 'TeXGyrePagella'), ('Baskerville', 'Baskervville')]:
+            o = compiler('', 'pdf', format_={'version': 1, 'id': 'police', 'nom': 'Police', 'misesEnPage': [{'id': 'scene', 'nom': 'Scène'}], 'texte': {'police': voulue}, 'remplacements': [{'actif': True, 'de': 'en retard', 'par': 'en retard\u202f! Oui\u202f?'}]}); pol = sh('pdffonts', f'{o}/livre.pdf').stdout.split('\n')[2:-1]; x = sh('pdftotext', f'{o}/livre.pdf', '-').stdout
+            ok(f'{voulue} : composé en {eue}, romain et italique, tout incorporé', all('yes yes yes' in p for p in pol) and any(re.search(eue + '-Regular', p, re.I) for p in pol) and any(re.search(eue + '-Italic', p, re.I) for p in pol), pol)
+            ok(f'{voulue} : espaces fines et guillemets sortent bien', re.search(r'en\s+retard\s!\s+Oui\s\?', x) and '«' in x and '\ufffd' not in x, re.findall(r'.{0,12}[«»?!].{0,3}', x)[:6])
         # ——— DOCX relu par LibreOffice ———
         L = pages(rel.result()); lo = lambda x: next(p for p in L if x in p)
         ok('table des matières exacte (DOCX vu par LibreOffice)', (TL := table(L)) and len(TL) == 6 and all(folio(lo(k.split(' – ')[-1] + '\n')) == n for k, n in TL.items() if k != 'Prologue'), (TL, [folio(p) for p in L]))

@@ -53,9 +53,9 @@
       ...der().querySelectorAll('[data-style=citation] small')
     ].some(s => s.textContent === '3')), 'EDT-05 nombre de passages de chaque style, notes comprises');
     $('dialog [data-style=citation]').click();
-    const avant = $$('.essai p')[1].style.marginLeft;
+    const avant = $$('.apercu-style p')[1].style.marginLeft;
     remplir($('.allure [name=gauche]'), '5');
-    vrai($$('.essai p')[1].style.marginLeft === '5em' && avant === '2.2em', 'EDT-05 aperçu suivi à la frappe');
+    vrai($$('.apercu-style p')[1].style.marginLeft === '5em' && avant === '2.2em', 'EDT-05 aperçu suivi à la frappe');
     vrai($('.allure [name=italique]').checked === false, 'EDT-05 valeurs de départ montrées');
     $('.allure [name=italique]').click();
     await cliche('styles');

@@ -163,7 +163,7 @@ export async function editerStyles(depuis = '') {
       peindre();
       gauche.querySelector('.choisi')?.scrollIntoView({ block: 'nearest' });
     }
-  }), droite = h('div', { class: 'allure' }), essai = h('div', { class: 'essai', 'aria-hidden': 'true' });
+  }), droite = h('div', { class: 'allure' }), essai = h('div', { class: 'apercu-style', 'aria-hidden': 'true' });
   const ligne = (i: string, nom: string) => h('div', {
     class: 'ligne' + (i === id ? ' choisi' : ''),
     role: 'option',

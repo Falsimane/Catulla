@@ -236,6 +236,15 @@ pub fn polices(f: &Format, p: Police) -> Vec<String> {
     let bas = nom.to_lowercase();
     let fixe = ["courier", "mono", "typewriter", "consol"].iter().any(|x| bas.contains(x));
     let baton = ["arial", "helvet", "sans", "calibri", "verdana"].iter().any(|x| bas.contains(x));
+    // Les mêmes rapprochements qu'à l'écran (`polices.ts`) : ces quatre polices libres sont livrées avec Catulla.
+    let proche = [
+        ("garamond", "EB Garamond"),
+        ("sabon", "EB Garamond"),
+        ("minion", "Crimson Pro"),
+        ("palatino", "TeX Gyre Pagella"),
+        ("antiqua", "TeX Gyre Pagella"),
+        ("baskerv", "Baskervville")
+    ].iter().find(|(m, _)| bas.contains(m)).map(|(_, p)| *p);
     let suite: &[&str] = if fixe {
         &["Courier New", "Liberation Mono", "Courier Prime", "TeX Gyre Cursor", "DejaVu Sans Mono"]
     } else if baton {
@@ -243,5 +252,7 @@ pub fn polices(f: &Format, p: Police) -> Vec<String> {
     } else {
         &["Times New Roman", "Liberation Serif", "TeX Gyre Termes", "Tinos", "DejaVu Serif"]
     };
-    let mut v = vec![nom]; for s in suite { if !v[0].eq_ignore_ascii_case(s) { v.push(s.to_string()) } } v
+    let mut v = vec![nom];
+    for s in proche.iter().chain(suite) { if !v[0].eq_ignore_ascii_case(s) { v.push(s.to_string()) } }
+    v
 }

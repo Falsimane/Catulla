@@ -11,6 +11,9 @@ V=$(sed -n 's/^version *= *"\(.*\)"/\1/p' src-tauri/Cargo.toml | head -1); R=$(m
 install -Dm755 -s "$P" "$R/usr/bin/catulla"; install -Dm644 paquet/catulla.desktop "$R/usr/share/applications/catulla.desktop"
 for t in 16 24 32; do install -Dm644 src-tauri/icons/petite-$t.png "$R/usr/share/icons/hicolor/${t}x$t/apps/catulla.png"; done
 install -Dm644 src-tauri/icons/icon.svg "$R/usr/share/icons/hicolor/scalable/apps/catulla.svg"; install -Dm644 src-tauri/icons/icon.png "$R/usr/share/icons/hicolor/256x256/apps/catulla.png"
+# Polices libres, sans changement : le système les voit toutes, LibreOffice aussi. Leurs licences vont avec la documentation.
+for f in polices/*.otf polices/*.ttf; do install -Dm644 "$f" "$R/usr/share/fonts/catulla/$(basename "$f")"; done
+for f in polices/*.txt; do install -Dm644 "$f" "$R/usr/share/doc/catulla/polices/$(basename "$f")"; done
 for f in $(cd dist/pdf && find . -name "LICENSE*" | sed "s|^\./||"); do install -Dm644 "dist/pdf/$f" "$R/usr/share/doc/catulla/pdfjs/$(echo "$f" | tr / -)"; done
 python3 paquet/licences.py "$R/usr/share/doc/catulla/licences.txt.gz"; chmod 644 "$R/usr/share/doc/catulla/licences.txt.gz"
 mkdir -p "$R/DEBIAN"; cat > "$R/DEBIAN/control" <<C
@@ -28,7 +31,8 @@ Description: Logiciel d'écriture longue
  typographie française, versions, révision, recherche, noms proposés à la
  frappe, écoute du texte, impression des fiches, import DOCX, ODT, RTF,
  Markdown et Scrivener, compilation en DOCX, ODT, EPUB, PDF, HTML, Markdown
- et texte.
+ et texte. Livré avec quatre polices libres : EB Garamond, Crimson Pro,
+ TeX Gyre Pagella et Baskervville.
  Fonctionne entièrement hors ligne.
 C
 dpkg-deb --root-owner-group -b "$R" "paquet/catulla_${V}_amd64.deb"
