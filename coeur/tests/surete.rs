@@ -78,7 +78,7 @@ fn chemin(b: &Banc, id: uuid::Uuid) -> PathBuf { b.p.join("documents").join(form
     assert_eq!(p.docs[&d.id].texte(), "interne\n");
     assert!(p.enregistrer(d.id, champ("titre", json!("t"))).unwrap().conflit.is_none());
     fs::write(chemin(&b, d.id), serde_json::to_vec(&x).unwrap()).unwrap();
-    assert_eq!(p.relire_externes().unwrap(), [d.id]);
+    assert_eq!(p.relire_externes("garde").unwrap(), [d.id]);
     assert_eq!(p.docs[&d.id].texte(), "externe\n");
     assert_eq!(p.chercher("externe", &Default::default()).unwrap().len(), 1);
 }

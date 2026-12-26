@@ -1,7 +1,7 @@
 // D'un projet à l'autre : copier des documents ailleurs, ou reprendre ici un projet entier.
 import { invoke, type Effet, type Reglages } from './api.ts';
 import { attendreBoite, avis, boite, champ, h } from './dom.ts';
-import { enFile, enregistrer, estRacine, fiches, nomDe, recevoir, S } from './etat.ts';
+import { enFile, assurer, estRacine, fiches, nomDe, recevoir, S } from './etat.ts';
 import * as A from './arbre.ts';
 import { reveler } from './classeur.ts';
 import { appliquerStyles } from './feuille.ts';
@@ -59,7 +59,7 @@ export async function envoyerAilleurs(ids: string[]) {
     chemin = c && (c.endsWith('.catulla') ? c : c + '.catulla');
     neuf = c && base(c);
   }
-  if (!chemin || !await enregistrer()) return;
+  if (!chemin || !await assurer()) return;
   const vers = chemin, fin = attendreBoite(t('ev_encours'));
   let b: Bilan;
   try {

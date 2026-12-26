@@ -7,7 +7,7 @@ import { invoke } from './api.ts';
 import { avis, cadre, champ, confirmer, h, inter } from './dom.ts';
 import { boutonsFenetre } from './fenetre.ts';
 import { pic } from './icones.ts';
-import { sansTexte, enregistrer, fiches, dansCorbeille, lecture, liste, modifier, nomDe, S } from './etat.ts';
+import { sansTexte, assurer, fiches, dansCorbeille, lecture, liste, modifier, nomDe, S } from './etat.ts';
 import {
   defaut, demande, LIVRE, miseEnPageDe, nomFichier, reprendre, SORTIES, typeSelon, type Apercu,
   type Bilan, type Format, type MiseEnPage, type Remplacement, type Trois
@@ -43,7 +43,7 @@ function vignette(f: Format): HTMLElement {
 }
 
 export async function compiler(selection: string[]): Promise<void> {
-  if (!S.P || !await enregistrer()) return;
+  if (!S.P || !await assurer()) return;
   let formats: Format[], variables: string[], familles: string[];
   try {
     const [r, p] = await Promise.all([
@@ -1018,7 +1018,7 @@ export async function compiler(selection: string[]): Promise<void> {
     if (!/\.[a-z0-9]{2,5}$/i.test(chemin)) chemin += `.${c.sortie}`;
     occupe = true; bCompiler.disabled = true; bCompiler.textContent = t('co_encours');
     try {
-      await enregistrer();
+      if (!await assurer()) return;
       await invoke<Bilan>('compiler', { demande: demande(c), format: format(), chemin });
       modifie = true;
       d.dispatchEvent(new Event('fermer'));

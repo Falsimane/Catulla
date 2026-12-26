@@ -3,7 +3,7 @@ import * as A from './arbre.ts';
 import { invoke } from './api.ts';
 import { avis, boite, champ, h, inter } from './dom.ts';
 import {
-  dansCorbeille, dansManuscrit, enfantsDe, enregistrer, fiches, lecture, nomDe, racines, S,
+  dansCorbeille, dansManuscrit, enfantsDe, assurer, fiches, lecture, nomDe, racines, S,
   sansTexte
 } from './etat.ts';
 import type { Format } from './compilation.ts';
@@ -23,7 +23,7 @@ const dessous = (l: string[]) => [...new Set(l.flatMap(i => {
 }))].filter(i => fiches.has(i) && !sansTexte(i));
 /** Mots les plus employés. Un clic montre où, dans la recherche du projet. */
 export async function repetitions(choix: string[], chercher: (mot: string, manuscrit: boolean) => void) {
-  if (!S.P || (!lecture() && !await enregistrer())) return;
+  if (!S.P || (!lecture() && !await assurer())) return;
   const un = choix.length === 1 ? nomDe(choix[0])[0] : t('n_documents', { n: choix.length }),
     ou = h('select', {
       name: 'ou',
@@ -83,7 +83,7 @@ export async function repetitions(choix: string[], chercher: (mot: string, manus
 const FICHES = '#fiches', PLAN = '#plan';
 /** Le bureau montre sa propre boîte d'impression ensuite : imprimante, pages, copies. */
 export async function imprimer(courant: string, choix: string[]) {
-  if (!S.P || !await enregistrer()) return;
+  if (!S.P || !await assurer()) return;
   let formats: Format[];
   try { formats = (await invoke<{ formats: Format[] }>('formats')).formats; } catch (e) { avis(erreur(e)); return; }
   const P = prefs.impression,

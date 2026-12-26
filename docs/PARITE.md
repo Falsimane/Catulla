@@ -433,9 +433,13 @@ Ajoutée le 25 décembre 2026 (0.9.0), à la suite de l'audit. Ces lignes ne vie
 | SUR-12 | Le disque du projet est débranché, ou son dossier devient protégé, pendant la frappe | C'est dit, rien n'est créé à sa place, tout s'enregistre seul au retour | testé | [pannes.sh] |
 | SUR-13 | On ferme alors que rien ne peut être enregistré | Le texte non enregistré est d'abord gardé en clair hors du projet, et l'on peut encore renoncer | testé | [pannes.sh] |
 | SUR-14 | Une longue séance : plus de mille documents ouverts de suite | La frappe ne ralentit pas, la mémoire se stabilise | testé | [endurance.sh] |
-| SUR-15 | On annule une opération après avoir écrit depuis | Texte gardé en version, notes et synopsis laissés tels quels ; un document qui a des versions n'est jamais effacé par une annulation | testé | [noyau, singe.js] |
+| SUR-15 | On annule une opération après avoir écrit depuis | Texte gardé en version ; titre, statut, champs, notes et synopsis changés depuis laissés tels quels ; un document qui a des versions n'est jamais effacé par une annulation | testé | [noyau, singe.js] |
 | SUR-16 | Un roman entier, du projet neuf au livre | 94 000 mots écrits, remaniés, coupés par un arrêt brutal, sauvegardés, rendus, compilés en sept formats : chaque paragraphe y est, dans l'ordre | testé | [roman.sh] |
 | SUR-17 | Aucun réglage retenu ne laisse une fenêtre vide | Lancé avec deux volets retenus, des réglages abîmés ou anciens : l'accueil s'affiche ; un départ manqué recommence une fois, panneaux remis à leur place, et le dit | testé | [depart.sh, unitaires] |
+| SUR-18 | On tape pendant une scission, une création, un remplacement partout | Lettres, accents, retours, effacements et collages attendent, puis s'écrivent là où l'opération a mené | testé | [attente] |
+| SUR-19 | Un autre programme change un fichier du projet ouvert | Son texte est repris, celui d'ici gardé en version ; un texte pas encore enregistré n'est pas remplacé ; un fichier devenu illisible est mis de côté | testé | [noyau, refus.sh] |
+| SUR-20 | L'enregistrement échoue juste avant une compilation, une opération, une sauvegarde | Rien n'est fait à partir d'un texte périmé, et c'est dit ; la sauvegarde se fait et dit ce qui lui manque | testé | [refus.sh] |
+| SUR-21 | Une sauvegarde est refusée parce que le projet bougeait | Aucune ancienne archive n'est effacée | testé | [noyau] |
 
 ## Couverture du manuel
 

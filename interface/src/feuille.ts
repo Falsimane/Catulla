@@ -4,7 +4,7 @@ import { invoke, type Complet } from './api.ts';
 import { avis, boite, champ, h, inter, type Entree } from './dom.ts';
 import type { Editeur } from './editeur.ts';
 import {
-  annulerOp, dansCorbeille, dansManuscrit, enregistrer, fiches, lecture, nomDe, operer, quand, S
+  annulerOp, dansCorbeille, dansManuscrit, assurer, fiches, lecture, nomDe, operer, quand, S
 } from './etat.ts';
 import { carCourant, styleCourant } from './greffons.ts';
 import { reglerProjet } from './inspecteur.ts';
@@ -138,7 +138,7 @@ const optionsVers = (l: StyleProjet[], s: StyleProjet) => s.caractere ? [
   ...paragraphes(l).filter(x => x.id !== s.id).map(x => h('option', { value: x.id }, x.nom!))
 ];
 export async function editerStyles(depuis = '') {
-  if (!S.P || lecture() || !await enregistrer()) return;
+  if (!S.P || lecture() || !await assurer()) return;
   let l = structuredClone(tenus), id = estInterne(depuis) || l.some(s => s.id === depuis) ? depuis : 'corps';
   const retraits = new Map<string, string>();
   let docs: Complet[] = [];
@@ -383,7 +383,7 @@ const nomForme = (f: Forme) => t(([
 ].includes(f) ? 'fm_' + f : f) as Cle);
 /** Tous les passages d'un style ou d'une mise en forme, où l'on veut ; un clic y mène, un autre style peut leur être donné ensemble. */
 export async function chercherStyle(H: HoteStyles, depuis = '') {
-  if (!S.P || !await enregistrer()) return;
+  if (!S.P || !await assurer()) return;
   const cour = H.courant();
   let docs: Complet[];
   try { docs = await lireTout(); } catch (e) { avis(erreur(e)); return; }

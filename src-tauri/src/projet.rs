@@ -173,8 +173,8 @@ fn ailleurs(archives: &Path, vers: Option<PathBuf>, titre: &str, id: Uuid, garde
 #[tauri::command(async)] pub fn regler(a: S, reglages: Map<String, Value>) -> Res<Value> {
     a.avec(|p| { p.regler(reglages)?; Ok(serde_json::to_value(&p.manifeste)?) })
 }
-#[tauri::command(async)] pub fn relire_externes(a: S) -> Res<Vec<Value>> {
-    a.avec(|p| { let v = p.relire_externes()?; Ok(v.iter().map(|i| fiche(&p.docs[i])).collect()) })
+#[tauri::command(async)] pub fn relire_externes(a: S, garde: String) -> Res<Vec<Value>> {
+    a.avec(|p| { let v = p.relire_externes(&garde)?; Ok(v.iter().map(|i| fiche(&p.docs[i])).collect()) })
 }
 /// Copie des documents dans un autre projet, qui s'ouvre et se referme aussitôt. `neuf` : le titre d'un projet à créer.
 #[tauri::command(async)] pub fn envoyer_vers_projet(

@@ -2,7 +2,7 @@
 import { invoke, type Inst } from './api.ts';
 import { comparer, type Bilan, type Para } from './comparaison.ts';
 import { avis, boite, h, inter } from './dom.ts';
-import { enregistrer, nomDe } from './etat.ts';
+import { assurer, nomDe } from './etat.ts';
 import { erreur, t } from './textes.ts';
 import type { Bloc } from './schema.ts';
 const dateDe = (d: number) => new Date(d).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
@@ -35,7 +35,7 @@ export function dessinerBilan(z: HTMLElement, b: Bilan, seuls: boolean) {
   z.replaceChildren(...l);
 }
 export async function comparerInstantane(id: string, l: Inst[], choisi: string) {
-  if (!await enregistrer()) return;
+  if (!await assurer()) return;
   const nom = (i: Inst) => `${i.titre || t('sans_nom')} · ${dateDe(i.date)}`,
     options = () => l.map(i => h('option', { value: i.id }, nom(i))),
     de = h('select', { name: 'de', 'aria-label': t('cmp_de') }, ...options()),

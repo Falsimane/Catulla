@@ -1,12 +1,12 @@
 // Point d'entrée : écoute la fenêtre, branche les vues les unes aux autres, ouvre le projet.
 import { docDuLien } from './schema.ts';
-import { erreur, t } from './textes.ts';
+import { t } from './textes.ts';
 import {
-  aEcrire, annulerOp, dire, enFile, enregistrer, fiches, lecture, modifier, nomDe, noter, operer,
+  aEcrire, annulerOp, dire, enregistrer, fiches, lecture, modifier, nomDe, noter, operer, relireExternes,
   poser, S, sales
 } from './etat.ts';
-import { type Complet, type Fiche, invoke } from './api.ts';
-import { imposer, vivants } from './etats.ts';
+import { invoke } from './api.ts';
+import { vivants } from './etats.ts';
 import { avis } from './dom.ts';
 import { validerCommentaire } from './commentaires.ts';
 import { viderHistorique } from './historique.ts';
@@ -48,22 +48,8 @@ addEventListener('mouseover', e => {
 });
 addEventListener('contextmenu', e => { if (!(e.target as Element).closest('input,textarea')) e.preventDefault(); });
 // Au retour dans la fenêtre : reprendre ce qui a changé sur le disque.
-async function relire() {
-  if (!S.P || lecture() || S.occupe) return;
-  await enregistrer();
-  try {
-    const l = await enFile(() => invoke<Fiche[]>('relire_externes'));
-    if (!l.length) return;
-    for (const f of l) fiches.set(f.id, f);
-    for (const d of await invoke<Complet[]>('lire_plusieurs', { ids: l.map(f => f.id) })) {
-      imposer(d.id, d.contenu);
-      imposer('notes:' + d.id, d.notes);
-    }
-    dire('arbre');
-    avis(t('recharge', { n: l.length }));
-  } catch (e) { avis(erreur(e)); }
-}
-addEventListener('focus', () => void relire());
+const relire = () => { if (S.P && !lecture() && !S.occupe) void relireExternes(); };
+addEventListener('focus', relire);
 addEventListener('blur', () => { validerCommentaire(); if (aEcrire()) void enregistrer(); void viderHistorique(); });
 addEventListener('resize', () => volets.forEach(v => v.taille()));
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => void appliquer());

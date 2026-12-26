@@ -1,4 +1,5 @@
 // État de l'application, enregistrement et opérations sur la structure. Aucune vue ici : elles écoutent.
+import { debut, fin } from './attente.ts';
 import * as A from './arbre.ts';
 import {
   invoke, type Champs, type Complet, type Effet, type Fiche, type Liste, type Operation,
@@ -140,6 +141,12 @@ export function enregistrer(tours = 8): Promise<boolean> {
     return !aEcrire();
   });
 }
+/** Enregistre avant une action qui part de ce qui est sur le disque. Faux : le texte n'a pas pu s'écrire, c'est dit, et l'action n'a pas lieu. */
+export async function assurer(): Promise<boolean> {
+  if (await enregistrer()) return true;
+  avis(t('rien_fait', { e: S.echec }), 9000);
+  return false;
+}
 /** 0 : rien de neuf ; 1 : les comptes seulement ; 2 : l'icône ou le nom affiché aussi. */
 function compterFiche(id: string, n: Parameters<typeof texteDe>[0]): number {
   const f = fiches.get(id);
@@ -186,10 +193,11 @@ const seul = <T>(f: () => Promise<T>): Promise<T | null> => {
   const p = chaine.then(async () => {
     if (!S.P || lecture()) return null;
     S.occupe++;
+    debut();
     try {
-      if (!await enregistrer()) { avis(t('echec', { e: S.echec })); return null; }
+      if (!await assurer()) return null;
       return await f();
-    } catch (e) { avis(erreur(e), 8000); return null; } finally { S.occupe--; dire('arbre'); }
+    } catch (e) { avis(erreur(e), 8000); return null; } finally { S.occupe--; fin(); dire('arbre'); }
   });
   chaine = p;
   return p;
@@ -220,6 +228,19 @@ export const recevoir = <T extends { effet: Effet }>(f: () => Promise<T>): Promi
   const r = await jouer(f);
   await absorber(r.effet);
   return r;
+});
+/** Reprend ce qu'un autre programme a changé sur le disque. Le noyau garde d'abord en version ce qu'il remplace ; un texte qui n'a pas pu
+ * s'enregistrer n'est pas remplacé du tout. */
+export const relireExternes = () => seul(async () => {
+  const l = await enFile(() => invoke<Fiche[]>('relire_externes', { garde: t('avant_externe') }));
+  if (!l.length) return;
+  for (const f of l) { fiches.set(f.id, Object.assign(f, champs.get(f.id))); S.avecInst.add(f.id); }
+  for (const d of await invoke<Complet[]>('lire_plusieurs', { ids: l.map(f => f.id) })) {
+    imposer(d.id, d.contenu);
+    imposer('notes:' + d.id, d.notes);
+  }
+  dire('inst');
+  avis(t('recharge', { n: l.length }), 9000);
 });
 export const operer = (f: () => Operation | null | Promise<Operation | null>): Promise<Effet | null> =>
   seul(async () => {

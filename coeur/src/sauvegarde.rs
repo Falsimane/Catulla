@@ -121,6 +121,12 @@ fn etat(projet: &Path) -> Res<String> {
 }
 /// Nouvelle archive datée, puis ménage. `None` : rien n'a changé depuis la dernière.
 pub fn tourner(projet: &Path, dossier: &Path, garder: usize) -> Res<Option<PathBuf>> {
+    let c = dater(projet, dossier)?;
+    if c.is_some() { elaguer(dossier, garder)? }
+    Ok(c)
+}
+/// L'archive seule : les anciennes ne s'effacent qu'une fois celle-ci retenue.
+fn dater(projet: &Path, dossier: &Path) -> Res<Option<PathBuf>> {
     let avant = etat(projet)?;
     let temoin = dossier.join("dernier");
     let derniere = lister(dossier).into_iter().rfind(|p| date(p).is_some());
@@ -133,19 +139,26 @@ pub fn tourner(projet: &Path, dossier: &Path, garder: usize) -> Res<Option<PathB
     let c = dossier.join(format!("{t}.zip"));
     archiver(projet, &c)?;
     let _ = atomique::ecrire(&temoin, format!("{t} {avant}").as_bytes());
-    elaguer(dossier, garder)?;
     Ok(Some(c))
 }
-/// Sauvegarde pendant que l'on travaille, sans retenir le projet : chaque fichier est entier, et l'on recommence si le classeur a bougé entre-temps.
+/// Sauvegarde pendant que l'on travaille, sans retenir le projet : on recommence si quoi que ce soit a bougé entre-temps, pour que toutes les
+/// scènes datent du même instant. Au troisième essai, un texte tapé pendant la copie ne suffit plus à la refuser : chaque fichier est entier.
 pub fn tourner_en_marche(projet: &Path, dossier: &Path, garder: usize) -> Res<Option<PathBuf>> {
     let lire = || fs::read(projet.join("projet.json")).map(|o| atomique::empreinte(&o));
-    for _ in 0..3 {
-        let avant = lire()?;
-        let r = tourner(projet, dossier, garder);
-        if lire()? == avant { return r }
-        if let Ok(Some(c)) = r { let _ = fs::remove_file(c); }
+    let mut echec = err("occupe", "");
+    for essai in 0..3 {
+        let (classeur, avant) = (lire()?, etat(projet).ok());
+        match dater(projet, dossier) {
+            Ok(None) => return Ok(None),
+            Ok(Some(c)) => {
+                let fige = avant.is_some() && etat(projet).ok() == avant;
+                if fige || (essai == 2 && lire()? == classeur) { elaguer(dossier, garder)?; return Ok(Some(c)) }
+                let _ = fs::remove_file(c);
+            }
+            Err(e) => echec = Err(e)
+        }
     }
-    err("occupe", "")
+    echec
 }
 /// Copie les sauvegardes dans un dossier choisi, d'ordinaire sur un autre disque. Ce dossier doit exister : une clé débranchée ne se remplace pas par un dossier vide.
 /// Tout ce qui manque là-bas y va, y compris ce qui a été fait pendant son absence.

@@ -6,7 +6,7 @@ import {
 } from './api.ts';
 import { avis, boite, confirmer, champ, h } from './dom.ts';
 import {
-  annulerOp, dansCorbeille, dansManuscrit, enregistrer, fiches, groupe, lecture, liste, modifier,
+  annulerOp, dansCorbeille, dansManuscrit, assurer, enregistrer, fiches, groupe, lecture, liste, modifier,
   nomDe, operer, racines, S, uuid
 } from './etat.ts';
 import { appliquer, CHAMPS, nettoyages, remplacements, type Edition, type Source } from './editions.ts';
@@ -67,7 +67,7 @@ export async function allerA(ids: string[], titre: Cle, valider: Cle = 'ouvrir')
   return pris ?? r;
 }
 const sources = async (ids: string[]): Promise<Source[]> => {
-  await enregistrer();
+  if (!await assurer()) return [];
   const m = new Map((await invoke<Complet[]>('lire_plusieurs', { ids })).map(d => [d.id, d]));
   return ids.map(i => m.get(i)!);
 };

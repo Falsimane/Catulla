@@ -6,7 +6,7 @@ import { invoke, type Complet, type Inst, type Passe } from './api.ts';
 import { avis, attendreBoite, boite, champ, h, inter, volante } from './dom.ts';
 import type { Editeur } from './editeur.ts';
 import {
-  dansCorbeille, dansManuscrit, dire, enFile, enregistrer, fiches, lecture, nomDe, operer, quand,
+  dansCorbeille, dansManuscrit, dire, enFile, assurer, fiches, lecture, nomDe, operer, quand,
   S, sansTexte
 } from './etat.ts';
 import { reglerProjet } from './inspecteur.ts';
@@ -76,8 +76,9 @@ export const basculerPasse = async () => {
   retenir({ passe: p.id, actif: !active });
   avis(t(active ? 'rv_allume' : 'rv_eteint', { n: p.nom }), 2500);
 };
-const parts = async (): Promise<Part[]> => {
-  await enregistrer();
+/** `null` : le texte n'a pas pu s'enregistrer, et ce que l'on compterait serait faux. */
+const parts = async (): Promise<Part[] | null> => {
+  if (!await assurer()) return null;
   return (await invoke<Part[]>('revisions')).filter(x => fiches.has(x.doc) && !dansCorbeille(x.doc));
 };
 const nb = (n: number) => t('mots', { n });
@@ -142,6 +143,7 @@ function montrer() {
     entree(t('passe_effacer'), () => H.lancer('passe_effacer'), '', undefined, off)
   ]);
   void parts().then(l => {
+    if (!l) return;
     for (const [i, e] of comptes) e.textContent = nb(l.reduce((n, x) => n + (x.passe === i ? x.mots : 0), 0));
   }).catch(e => avis(erreur(e)));
 }
@@ -175,7 +177,9 @@ async function demanderPasse(p: Passe | null): Promise<{
       'aria-label': t(`rv_${c}` as Cle)
     }), h('i', { style: `background:var(--${c})` }))));
   setTimeout(() => nom.select());
-  const mots = p ? (await parts()).filter(x => x.passe === p.id).reduce((n, x) => n + x.mots, 0) : 0,
+  const l = p ? await parts() : [];
+  if (!l) return null;
+  const mots = p ? l.filter(x => x.passe === p.id).reduce((n, x) => n + x.mots, 0) : 0,
     lire = (oter = false) => ({
       nom: nom.value.trim() || p?.nom || propose,
       couleur: teintes.querySelector<HTMLInputElement>(':checked')?.value ?? couleur,
@@ -200,7 +204,7 @@ export async function nouvellePasse() {
   const r = await demanderPasse(null);
   if (!r) return;
   const id = 'rv-' + Math.random().toString(36).slice(2, 10), avant = t('rv_avant', { n: r.nom });
-  if (r.garder && !await enregistrer()) return;
+  if (r.garder && !await assurer()) return;
   if (r.garder) {
     const l = textesManuscrit();
     if (l.length) {
@@ -263,8 +267,10 @@ export async function allerPasse(sens: -1 | 1) {
       ].reverse().find(q => q[1] <= s.from) ?? null;
     if (x) { poser(x); return; }
   }
+  const colores = await parts();
+  if (!colores) return;
   const ici = H.texte() ? new Set(H.ed().ids) : new Set<string>(),
-    avec = new Set((await parts()).filter(x => x.passe === p.id).map(x => x.doc)),
+    avec = new Set(colores.filter(x => x.passe === p.id).map(x => x.doc)),
     ordre = A.aplatir(S.arbre).map(x => x.id).filter(i => avec.has(i));
   if (!ordre.length) { avis(t('rv_rien', { n: p.nom })); return; }
   const tous = A.aplatir(S.arbre).map(x => x.id),

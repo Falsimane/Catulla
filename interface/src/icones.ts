@@ -133,44 +133,10 @@ export function icone(f: Fiche, inst: boolean): SVGSVGElement {
     return s;
   });
 }
-/** La marque de Catulla. */
-export function marque(taille = 76): SVGSVGElement {
-  const s = document.createElementNS(NS, 'svg');
-  for (const [k, v] of Object.entries({
-    viewBox: '0 0 256 256',
-    width: taille,
-    height: taille,
-    role: 'img',
-    'aria-label': 'Catulla'
-  }))
-    s.setAttribute(k, String(v));
-  for (const [b, a] of [
-    ['rect', { x: 12, y: 12, width: 232, height: 232, rx: 52, fill: '#2f4842' }],
-    [
-      'path',
-      {
-        d: 'M172 88.5a64 64 0 1 0 0 79',
-        fill: 'none',
-        stroke: '#f3ead8',
-        'stroke-width': 22,
-        'stroke-linecap': 'round'
-      }
-    ],
-    [
-      'path',
-      {
-        d: 'M204 128H122M139 113l-17 15 17 15',
-        fill: 'none',
-        stroke: '#d9895b',
-        'stroke-width': 12,
-        'stroke-linecap': 'round',
-        'stroke-linejoin': 'round'
-      }
-    ]
-  ] as const) {
-    const x = document.createElementNS(NS, b);
-    for (const [k, v] of Object.entries(a)) x.setAttribute(k, String(v));
-    s.append(x);
-  }
-  return s;
+/** La marque de Catulla : le fichier de l'icône, copié dans l'interface par `npm run build`. */
+export function marque(taille = 76): HTMLImageElement {
+  const i = new Image(taille, taille);
+  i.src = 'icon.svg';
+  i.alt = 'Catulla';
+  return i;
 }

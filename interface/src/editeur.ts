@@ -1,3 +1,4 @@
+import { patience, retenu } from './attente.ts';
 import { EditorState, TextSelection, type Command, type Transaction, type Plugin } from 'prosemirror-state';
 import { EditorView, type NodeView } from 'prosemirror-view';
 import { closeHistory, history, redo, redoDepth, undo, undoDepth } from 'prosemirror-history';
@@ -167,6 +168,7 @@ export class Editeur {
       nodeViews: {
         section: (n, v, p) => new VueSection(n, v, p, h, this.sections),
         note: (n, v, p) => new VueNote(n, v, p, () => [
+          patience(),
           muettes,
           typographie(() => h.regles(), () => h.abrev()),
           correcteur(m => h.verifier(m), () => h.ortho(), () => { })
@@ -178,12 +180,13 @@ export class Editeur {
         return false;
       },
       handleTextInput: (_v, _a, _b, x) => {
-        if (!plusieurs(this.vue.state)) return false;
+        if (retenu() || !plusieurs(this.vue.state)) return false;
         const tr = effacerParts(this.vue.state);
         this.vue.dispatch(tr.insertText(x));
         return true;
       },
       handlePaste: (_v, _e, sl) => {
+        if (retenu()) return false;
         if (plusieurs(this.vue.state)) this.vue.dispatch(effacerParts(this.vue.state));
         const s = this.vue.state,
           { $from, empty } = s.selection, st = sl.openStart === 1 && sl.content.firstChild?.attrs.style;
@@ -238,6 +241,7 @@ export class Editeur {
   private greffons(): Plugin[] {
     const h = this.h;
     return [
+      patience(),
       garde,
       muettes,
       completer(() => h.noms(), () => h.regles().apostrophes),

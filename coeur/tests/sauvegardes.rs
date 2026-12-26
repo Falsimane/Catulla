@@ -121,3 +121,31 @@ fn toucher(p: &mut Projet, n: usize) {
     assert!(ecrivain.join().unwrap() > 10);
     assert!(faites > 3, "{faites} sauvegardes faites pendant la frappe");
 }
+/// Une sauvegarde refusée parce que le classeur bougeait n'efface aucune des anciennes.
+#[test] fn une_sauvegarde_refusee_n_efface_rien() {
+    let d = tempfile::tempdir().unwrap();
+    let mut p = Projet::creer(&d.path().join("P.catulla"), "Essai", lieux(d.path())).unwrap();
+    let (m, a) = (p.manifeste.racines.manuscrit, d.path().join("ar"));
+    for n in 0..60 { p.creer_document(Genre::Texte, &"mot ".repeat(500), m, n).unwrap(); }
+    std::fs::create_dir_all(&a).unwrap();
+    for n in 0..3 { toucher(&mut p, n); coeur::sauvegarde::tourner(&p.racine, &a, 3).unwrap(); }
+    let avant = coeur::sauvegarde::lister(&a);
+    let (fini, f) = (Arc::new(AtomicBool::new(false)), p.racine.join("projet.json"));
+    let (g, brut) = (fini.clone(), std::fs::read(&f).unwrap());
+    let h = std::thread::spawn(move || {
+        let mut n = 0;
+        while !g.load(Ordering::SeqCst) {
+            n += 1;
+            let t = f.with_extension("essai");
+            std::fs::write(&t, [brut.clone(), vec![b' '; n]].concat()).unwrap();
+            std::fs::rename(&t, &f).unwrap();
+            std::thread::sleep(std::time::Duration::from_micros(300));
+        }
+    });
+    for _ in 0..3 { assert!(tourner_en_marche(&p.racine, &a, 3).is_err()); }
+    fini.store(true, Ordering::SeqCst);
+    h.join().unwrap();
+    assert_eq!(coeur::sauvegarde::lister(&a), avant);
+    assert!(tourner_en_marche(&p.racine, &a, 3).unwrap().is_some());
+    assert_eq!(coeur::sauvegarde::lister(&a).len(), 3);
+}

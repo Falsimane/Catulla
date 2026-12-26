@@ -3,12 +3,12 @@ use crate::{
     atomique::{self, empreinte},
     erreur::{err, Res},
     index::Index,
-    operations::Etape,
+    operations::{difference, Etape},
     modele::*
 };
 use serde::Serialize;
 use serde_json::{json, Map, Value};
-use std::{collections::{HashMap, HashSet}, fs, path::{Path, PathBuf}, time::Instant};
+use std::{collections::{HashMap, HashSet}, fs, io::ErrorKind::NotFound, path::{Path, PathBuf}, time::Instant};
 use uuid::Uuid;
 #[derive(Serialize, Default, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -34,6 +34,8 @@ pub struct Projet {
     pub docs: HashMap<Uuid, Document>,
     pub(crate) emp: HashMap<Uuid, i64>,
     pub(crate) emp_man: i64,
+    /// Contenus venus d'ailleurs déjà mis à l'abri, en attendant qu'une écriture réussisse ; l'identifiant nul est celui du manifeste.
+    pub(crate) gardes: HashMap<Uuid, (i64, Option<Uuid>)>,
     /// Dernière copie de secours du manifeste.
     pub(crate) secouru: Option<Instant>,
     pub(crate) _verrou: Option<fs::File>,
@@ -94,24 +96,42 @@ impl Projet {
     pub(crate) fn ecrire_doc(&mut self, d: Document) -> Res<Option<Uuid>> {
         self.modifiable()?;
         let c = chemin_doc(&self.racine, d.id); let mut conflit = None;
-        if let (Some(e), Ok(o)) = (self.emp.get(&d.id), fs::read(&c)) {
-            if empreinte(&o) != *e { conflit = self.garder_externe(d.id, &c, &o)? }
+        if let Some(e) = self.emp.get(&d.id).copied() {
+            match fs::read(&c) {
+                Ok(o) if empreinte(&o) != e => conflit = self.garder_externe(d.id, &c, &o)?,
+                Err(x) if x.kind() != NotFound => ecarter(&self.racine, &c)?,
+                _ => { }
+            }
         }
         let o = serde_json::to_vec(&d)?; let e = empreinte(&o);
         atomique::ecrire(&c, &o)?;
+        self.gardes.remove(&d.id);
         self.emp.insert(d.id, e); let _ = self.index.mettre(&d, e); self.docs.insert(d.id, d);
         Ok(conflit)
     }
-    fn garder_externe(&self, id: Uuid, c: &Path, o: &[u8]) -> Res<Option<Uuid>> {
-        match serde_json::from_slice::<Document>(o) {
-            Ok(x) => Ok(Some(self.deposer(id, "Version modifiée hors de Catulla", x)?)),
-            Err(_) => { mettre_de_cote(&self.racine, c, "externe")?; Ok(None) }
-        }
+    /// Tant que l'écriture échoue, elle se retente : le même contenu ne se garde qu'une fois.
+    fn garder_externe(&mut self, id: Uuid, c: &Path, o: &[u8]) -> Res<Option<Uuid>> {
+        let e = empreinte(o);
+        if let Some((vu, garde)) = self.gardes.get(&id) { if *vu == e { return Ok(*garde) } }
+        let garde = match serde_json::from_slice::<Document>(o) {
+            Ok(x) => Some(self.deposer(id, "Version modifiée hors de Catulla", x)?),
+            Err(_) => { mettre_de_cote(&self.racine, c, "externe")?; None }
+        };
+        self.gardes.insert(id, (e, garde));
+        Ok(garde)
     }
     pub(crate) fn ecrire_manifeste(&mut self) -> Res<()> {
         self.modifiable()?;
         let c = self.racine.join("projet.json");
-        if fs::read(&c).is_ok_and(|o| empreinte(&o) != self.emp_man) { mettre_de_cote(&self.racine, &c, "externe")?; }
+        match fs::read(&c) {
+            Ok(o) if empreinte(&o) != self.emp_man => {
+                let e = (empreinte(&o), None);
+                if self.gardes.get(&Uuid::nil()) != Some(&e) { mettre_de_cote(&self.racine, &c, "externe")?; }
+                self.gardes.insert(Uuid::nil(), e);
+            }
+            Err(x) if x.kind() != NotFound => ecarter(&self.racine, &c)?,
+            _ => { }
+        }
         self.secourir();
         let o = serde_json::to_vec_pretty(&self.manifeste)?;
         atomique::ecrire(&c, &o)?; self.emp_man = empreinte(&o); Ok(())
@@ -165,14 +185,19 @@ impl Projet {
         self.docs.remove(&id);
         self.emp.remove(&id);
     }
-    /// Relit ce qui a changé hors de l'application. Renvoie les documents rechargés.
-    pub fn relire_externes(&mut self) -> Res<Vec<Uuid>> {
+    /// Relit ce qui a changé hors de l'application. Renvoie les documents rechargés. Ce qu'ils contenaient ici est d'abord gardé en version :
+    /// un fichier venu d'ailleurs peut être plus ancien. Si la version ne peut pas s'écrire, le document reste comme il est.
+    pub fn relire_externes(&mut self, titre_garde: &str) -> Res<Vec<Uuid>> {
         let mut v = vec![]; let ids: Vec<Uuid> = self.docs.keys().copied().collect();
         for id in ids {
             let Ok(o) = fs::read(chemin_doc(&self.racine, id)) else { continue }; let e = empreinte(&o);
             if self.emp.get(&id) != Some(&e) {
                 if let Ok(d) = serde_json::from_slice::<Document>(&o) {
                     if d.id == id {
+                        let ici = &self.docs[&id];
+                        if !self.lecture_seule
+                            && !difference(ici, &d)?.is_empty()
+                            && self.deposer(id, titre_garde, ici.clone()).is_err() { continue }
                         let _ = self.index.mettre(&d, e);
                         self.emp.insert(id, e);
                         self.docs.insert(id, d);
@@ -242,6 +267,11 @@ impl Projet {
     }
 }
 pub(crate) fn chemin_doc(r: &Path, id: Uuid) -> PathBuf { r.join("documents").join(format!("{id}.json")) }
+/// Un fichier qu'on ne peut plus lire ne se recopie pas : il change de place, et rien ne l'écrase.
+fn ecarter(racine: &Path, p: &Path) -> Res<()> {
+    let d = racine.join("conflits"); fs::create_dir_all(&d)?;
+    Ok(fs::rename(p, d.join(format!("{}-illisible-{}", maintenant(), p.file_name().unwrap().to_string_lossy())))?)
+}
 pub(crate) fn mettre_de_cote(racine: &Path, p: &Path, motif: &str) -> Res<()> {
     let d = racine.join("conflits"); fs::create_dir_all(&d)?;
     fs::copy(p, d.join(format!("{}-{motif}-{}", maintenant(), p.file_name().unwrap().to_string_lossy())))?; Ok(())

@@ -1,4 +1,5 @@
 // Toutes les commandes : une seule liste pour les menus, la barre, la palette et le clavier.
+import { commande } from './attente.ts';
 import { avis, boite, demander, type Entree, h } from './dom.ts';
 import { cote, fermerInsp, montrerOnglet } from './inspecteur.ts';
 import { appliquer, type Cible, DEFAUT, dialoguePrefs, garderPrefs, type Onglet, prefs } from './preferences.ts';
@@ -723,7 +724,7 @@ export const permis = (x: Cmd) => (S.P || x.hors) && !(x.ecrit && lecture()) && 
 export const lancer = (c: string) => {
   const x = C[c as Cle];
   validerCommentaire();
-  if (x && permis(x)) void Promise.resolve(x.faire()).catch(e => avis(erreur(e), 8000));
+  if (x && permis(x)) void commande(x.faire).catch(e => avis(erreur(e), 8000));
 };
 export const entreeDe = (c: string): Entree => {
   const x = C[c as Cle]!;

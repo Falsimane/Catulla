@@ -548,3 +548,102 @@ fn textes_pieges_compiles() {
     p.retablir("garde").unwrap();
     assert!(p.doc(id).is_ok());
 }
+fn json_de(s: &str) -> serde_json::Map<String, Value> { serde_json::from_str(s).unwrap() }
+/// Titre, statut, champs : ce qui a été changé à la main depuis une opération n'est défait ni par « annuler », ni par « rétablir ».
+#[test] fn annuler_epargne_tous_les_champs() {
+    let d = tempfile::tempdir().unwrap();
+    let mut p = neuf(d.path());
+    let m = p.manifeste.racines.manuscrit;
+    let id = doc(&mut p, m, "A", "texte");
+    p.enregistrer(id, json_de(r#"{"champs":{"lieu":"port","heure":"midi"}}"#)).unwrap();
+    p.operer(coeur::operations::Operation {
+        nom: "modifier".into(),
+        modifs: vec![coeur::operations::Modif {
+            id,
+            champs: json_de(
+                r#"{"titre":"B","statut":"fait","motsCles":["mer"],"champs":{"lieu":"digue","heure":"soir"}}"#
+            )
+        }],
+        ..Default::default()
+    }).unwrap();
+    p.enregistrer(id, json_de(r#"{"titre":"C","champs":{"lieu":"phare","heure":"soir"}}"#)).unwrap();
+    let dit = |p: &Projet| {
+        let x = &p.docs[&id];
+        (x.titre.clone(), x.statut.clone(), x.mots_cles.len(), x.champs["lieu"].clone(), x.champs["heure"].clone())
+    };
+    for tour in 0..2 {
+        p.annuler("garde").unwrap();
+        assert_eq!(dit(&p), ("C".into(), None, 0, json!("phare"), json!("midi")), "annulé, tour {tour}");
+        p.retablir("garde").unwrap();
+        assert_eq!(
+            dit(&p),
+            ("C".into(), Some("fait".into()), 1, json!("phare"), json!("soir")),
+            "rétabli, tour {tour}"
+        );
+    }
+    p.annuler("garde").unwrap();
+    p.enregistrer(id, json_de(r#"{"titre":"D"}"#)).unwrap();
+    p.retablir("garde").unwrap();
+    assert_eq!(p.docs[&id].titre, "D");
+}
+/// Un fichier changé par un autre programme est repris, mais ce que Catulla contenait reste parmi les versions.
+#[test] fn fichier_change_ailleurs_garde_l_ancien() {
+    let d = tempfile::tempdir().unwrap();
+    let mut p = neuf(d.path());
+    let m = p.manifeste.racines.manuscrit;
+    let id = doc(&mut p, m, "A", "écrit ici");
+    let c = p.racine.join("documents").join(format!("{id}.json"));
+    retoucher(&c, |v| v["contenu"] = json!([para("venu d’ailleurs")]));
+    assert_eq!(p.relire_externes("garde").unwrap(), [id]);
+    assert_eq!(p.docs[&id].texte(), "venu d’ailleurs\n");
+    let l = p.instantanes(id).unwrap();
+    assert_eq!((l.len(), l[0].titre.as_str()), (1, "garde"));
+    assert_eq!(p.instantane(id, l[0].id).unwrap().document.texte(), "écrit ici\n");
+    // Réécrit sans rien changer (une synchronisation) : rien à garder.
+    retoucher(&c, |v| v["modifie"] = json!(1));
+    p.relire_externes("garde").unwrap();
+    assert_eq!(p.instantanes(id).unwrap().len(), 1);
+    // La version ne peut pas s'écrire : le texte d'ici n'est pas remplacé, et le prochain enregistrement garde les deux.
+    let autre = doc(&mut p, m, "B", "ici");
+    retoucher(&p.racine.join("documents").join(format!("{autre}.json")), |v| v["contenu"] = json!([para("ailleurs")]));
+    let v = p.racine.join("instantanes");
+    fs::set_permissions(&v, fs::Permissions::from_mode(0o555)).unwrap();
+    assert!(p.relire_externes("garde").unwrap().is_empty());
+    assert_eq!(p.docs[&autre].texte(), "ici\n");
+    fs::set_permissions(&v, fs::Permissions::from_mode(0o755)).unwrap();
+    let r = p.enregistrer(autre, json!({ "contenu": [para("ici, encore")] }).as_object().unwrap().clone()).unwrap();
+    assert_eq!(p.instantane(autre, r.conflit.unwrap()).unwrap().document.texte(), "ailleurs\n");
+}
+/// Un fichier devenu illisible après l'ouverture n'est pas écrasé : il va dans `conflits/`.
+#[test] fn fichier_illisible_mis_de_cote() {
+    let d = tempfile::tempdir().unwrap();
+    let mut p = neuf(d.path());
+    let m = p.manifeste.racines.manuscrit;
+    let id = doc(&mut p, m, "A", "avant");
+    let c = p.racine.join("documents").join(format!("{id}.json"));
+    for f in [&c, &p.racine.join("projet.json")] { fs::set_permissions(f, fs::Permissions::from_mode(0o000)).unwrap(); }
+    p.enregistrer(id, json!({ "contenu": [para("après")] }).as_object().unwrap().clone()).unwrap();
+    p.creer_document(Genre::Texte, "B", m, 0).unwrap();
+    let l: Vec<_> = fs::read_dir(p.racine.join("conflits")).unwrap().flatten().map(|e| e.path()).collect();
+    assert_eq!(l.len(), 2, "{l:?}");
+    for f in &l { fs::set_permissions(f, fs::Permissions::from_mode(0o644)).unwrap(); }
+    assert!(l.iter().any(|f| fs::read_to_string(f).unwrap().contains("avant")));
+    assert!(fs::read_to_string(&c).unwrap().contains("après"));
+}
+/// Tant que l'écriture est refusée, elle se retente : le texte venu d'ailleurs ne se garde qu'une fois, et le conflit est dit à la fin.
+#[test] fn ecriture_retentee_garde_une_seule_version() {
+    let d = tempfile::tempdir().unwrap();
+    let mut p = neuf(d.path());
+    let m = p.manifeste.racines.manuscrit;
+    let id = doc(&mut p, m, "A", "ici");
+    let dossier = p.racine.join("documents");
+    retoucher(&dossier.join(format!("{id}.json")), |v| v["contenu"] = json!([para("ailleurs")]));
+    fs::set_permissions(&dossier, fs::Permissions::from_mode(0o555)).unwrap();
+    let suite = json!({ "contenu": [para("ici, encore")] }).as_object().unwrap().clone();
+    for _ in 0..4 { assert!(p.enregistrer(id, suite.clone()).is_err()); }
+    fs::set_permissions(&dossier, fs::Permissions::from_mode(0o755)).unwrap();
+    let r = p.enregistrer(id, suite).unwrap();
+    let l = p.instantanes(id).unwrap();
+    assert_eq!((l.len(), Some(l[0].id)), (1, r.conflit));
+    assert_eq!(p.docs[&id].texte(), "ici, encore\n");
+}

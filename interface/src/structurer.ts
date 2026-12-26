@@ -1,7 +1,7 @@
 // Ouvrir, créer, scinder, réunir, jeter : ce que l'on fait aux documents depuis le poste.
 import { Volet } from './volet.ts';
 import {
-  aEcrire, annulerOp, conteneur, dansCorbeille, dire, enfantsDe, enFile, enregistrer, estRacine,
+  aEcrire, assurer, annulerOp, conteneur, dansCorbeille, dire, enfantsDe, enFile, enregistrer, estRacine,
   estTrait, fiches, fixes, lecture, modifier, nomDe, operer, oublierDoc, poser, racines, S,
   sansTexte, uuid, viderPiles
 } from './etat.ts';
@@ -219,7 +219,7 @@ const sansRetour = async (question: string, dessous: number, cle: Cle) => (await
 ], 'question grave')) === true;
 /** Efface du disque : des documents de la corbeille, ou tout ce qu'elle contient. Le noyau refuse ce qui n'y est pas. L'annulation n'a plus de quoi revenir en arrière : ses piles sont vidées. */
 async function effacer(ids?: string[]): Promise<boolean> {
-  await enregistrer();
+  if (!await assurer()) return false;
   try {
     const r = await enFile(() => invoke<{ ids: string[]; arbre: A.Arbre }>(
       ids ? 'supprimer_documents' : 'vider_corbeille',

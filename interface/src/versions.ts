@@ -4,7 +4,7 @@ import { invoke, type Version } from './api.ts';
 import { comparer, type Bilan } from './comparaison.ts';
 import { dessinerBilan } from './comparer.ts';
 import { avis, boite, cadre, confirmer, demander, h, inter, type Enfant } from './dom.ts';
-import { dansCorbeille, dire, enFile, enregistrer, fiches, lecture, nomDe, S } from './etat.ts';
+import { dansCorbeille, dire, enFile, assurer, fiches, lecture, nomDe, S } from './etat.ts';
 import { imposer } from './etats.ts';
 import { rond } from './fenetre.ts';
 import { plier } from './filtre.ts';
@@ -40,7 +40,7 @@ const heureDite = (d: number) => new Date(d).toLocaleTimeString('fr-FR', { hour:
 
 /** Remet cette version dans le texte ; ce qu'elle remplace est gardé comme version. Dans l'éditeur qui l'affiche, Ctrl+Z revient en arrière. */
 export async function retablirVersion(doc: string, id: string): Promise<boolean> {
-  if (lecture() || !await confirmer(t('confirmer_restaurer'), 'restaurer_inst') || !await enregistrer()) return false;
+  if (lecture() || !await confirmer(t('confirmer_restaurer'), 'restaurer_inst') || !await assurer()) return false;
   try {
     await enFile(() => invoke('restaurer_instantane', { doc, id, titre: t('avant_restauration') }));
     const c = await invoke<Bloc[]>('lire', { id: doc });
@@ -50,7 +50,7 @@ export async function retablirVersion(doc: string, id: string): Promise<boolean>
 
 const REPLIEES = 4;
 export async function gererVersions() {
-  if (!await enregistrer()) return;
+  if (!await assurer()) return;
   let tout: Version[];
   try { tout = await invoke<Version[]>('versions'); } catch (e) { avis(erreur(e)); return; }
   const ici = H.courant(),

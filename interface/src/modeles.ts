@@ -3,7 +3,7 @@ import * as A from './arbre.ts';
 import { invoke, type Champs, type Operation } from './api.ts';
 import { avis, boite, champ, confirmer, h, inter, menu, type Entree } from './dom.ts';
 import {
-  conteneur, dansCorbeille, dansManuscrit, enfantsDe, enregistrer, enFile, estRacine, estTrait,
+  conteneur, dansCorbeille, dansManuscrit, enfantsDe, assurer, enFile, estRacine, estTrait,
   fiches, modifier, nomDe, operer, racines, S, uuid
 } from './etat.ts';
 import { icone } from './icones.ts';
@@ -235,7 +235,7 @@ export async function choisirModele(): Promise<Info | null> {
 }
 /** Fait un modèle du projet ouvert ; un nom déjà pris propose de remplacer, ce qui révise le modèle. */
 export async function modeleDuProjet() {
-  if (!S.P || !await enregistrer()) return;
+  if (!S.P || !await assurer()) return;
   const nom = h('input', { type: 'text', name: 'nom', value: S.P.manifeste.titre }),
     desc = h('textarea', { name: 'description', rows: 3 }), textes = inter({ name: 'textes' });
   setTimeout(() => nom.select());

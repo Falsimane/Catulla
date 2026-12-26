@@ -1,7 +1,7 @@
 // Versions prises à la main, puis le projet entier : ouvrir, créer, reprendre, fermer, sauvegarder.
 import { choisis, courant, poste, volets } from './poste.ts';
 import {
-  aEcrire, attendreFile, depuisCtrlS, dire, enfantsDe, enFile, enregistrer, estTrait, fiches, lecture, nonEcrits,
+  aEcrire, assurer, attendreFile, depuisCtrlS, dire, enfantsDe, enFile, enregistrer, estTrait, fiches, lecture, nonEcrits,
   nomDe, oublierTout, racines, S
 } from './etat.ts';
 import { invoke, type Projet } from './api.ts';
@@ -30,7 +30,7 @@ import { cesser } from './ecouter.ts';
 
 export async function prendre(nom = '', ids = [courant()]) {
   ids = ids.filter(i => fiches.has(i));
-  if (!ids.length || lecture() || !await enregistrer()) return;
+  if (!ids.length || lecture() || !await assurer()) return;
   try {
     await enFile(() => invoke('prendre_instantanes', { ids, titre: nom }));
     ids.forEach(i => S.avecInst.add(i));
@@ -41,7 +41,7 @@ export async function prendre(nom = '', ids = [courant()]) {
 export async function sauver() {
   validerCommentaire();
   const l = [...depuisCtrlS].filter(i => fiches.has(i));
-  if (await enregistrer()) { depuisCtrlS.clear(); if (prefs.instSauve && l.length) await prendre(t('inst_sauve'), l); }
+  if (await assurer()) { depuisCtrlS.clear(); if (prefs.instSauve && l.length) await prendre(t('inst_sauve'), l); }
 }
 
 // ——— Projets ———
@@ -158,7 +158,7 @@ async function installer(p: Projet) {
 }
 /** Une sauvegarde à chaque heure de travail, sans attendre la fermeture : un ordinateur mis en veille ne ferme jamais rien. */
 const HEURE = 36e5;
-let derniere = Date.now(), ailleursDit = '';
+let derniere = Date.now(), ailleursDit = '', partielle = false;
 /** La copie sur un autre disque a échoué : dit une fois, jusqu'à ce qu'elle réussisse. */
 function direAilleurs(code: string | null) {
   if (code && code !== ailleursDit)
@@ -171,9 +171,12 @@ export async function sauvegarderEnMarche(force = false): Promise<void> {
   derniere = Date.now();
   const { chemin } = S.P;
   try {
-    if (aEcrire()) await enregistrer();
+    const entier = !aEcrire() || await enregistrer();
     const r = await invoke<string | null>('sauvegarder', { garder: prefs.garder, vers: prefs.ailleurs || null });
-    if (S.P?.chemin === chemin) direAilleurs(r);
+    if (S.P?.chemin !== chemin) return;
+    direAilleurs(r);
+    if (!entier && (force || !partielle)) avis(t('sauvegarde_partielle', { e: S.echec }), 12000);
+    partielle = !entier;
   } catch (e) {
     // Le classeur bougeait sans cesse, ou le disque refuse : on réessaie dans dix minutes, et l'enregistrement dira le reste.
     derniere -= HEURE * 5 / 6;
@@ -256,7 +259,7 @@ export async function voirSauvegardes() {
   if (r) await restaurerArchive(r);
 }
 export async function copier(sous: boolean) {
-  if (!S.P || !await enregistrer()) return;
+  if (!S.P || !await assurer()) return;
   const nom = S.P.manifeste.titre + (sous ? ' copie.catulla' : '.zip'),
     c = await invoke<string | null>('dialogue', {
       genre: 'nouveau',
@@ -282,7 +285,7 @@ async function apresImport(ids: string[]) {
   }
 }
 export async function exporter() {
-  if (!await enregistrer()) return;
+  if (!await assurer()) return;
   const l = S.contexte === 'texte' ? [racines().manuscrit] : choisis(),
     c = await invoke<string | null>('dialogue', {
       genre: 'nouveau',

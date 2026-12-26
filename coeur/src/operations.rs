@@ -60,7 +60,7 @@ fn poser(d: &Document, champs: &Map<String, Value>) -> Res<Document> {
     Ok(serde_json::from_value(v)?)
 }
 /// Champs qui diffèrent entre deux états, avec leur valeur dans `vers`.
-fn difference(de: &Document, vers: &Document) -> Res<Map<String, Value>> {
+pub(crate) fn difference(de: &Document, vers: &Document) -> Res<Map<String, Value>> {
     let (a, b) = (serde_json::to_value(de)?, serde_json::to_value(vers)?);
     let (a, b) = (a.as_object().unwrap(), b.as_object().unwrap());
     let cles: HashSet<&String> = a.keys().chain(b.keys()).collect();
@@ -69,10 +69,24 @@ fn difference(de: &Document, vers: &Document) -> Res<Map<String, Value>> {
         "id" | "version" | "cree" | "modifie"
     ) && a.get(*k) != b.get(*k)).map(|k| (k.clone(), b.get(k).cloned().unwrap_or(Value::Null))).collect())
 }
-/// Notes et synopsis retouchés depuis restent tels quels : une version ne montrerait que le texte, et ce qui s'y est écrit serait perdu.
-fn epargner(champs: &mut Map<String, Value>, attendu: &Document, actuel: &Document) {
-    if actuel.notes != attendu.notes { champs.remove("notes"); }
-    if actuel.synopsis != attendu.synopsis { champs.remove("synopsis"); }
+/// Titre, statut, notes, synopsis… : ce qui a été retouché depuis reste tel quel. Seul le texte se remplace, et il part d'abord en version.
+/// Les champs personnalisés se comparent un à un : en changer un ne retient pas les autres.
+fn epargner(champs: &mut Map<String, Value>, attendu: &Document, actuel: &Document) -> Res<()> {
+    let (a, b) = (serde_json::to_value(attendu)?, serde_json::to_value(actuel)?);
+    let vide = Map::new();
+    champs.retain(|k, x| {
+        if k == "contenu" || a.get(k) == b.get(k) { return true }
+        if k != "champs" { return false }
+        let sous = |v: &Value| v.get(k).and_then(Value::as_object).unwrap_or(&vide).clone();
+        let (a, mut b, vers) = (sous(&a), sous(&b), x.as_object().cloned().unwrap_or_default());
+        for c in a.keys().chain(vers.keys()).cloned().collect::<HashSet<_>>() {
+            if a.get(&c) != b.get(&c) { continue }
+            match vers.get(&c) { Some(v) => { b.insert(c, v.clone()); } None => { b.remove(&c); } }
+        }
+        *x = Value::Object(b);
+        true
+    });
+    Ok(())
 }
 fn ids_de(a: &[Noeud]) -> Vec<Uuid> { let mut v = vec![]; a.iter().for_each(|n| n.ids(&mut v)); v }
 impl Projet {
@@ -152,7 +166,7 @@ impl Projet {
                 let d = match (&c.avant, &avant) {
                     (Some(a), Some(cur)) => {
                         let mut suite = difference(a, &c.apres)?;
-                        epargner(&mut suite, a, cur);
+                        epargner(&mut suite, a, cur)?;
                         let mut d = poser(cur, &suite)?;
                         d.modifie = maintenant();
                         d
@@ -245,7 +259,7 @@ impl Projet {
                     }
                     Some(a) => {
                         let mut retour = difference(&c.apres, a)?;
-                        epargner(&mut retour, &c.apres, &cur);
+                        epargner(&mut retour, &c.apres, &cur)?;
                         if retour.contains_key("contenu") && cur.contenu != c.apres.contenu {
                             self.deposer(cur.id, titre_garde, cur.clone())?;
                         }

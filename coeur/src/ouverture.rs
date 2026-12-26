@@ -150,6 +150,7 @@ impl Projet {
             docs,
             emp,
             emp_man: empreinte(&brut),
+            gardes: HashMap::new(),
             secouru: None,
             _verrou: verrou,
             index,

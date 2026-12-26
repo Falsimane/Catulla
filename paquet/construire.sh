@@ -9,6 +9,7 @@ if grep -qa essai_touche "$P"; then echo "outils d'essai présents dans le progr
 if grep -qaF -e "$PWD" -e "$HOME/" "$P"; then echo "chemin personnel présent dans le programme : arrêt"; exit 1; fi
 V=$(sed -n 's/^version *= *"\(.*\)"/\1/p' src-tauri/Cargo.toml | head -1); R=$(mktemp -d); trap 'rm -rf "$R"' EXIT; chmod 755 "$R"
 install -Dm755 -s "$P" "$R/usr/bin/catulla"; install -Dm644 paquet/catulla.desktop "$R/usr/share/applications/catulla.desktop"
+for t in 16 24 32; do install -Dm644 src-tauri/icons/petite-$t.png "$R/usr/share/icons/hicolor/${t}x$t/apps/catulla.png"; done
 install -Dm644 src-tauri/icons/icon.svg "$R/usr/share/icons/hicolor/scalable/apps/catulla.svg"; install -Dm644 src-tauri/icons/icon.png "$R/usr/share/icons/hicolor/256x256/apps/catulla.png"
 for f in $(cd dist/pdf && find . -name "LICENSE*" | sed "s|^\./||"); do install -Dm644 "dist/pdf/$f" "$R/usr/share/doc/catulla/pdfjs/$(echo "$f" | tr / -)"; done
 python3 paquet/licences.py "$R/usr/share/doc/catulla/licences.txt.gz"; chmod 644 "$R/usr/share/doc/catulla/licences.txt.gz"
