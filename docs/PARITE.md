@@ -435,6 +435,7 @@ Ajoutée le 25 décembre 2026 (0.9.0), à la suite de l'audit. Ces lignes ne vie
 | SUR-14 | Une longue séance : plus de mille documents ouverts de suite | La frappe ne ralentit pas, la mémoire se stabilise | testé | [endurance.sh] |
 | SUR-15 | On annule une opération après avoir écrit depuis | Texte gardé en version, notes et synopsis laissés tels quels ; un document qui a des versions n'est jamais effacé par une annulation | testé | [noyau, singe.js] |
 | SUR-16 | Un roman entier, du projet neuf au livre | 94 000 mots écrits, remaniés, coupés par un arrêt brutal, sauvegardés, rendus, compilés en sept formats : chaque paragraphe y est, dans l'ordre | testé | [roman.sh] |
+| SUR-17 | Aucun réglage retenu ne laisse une fenêtre vide | Lancé avec deux volets retenus, des réglages abîmés ou anciens : l'accueil s'affiche ; un départ manqué recommence une fois, panneaux remis à leur place, et le dit | testé | [depart.sh, unitaires] |
 
 ## Couverture du manuel
 

@@ -11,7 +11,7 @@ import { avis } from './dom.ts';
 import { validerCommentaire } from './commentaires.ts';
 import { viderHistorique } from './historique.ts';
 import { courant, ed, poste, volets } from './poste.ts';
-import { appliquer, chargerPrefs, prefs, suivreBureau } from './preferences.ts';
+import { appliquer, chargerPrefs, garderPrefs, prefs, suivreBureau } from './preferences.ts';
 import { brancherListes } from './plan.ts';
 import { importer, nettoyerTypo, objectifDoc, reglagesProjet } from './dialogues.ts';
 import { C, entreeDe, lancer, nomTouche, poserVersion } from './commandes.ts';
@@ -36,7 +36,7 @@ import * as A from './arbre.ts';
 import { ouvrir } from './structurer.ts';
 import { compiler } from './compiler.ts';
 import { seance } from './pied.ts';
-import { imprevus, surveiller } from './incidents.ts';
+import { imprevu, imprevus, surveiller } from './incidents.ts';
 
 // Infobulle d'un lien interne : le nom actuel du document. Posée sur la zone, hors du texte que ProseMirror surveille.
 addEventListener('mouseover', e => {
@@ -68,8 +68,11 @@ addEventListener('blur', () => { validerCommentaire(); if (aEcrire()) void enreg
 addEventListener('resize', () => volets.forEach(v => v.taille()));
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => void appliquer());
 surveiller();
-void (async () => {
-  await chargerPrefs();
+/** Posé quand un démarrage a échoué : le suivant se fait avec une fenêtre rangée comme au premier jour. */
+const SECOURS = 'demarrage-secours';
+async function demarrer() {
+  const secours = !!sessionStorage.getItem(SECOURS);
+  await chargerPrefs(secours);
   await Promise.race([suivreBureau(), new Promise(r => setTimeout(r, 150))]);
   await appliquer();
   await window.__TAURI__.event.listen('bureau', () => void suivreBureau());
@@ -176,5 +179,14 @@ void (async () => {
     await invoke('essai_script');
   }
   if (c && await invoke<boolean>('existe', { chemin: c })) await ouvrirProjet(c); else await accueil();
+  if (secours) { sessionStorage.removeItem(SECOURS); garderPrefs(); avis(t('demarrage_secours'), 12_000); }
   if (d.repris) avis(t('repris'), 9000);
-})();
+}
+// Une erreur ici laisserait une fenêtre vide, à chaque lancement : on recommence une fois, sans les réglages en cause.
+void demarrer().catch(async e => {
+  imprevu(e);
+  if (sessionStorage.getItem(SECOURS)) return;
+  sessionStorage.setItem(SECOURS, '1');
+  await new Promise(r => setTimeout(r, 200));
+  location.reload();
+});

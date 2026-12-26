@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { DEFAUT, fusion } from '../src/defauts.ts'; import { classer, plier } from '../src/filtre.ts';
+import { DEFAUT, fusion, sansRangement } from '../src/defauts.ts'; import { classer, plier } from '../src/filtre.ts';
 test('préférences : les anciennes valeurs par défaut prennent les nouvelles', () => {
   const v = {
     largeur: 38,
@@ -75,4 +75,22 @@ test('filtre : accents, ligatures, ordre', () => {
   assert.deepEqual(classer(n, ['po', 'le']), ['Le port']);
   assert.deepEqual(classer(n, ['a.b(']), []);
   assert.equal(classer(n, []).length, 5);
+});
+
+test('un départ de secours oublie la place des panneaux, rien d’autre', () => {
+  const v = {
+    apparence: 3,
+    division: 'cote',
+    volets: [null],
+    onglet: 'xyz',
+    recents: ['a'],
+    abrev: [['b', 'c']],
+    theme: 'sombre'
+  },
+    p = fusion(sansRangement(v));
+  assert.equal(p.division, 'non');
+  assert.equal(p.onglet, DEFAUT.onglet);
+  assert.deepEqual(p.volets, DEFAUT.volets);
+  assert.deepEqual([p.recents, p.abrev, p.theme], [['a'], [['b', 'c']], 'sombre']);
+  assert.deepEqual(fusion(sansRangement(null as never)), DEFAUT);
 });

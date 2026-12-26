@@ -76,6 +76,12 @@ pub fn installer(a: &App, p: Projet, r: Rapport) -> Value {
     coeur::atomique::ecrire(&p, &serde_json::to_vec_pretty(&v)?)
 }
 #[tauri::command(async)] pub fn demarrage(a: S) -> Value {
+    // Un départ manqué, provoqué par `essais/depart.sh` : la première réponse est vide.
+    #[cfg(feature = "essais")] {
+        static DEJA: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if std::env::var_os("CATULLA_DEPART_MANQUE").is_some()
+            && !DEJA.swap(true, Ordering::SeqCst) { return Value::Null }
+    }
     a.prete.store(true, Ordering::SeqCst);
     // Un projet encore ouvert ici : la page s'est arrêtée et vient d'être relancée.
     let repris = a.projet().as_ref().map(|p| p.racine.clone());

@@ -244,13 +244,14 @@ cloison.addEventListener('pointerdown', e => {
 });
 // ——— Espaces de travail ———
 const regard = (v?: Volet): Regard => v?.vue === 'liege' || v?.vue === 'plan' ? v.vue : 'texte';
+/** Se lit aussi sur l'accueil, avant tout projet : les volets n'existent pas encore, seul leur réglage est connu. */
 export const disposition = (): Disposition => ({
   classeur: prefs.classeurVisible,
   cote: cote.hidden ? '' : prefs.onglet,
   division: prefs.division,
   ratio: prefs.ratio,
   modes: [regard(volets[0]), prefs.division === 'non' ? 'texte' : regard(volets[1])],
-  suivi: prefs.division !== 'non' && volets[0].prefs.suivi
+  suivi: prefs.division !== 'non' && (volets[0]?.prefs ?? prefs.volets[0]).suivi
 });
 /** Range la fenêtre autour du document courant : il reste sous les yeux, en texte ou parmi les fiches de son dossier. */
 export async function disposer(d: Disposition) {

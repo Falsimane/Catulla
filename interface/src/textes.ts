@@ -609,6 +609,7 @@ const fr = {
   r_illisibles: 'Fichiers illisibles, mis de côté dans le dossier « conflits » du projet : {n}.',
   r_secours: 'Le fichier du classeur était abîmé. Catulla a repris sa dernière copie de secours, et rangé dans « Recherche » les documents qui n’y figuraient pas encore.',
   imprevu: 'Une erreur imprévue est survenue. Votre texte continue d’être enregistré. L’incident est noté dans le journal (menu Aide).',
+  demarrage_secours: 'Catulla n’arrivait pas à s’ouvrir : les panneaux ont repris leur place d’origine. Vos textes n’ont pas changé.',
   repris: 'L’affichage s’était arrêté : Catulla l’a relancé et a rouvert votre projet.',
   depot_fichier: 'Pour ajouter ce fichier au projet, passez par le menu Fichier, « Importer ».',
   soigne: 'Une partie de « {n} » n’a pas été reconnue. Tout le texte est là ; l’original sera gardé parmi les versions.',

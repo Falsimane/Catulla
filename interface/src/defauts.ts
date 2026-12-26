@@ -185,6 +185,13 @@ function rajeunir(v: Record<string, unknown>): Record<string, unknown> {
 }
 /** Réglages à plusieurs champs : un champ ajouté depuis garde sa valeur par défaut. */
 const COMPOSES = ['typo', 'focus', 'impression', 'tirage', 'voix'];
+/** Ce qui range la fenêtre. Remis à neuf si Catulla n'a pas pu s'ouvrir ; rien d'autre n'est perdu. */
+const RANGEMENT = [
+  'division', 'ratio', 'volets', 'colonnes', 'classeur', 'classeurVisible', 'inspecteur', 'inspecteurVisible', 'acote',
+  'onglet', 'cible', 'aspect', 'focus', 'barreMenus', 'rouvrir'
+];
+export const sansRangement = (v: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(v ?? {}).filter(([k]) => !RANGEMENT.includes(k)));
 /** Une valeur absente ou du mauvais type reprend sa valeur par défaut. */
 export function fusion(v: Record<string, unknown>): Prefs {
   v = rajeunir(v);

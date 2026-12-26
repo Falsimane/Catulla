@@ -3,13 +3,16 @@ import { invoke } from './api.ts';
 import { boite, h, inter } from './dom.ts';
 import { pic, type Trace } from './icones.ts';
 import { t, type Cle } from './textes.ts';
-import { DEFAUT, fusion, type Prefs } from './defauts.ts';
+import { DEFAUT, fusion, sansRangement, type Prefs } from './defauts.ts';
 export {
   DEFAUT, type Prefs, type Division, type Onglet, type EtatProjet, type EtatVolet,
   type VoletPrefs, type Cible
 } from './defauts.ts';
 export let prefs: Prefs = structuredClone(DEFAUT);
-export async function chargerPrefs() { prefs = fusion(await invoke('lire_preferences')); }
+export async function chargerPrefs(neuf = false) {
+  const v = await invoke<Record<string, unknown>>('lire_preferences');
+  prefs = fusion(neuf ? sansRangement(v) : v);
+}
 /** Écriture différée, jamais repoussée : une frappe continue ne doit pas l'empêcher. */
 let attente = 0; export const garderPrefs = () => { attente ||= window.setTimeout(ecrirePrefs, 400); };
 export async function ecrirePrefs() {

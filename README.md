@@ -27,7 +27,7 @@ Il faut une distribution Debian ou dérivée, sur un ordinateur 64 bits (amd64).
 Téléchargez le paquet `.deb` depuis la page « Releases » du dépôt, puis installez-le depuis le dossier où il se trouve :
 
 ```bash
-sudo apt install ./catulla_1.0.1_amd64.deb
+sudo apt install ./catulla_1.0.2_amd64.deb
 ```
 
 Au premier lancement, la page d'accueil propose un projet d'exemple pour faire le tour du logiciel.
