@@ -1,4 +1,5 @@
 //! Format de compilation : la maquette d'un livre, indépendante du projet. JSON, partagé entre projets.
+use super::parure;
 use crate::{atomique, erreur::{err, Res}};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs, path::Path};
@@ -86,7 +87,82 @@ impl Default for AspectTitre {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AspectCorps { /// Zéro : la taille du texte.
-    pub taille: f32, pub italique: bool, pub aligne: Option<Aligne> }
+    pub taille: f32, pub italique: bool, pub aligne: Option<Aligne>,
+    #[serde(skip_serializing_if = "est_vide")] pub gras: bool,
+    /// Retrait des deux côtés, en millimètres.
+    #[serde(skip_serializing_if = "est_vide")] pub retrait: f32 }
+fn est_vide<T: Default + PartialEq>(v: &T) -> bool { *v == T::default() }
+
+// ——— Ouverture d'une section ———
+/// Allure d'une seule ligne de l'ouverture : le numéro, le titre, ou ce qui le suit. Absente, elle suit `AspectTitre`. Points ; `ecart` en centièmes de cadratin.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Element { /// Vide : la police des titres.
+    pub police: String,
+    pub taille: f32,
+    pub gras: bool,
+    pub italique: bool,
+    pub casse: Casse,
+    pub ecart: f32,
+    pub aligne: Aligne,
+    /// « #rrggbb » ; vide : la couleur du texte.
+    pub couleur: String, /// Espace au-dessous, avant la ligne suivante de l'ouverture.
+    pub apres: f32 }
+impl Default for Element { fn default() -> Self { Element::depuis(&AspectTitre::default(), Casse::Normale) } }
+impl Element {
+    pub fn depuis(a: &AspectTitre, casse: Casse) -> Self {
+        Element {
+            police: String::new(),
+            taille: a.taille,
+            gras: a.gras,
+            italique: a.italique,
+            casse,
+            ecart: 0.0,
+            aligne: a.aligne,
+            couleur: String::new(),
+            apres: 0.0
+        }
+    }
+}
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum PlaceOrnement { /// Au-dessus de tout, puis sous le numéro, puis sous le titre.
+    #[default] Haut, Numero, Titre }
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Ornement { /// Un dessin de `parure`, ou « image:clé ».
+    pub dessin: String, pub place: PlaceOrnement, /// Pour cent de sa taille ordinaire.
+    pub taille: f32, pub aligne: Aligne, pub couleur: String, pub apres: f32 }
+impl Default for Ornement {
+    fn default() -> Self {
+        Ornement {
+            dessin: "fleuron".into(),
+            place: PlaceOrnement::Haut,
+            taille: 100.0,
+            aligne: Aligne::Centre,
+            couleur: String::new(),
+            apres: 12.0
+        }
+    }
+}
+/// Un trait au-dessus ou au-dessous de l'ouverture. Longueur en pour cent de la ligne ; le reste en points.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Filet { pub longueur: f32, pub epaisseur: f32, /// Entre le trait et l'ouverture.
+    pub espace: f32, pub couleur: String }
+impl Default for Filet {
+    fn default() -> Self { Filet { longueur: 100.0, epaisseur: 0.5, espace: 10.0, couleur: String::new() } }
+}
+/// Allure des séparateurs de scène. `espace` : en lignes, au-dessus et au-dessous.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Coupure { pub taille: f32, pub espace: f32, /// Le paragraphe qui suit commence au bord. Absent : selon la mise en page.
+    #[serde(skip_serializing_if = "Option::is_none")] pub sans_retrait: Option<bool>,
+    /// Une ligne vide tapée dans le texte devient le même signe.
+    pub lignes_vides: bool }
+impl Default for Coupure {
+    fn default() -> Self { Coupure { taille: 100.0, espace: 0.5, sans_retrait: None, lignes_vides: false } }
+}
 
 /// Ce que devient un type de section dans le livre.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -104,6 +180,20 @@ pub struct MiseEnPage {
     pub reprise: bool,
     /// Entre deux sections de suite, sans titre ni saut de page.
     pub entre: Entre, pub separateur: String,
+    /// Dessin mis à la place de `separateur`, qui reste pour les sorties en texte.
+    #[serde(skip_serializing_if = "est_vide")] pub dessin: String,
+    #[serde(skip_serializing_if = "Option::is_none")] pub numero: Option<Element>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub intitule: Option<Element>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub suite: Option<Element>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub ornement: Option<Ornement>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub filet_haut: Option<Filet>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub filet_bas: Option<Filet>,
+    /// Hauteur de la première lettre, en lignes ; zéro : une lettre ordinaire.
+    #[serde(skip_serializing_if = "est_vide")] pub lettrine: u8,
+    /// Mise en page dont celle-ci est partie, par son identifiant.
+    #[serde(skip_serializing_if = "est_vide")] pub modele: String,
+    /// Son ouverture ne suit pas celle des autres mises en page du même rang.
+    #[serde(skip_serializing_if = "est_vide")] pub a_part: bool,
 }
 impl Default for MiseEnPage { fn default() -> Self { MiseEnPage { id: String::new(), nom: String::new(), titre: false, metadonnees: false, synopsis: false, notes: false, texte: true, prefixe: String::new(), suffixe: String::new(), casse: Casse::Normale, niveau: 0,
     aspect: AspectTitre::default(),
@@ -114,24 +204,84 @@ impl Default for MiseEnPage { fn default() -> Self { MiseEnPage { id: String::ne
     alinea_premier: true,
     reprise: false,
     entre: Entre::Blanc,
-    separateur: "* * *".into() } } }
+    separateur: "* * *".into(),
+    dessin: String::new(),
+    numero: None,
+    intitule: None,
+    suite: None,
+    ornement: None,
+    filet_haut: None,
+    filet_bas: None,
+    lettrine: 0,
+    modele: String::new(),
+    a_part: false } } }
 impl MiseEnPage {
     pub fn a_un_titre(&self) -> bool {
         self.titre || !self.prefixe.trim().is_empty() || !self.suffixe.trim().is_empty()
+    }
+    /// Une ligne ou un dessin a sa propre allure : le titre n'est plus d'un seul tenant.
+    pub fn est_travaillee(&self) -> bool {
+        self.numero.is_some() || self.intitule.is_some() || self.suite.is_some() || self.est_ornee()
+    }
+    /// Quelque chose à dessiner au-dessus du texte, même sans une ligne de titre.
+    pub fn est_ornee(&self) -> bool {
+        self.ornement.is_some() || self.filet_haut.is_some() || self.filet_bas.is_some()
     }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 #[serde(rename_all = "camelCase", default)]
+pub struct Bande { /// Vide : la police du texte.
+    pub police: String,
+    pub taille: f32,
+    pub gras: bool,
+    pub italique: bool,
+    pub casse: Casse,
+    /// Entre la bande et le texte.
+    pub filet: bool, /// Distance du texte, en millimètres ; zéro : deux cinquièmes de la marge.
+    pub distance: f32 }
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct Entetes { /// Gauche, centre, droite. En vis-à-vis : pages impaires.
     pub tete: [String; 3], pub pied: [String; 3], pub tete_paire: [String; 3], pub pied_paire: [String; 3],
     /// Pas d'en-tête sur la première page d'une section qui saute une page.
-    pub debut_sans_tete: bool, pub liminaires: Folios, pub taille: f32 }
+    pub debut_sans_tete: bool, pub liminaires: Folios, pub taille: f32,
+    /// Allure de chaque bande ; absente : la police du texte, à la taille ci-dessus.
+    #[serde(skip_serializing_if = "Option::is_none")] pub haut: Option<Bande>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub bas: Option<Bande>,
+    #[serde(skip_serializing_if = "est_vide")] pub debut_sans_pied: bool,
+    /// Les pages laissées blanches avant un chapitre portent aussi leurs bandes.
+    #[serde(skip_serializing_if = "est_vide")] pub sur_blanches: bool }
+impl Entetes {
+    /// Ce que porte une page de gauche ou de droite. Une page de gauche jamais réglée reprend celle de droite ; une seule espace dit qu'elle reste vide.
+    pub fn places(&self, haut: bool, gauche: bool) -> [String; 3] {
+        let (droite, paire) = if haut { (&self.tete, &self.tete_paire) } else { (&self.pied, &self.pied_paire) };
+        let v = if gauche && paire.iter().any(|x| !x.is_empty()) { paire } else { droite };
+        v.clone().map(|x| if x.trim().is_empty() { String::new() } else { x })
+    }
+    pub fn bande(&self, haut: bool) -> Bande {
+        (if haut { &self.haut } else { &self.bas }).clone()
+            .unwrap_or_else(|| Bande { taille: self.taille, ..Default::default() })
+    }
+}
+/// Ce qui ne vaut que pour un livre numérique.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Ouvre { /// Le premier chapitre, la première page après la couverture, ou la couverture.
+    #[default] Chapitre, Debut, Couverture }
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Numerique { /// Les fichiers des polices voyagent dans le livre.
+    pub polices: bool, /// Feuille de style ajoutée après la nôtre.
+    pub css: String, pub ouvre: Ouvre }
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
-pub struct Table { pub active: bool, pub titre: String, pub niveaux: u8, pub fin: bool }
+pub struct Table { pub active: bool, pub titre: String, pub niveaux: u8, pub fin: bool, /// Le premier rang en gras.
+    #[serde(skip_serializing_if = "est_vide")] pub gras: bool }
 impl Default for Table {
-    fn default() -> Self { Table { active: false, titre: "Table des matières".into(), niveaux: 3, fin: false } }
+    fn default() -> Self {
+        Table { active: false, titre: "Table des matières".into(), niveaux: 3, fin: false, gras: false }
+    }
 }
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 #[serde(rename_all = "camelCase", default)]
@@ -158,7 +308,13 @@ pub struct Format {
     pub notes: PlaceNotes,
     pub table: Table,
     pub remplacements: Vec<Remplacement>, /// Séparateur de scène posé dans le texte.
-    pub separateur: String, /// Mention après la dernière ligne du livre.
+    pub separateur: String, /// Dessin mis à sa place.
+    #[serde(skip_serializing_if = "est_vide")] pub dessin: String,
+    #[serde(skip_serializing_if = "est_vide")] pub coupure: Coupure,
+    #[serde(skip_serializing_if = "est_vide")] pub numerique: Numerique,
+    /// Images dont le format se sert, en « data: » : il voyage avec elles.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")] pub images: BTreeMap<String, String>,
+    /// Mention après la dernière ligne du livre.
     pub fin: String,
     /// Styles redéfinis dans ce format seulement : identifiant d'un style de Catulla, ou nom en minuscules d'un style du projet.
     pub styles: BTreeMap<String, Allure>,
@@ -237,6 +393,18 @@ impl Format {
         if t.police.trim().is_empty() { t.police = "Times New Roman".into() }
         if self.entetes.taille == 0.0 { self.entetes.taille = (self.texte.corps * 0.85 * 2.0).round() / 2.0 }
         b(&mut self.entetes.taille, 5.0, 24.0, 10.0);
+        for x in [&mut self.entetes.haut, &mut self.entetes.bas].into_iter().flatten() {
+            if x.taille == 0.0 { x.taille = self.entetes.taille }
+            b(&mut x.taille, 5.0, 24.0, 10.0);
+            b(&mut x.distance, 0.0, 60.0, 0.0)
+        }
+        self.images.retain(|k, v| parure::cle_sure(k) && parure::donnees(v).is_some());
+        let images: Vec<String> = self.images.keys().cloned().collect();
+        let dessin = |d: &mut String| if !parure::connu(d, &images) { d.clear() };
+        dessin(&mut self.dessin);
+        b(&mut self.coupure.taille, 30.0, 500.0, 100.0);
+        b(&mut self.coupure.espace, 0.0, 8.0, 0.5);
+        self.numerique.css.truncate(self.numerique.css.char_indices().nth(40_000).map_or(usize::MAX, |x| x.0));
         self.table.niveaux = self.table.niveaux.clamp(1, 6);
         self.version = VERSION;
         self.styles = self.styles.into_iter()
@@ -255,7 +423,37 @@ impl Format {
             b(&mut m.aspect.avant, 0.0, 400.0, 0.0);
             b(&mut m.aspect.apres, 0.0, 400.0, 0.0);
             if m.corps.taille != 0.0 { b(&mut m.corps.taille, 5.0, 48.0, 0.0) }
+            b(&mut m.corps.retrait, 0.0, l * 0.3, 0.0);
+            m.lettrine = if m.lettrine < 2 { 0 } else { m.lettrine.min(6) };
+            dessin(&mut m.dessin);
+            for e in [&mut m.numero, &mut m.intitule, &mut m.suite].into_iter().flatten() {
+                b(&mut e.taille, 5.0, 144.0, 14.0);
+                b(&mut e.ecart, -10.0, 100.0, 0.0);
+                b(&mut e.apres, 0.0, 200.0, 0.0);
+                parure::couleur_sure(&mut e.couleur)
+            }
+            for x in [&mut m.filet_haut, &mut m.filet_bas].into_iter().flatten() {
+                b(&mut x.longueur, 3.0, 100.0, 100.0);
+                b(&mut x.epaisseur, 0.25, 8.0, 0.5);
+                b(&mut x.espace, 0.0, 100.0, 10.0);
+                parure::couleur_sure(&mut x.couleur)
+            }
+            if let Some(o) = &mut m.ornement {
+                b(&mut o.taille, 30.0, 500.0, 100.0);
+                b(&mut o.apres, 0.0, 200.0, 12.0);
+                parure::couleur_sure(&mut o.couleur);
+                dessin(&mut o.dessin)
+            }
+            if m.ornement.as_ref().is_some_and(|o| o.dessin.is_empty()) { m.ornement = None }
         }
+        // Une image que plus rien ne montre ne voyage pas avec le format.
+        let vues: std::collections::HashSet<String> = self.mises_en_page.iter()
+            .flat_map(|m| [Some(&m.dessin), m.ornement.as_ref().map(|o| &o.dessin)])
+            .flatten()
+            .chain([&self.dessin])
+            .filter_map(|d| parure::image(d).map(str::to_string))
+            .collect();
+        self.images.retain(|k, _| vues.contains(k));
         self
     }
 }
@@ -412,7 +610,8 @@ pub fn integres() -> Vec<Format> {
         pied_paire: t3("", "{page}", ""),
         debut_sans_tete: true,
         liminaires: Folios::Sans,
-        taille: 9.0
+        taille: 9.0,
+        ..Default::default()
     };
     v.push(f);
     let mut f = commun("numerique", "Livre numérique");

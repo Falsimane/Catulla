@@ -93,6 +93,8 @@ fn main() {
         livre::format_importer,
         livre::format_exporter,
         livre::compiler_apercu,
+        livre::compiler_pages,
+        livre::ornement_lire,
         livre::compiler,
         livre::ouvrir_compile,
         projet::lire_preferences,

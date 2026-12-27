@@ -267,12 +267,12 @@ fn regle(f: &mut Format, id: &str, r: impl FnOnce(&mut MiseEnPage)) {
     let l = e.livre(&nus(), &f);
     let p = l.parties.iter().find(|p| p.titre.contains("UnA")).unwrap();
     let s: Vec<String> = p.blocs[1..].iter().map(|b| match b {
-        Bloc::Separateur(t) => format!("|{t}|"),
-        Bloc::Para { spans, .. } => brut(spans, false),
+        Bloc::Separateur(t) => format!("|{}|", t.texte()),
+        Bloc::Para(q) => brut(&q.spans, false),
         _ => "?".into()
     }).collect();
     assert_eq!(s, ["— Bien, dit-il enfin.", "|* * *|", "Suite.", "||", "Encore.", "|* * *|", "Après."]);
-    let Bloc::Para { spans, premier, .. } = &p.blocs[1] else { panic!() };
+    let Bloc::Para(Para { spans, premier, .. }) = &p.blocs[1] else { panic!() };
     assert!(premier);
     assert_eq!(
         spans.iter().map(|s| if let Span::Texte {
@@ -515,7 +515,7 @@ fn regle(f: &mut Format, id: &str, r: impl FnOnce(&mut MiseEnPage)) {
     regle(&mut f, "chapitre", |m| { m.prefixe = "{n}. ".into(); m.casse = Casse::Majuscules });
     assert_eq!(un(&f), "1. UNA");
     let h = |f: &Format| epub::html(&e.livre(&Demande { sortie: Sortie::Epub, ..nus() }, f));
-    let c = |f: &Format| epub::css(&e.livre(&Demande { sortie: Sortie::Epub, ..nus() }, f));
+    let c = |f: &Format| epub::css(&e.livre(&Demande { sortie: Sortie::Epub, ..nus() }, f), false);
     let (h1, c1) = (h(&f), c(&f));
     assert!(h1.contains("Un <em>roi</em> las.") || h1.contains("Un <i>roi</i> las."), "{h1}");
     regle(&mut f, "chapitre", |m| {

@@ -34,24 +34,108 @@ pub enum Span { Texte {
     Note(usize, Vec<Span>),
     /// Borne d'un commentaire à exporter (DOCX, ODT) : son numéro, et si le passage commence ou finit.
     Commentaire(usize, bool) }
-impl Span { pub fn texte(t: impl Into<String>) -> Self { Span::Texte { t: t.into(), m: 0, lien: None, langue: None } } }
+impl Span {
+    pub fn texte(t: impl Into<String>) -> Self { Span::Texte { t: t.into(), m: 0, lien: None, langue: None } }
+    pub fn mots(&self) -> usize {
+        match self {
+            Span::Texte { t, .. } => t.split_whitespace().count(),
+            Span::Note(_, n) => n.iter().map(Span::mots).sum(),
+            _ => 0
+        }
+    }
+}
+/// Ce qu'est une ligne de l'ouverture : chacune peut avoir son allure.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)] pub enum Role { Numero, Titre, Suite }
+#[derive(Clone, Debug, PartialEq)] pub struct Ligne { pub role: Role, pub t: String }
 #[derive(Clone, Debug, PartialEq)]
-pub struct Titre { pub niveau: u8, pub lignes: Vec<String>, pub mep: usize, pub ancre: String, pub blancs: u8 }
-impl Titre { /// Sur une ligne, pour les tables, les en-têtes et Markdown.
-    pub fn ligne(&self) -> String { self.lignes.join(" – ") } }
+pub struct Titre { pub niveau: u8, pub lignes: Vec<Ligne>, pub mep: usize, pub ancre: String, pub blancs: u8 }
+impl Titre {
+    pub fn textes(&self) -> impl Iterator<Item = &str> { self.lignes.iter().map(|l| l.t.as_str()) }
+    /// Sur une ligne, pour les tables, les en-têtes et Markdown.
+    pub fn ligne(&self) -> String { self.textes().collect::<Vec<_>>().join(" – ") }
+}
+/// Ce qui sépare deux scènes. Un dessin garde de quoi s'écrire dans une sortie en texte.
+#[derive(Clone, Debug, PartialEq)] pub enum Signe { Blanc, Texte(String), Dessin { nom: String, repli: String } }
+impl Signe {
+    fn nouveau(dessin: &str, texte: String) -> Self {
+        if !dessin.is_empty() {
+            Signe::Dessin { nom: dessin.into(), repli: if texte.trim().is_empty() { "* * *".into() } else { texte } }
+        } else if texte.is_empty() {
+            Signe::Blanc
+        } else {
+            Signe::Texte(texte)
+        }
+    }
+    /// Vide : une ligne blanche.
+    pub fn texte(&self) -> &str {
+        match self { Signe::Blanc => "", Signe::Texte(t) | Signe::Dessin { repli: t, .. } => t }
+    }
+}
 #[derive(Clone, Debug, PartialEq)]
 pub enum Bloc {
     Titre(Titre),
-    /// `tete` et `queue` : premier et dernier d'une suite de même style.
-    Para { style: &'static str, mep: usize, spans: Vec<Span>, premier: bool, tete: bool, queue: bool },
-    /// Vide : une ligne blanche.
-    Separateur(String),
+    Para(Para),
+    Separateur(Signe),
     Table,
 }
+/// `tete` et `queue` : premier et dernier d'une suite de même style. `nu` : sans retrait de première ligne. `lettrine` : hauteur de la première lettre, en lignes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Para {
+    pub style: &'static str,
+    pub mep: usize,
+    pub spans: Vec<Span>,
+    pub premier: bool,
+    pub tete: bool,
+    pub queue: bool,
+    pub nu: bool,
+    pub lettrine: u8
+}
+impl Para {
+    /// Un paragraphe seul de son style, étranger à toute mise en page.
+    pub fn seul(style: &'static str, t: impl Into<String>) -> Self {
+        Para {
+            style,
+            mep: usize::MAX,
+            spans: vec![Span::texte(t)],
+            premier: true,
+            tete: true,
+            queue: true,
+            nu: false,
+            lettrine: 0
+        }
+    }
+}
+/// La première lettre, avec le guillemet qui l'ouvre, ses accents de mise en forme, et le reste du paragraphe. Un tiret de dialogue n'en a pas.
+pub fn initiale(v: &[Span]) -> Option<(String, u16, Vec<Span>)> {
+    let i = v.iter().position(|s| !matches!(s, Span::Commentaire(..)))?;
+    let Span::Texte { t, m, lien: None, langue } = &v[i] else { return None };
+    if m & (CODE | EXPOSANT | INDICE) != 0 { return None }
+    let ouvrant = |c: char| matches!(c, '«' | '“' | '‘' | '"' | '(' | '[');
+    let mut fin = 0;
+    for c in t.chars() {
+        if ouvrant(c) || fin > 0 && c.is_whitespace() { fin += c.len_utf8() } else { break }
+    }
+    let c = t[fin..].chars().next().filter(|c| c.is_alphanumeric())?;
+    fin += c.len_utf8();
+    // Les accents écrits à part restent avec leur lettre.
+    fin += t[fin..].chars().take_while(|c| matches!(*c as u32, 0x300..=0x36f)).map(char::len_utf8).sum::<usize>();
+    let mut r = v.to_vec();
+    r[i] = Span::Texte { t: t[fin..].into(), m: *m, lien: None, langue: langue.clone() };
+    Some((t[..fin].into(), m & (ITALIQUE | GRAS), souder(r)))
+}
+/// Ce qui ouvre une lettrine, et la lettre : un guillemet garde la taille du texte, posé sur la première ligne.
+pub fn ouvrant(i: &str) -> (&str, &str) { i.split_at(i.find(char::is_alphanumeric).unwrap_or(0)) }
 #[derive(Clone, Copy, Debug, PartialEq)] pub enum Zone { Liminaire, Corps, Finale }
 /// Suite de blocs qui commence sur une nouvelle page (ou au début du livre).
 #[derive(Clone, Debug)]
-pub struct Partie { pub zone: Zone, pub saut: Saut, pub titre: String, pub blocs: Vec<Bloc>, pub page_de_titre: bool }
+pub struct Partie { pub zone: Zone, pub saut: Saut, pub titre: String, pub blocs: Vec<Bloc>, pub page_de_titre: bool, /// Documents qui s'y trouvent, dans l'ordre, et le bloc où chacun commence.
+    pub docs: Vec<(Uuid, usize)> }
+impl Partie {
+    /// Les documents qui commencent à ce bloc, pour l'aperçu.
+    pub fn commence(&self, bloc: usize) -> String {
+        self.docs.iter().filter(|d| d.1 == bloc).map(|d| d.0.to_string()).collect::<Vec<_>>().join("+")
+    }
+}
 #[derive(Clone, Debug, Default)]
 pub struct Meta {
     pub titre: String,
@@ -71,12 +155,26 @@ pub struct Meta {
 pub struct Image { pub ext: String, pub octets: Vec<u8> }
 #[derive(Clone)]
 pub struct Livre { pub meta: Meta, pub format: Format, pub parties: Vec<Partie>, pub notes: PlaceNotes, pub couverture: Option<Image>, pub faits: Faits, pub alertes: Vec<Alerte>, pub sections: usize, /// Texte et date des commentaires demandés, dans l'ordre de leurs numéros.
-    pub commentaires: Vec<(String, i64)> }
+    pub commentaires: Vec<(String, i64)>,
+    /// Quand seule une partie du livre se montre : où elle se trouve, et tous les titres.
+    pub extrait: Option<Extrait> }
+#[derive(Clone, Default)]
+pub struct Extrait { /// Page où commence l'extrait, puis page où recommence le compte ; zéro : inconnue.
+    pub page: usize, pub corps: usize, /// L'extrait va jusqu'à la fin du livre.
+    pub finit: bool, /// Tous les titres du livre, avec leur folio s'il est connu.
+    pub titres: Vec<(Titre, String)> }
 impl Livre {
+    /// Les titres de la table. Un extrait montre la table entière.
     pub fn titres(&self) -> impl Iterator<Item = &Titre> {
+        let tous = self.extrait.as_ref().map(|e| e.titres.as_slice()).unwrap_or_default();
+        let dedans = self.dedans().filter(|_| self.extrait.is_none());
+        tous.iter().map(|t| &t.0).chain(dedans)
+    }
+    /// Les titres des parties présentes.
+    pub fn dedans(&self) -> impl Iterator<Item = &Titre> {
         let n = self.format.table.niveaux;
         self.parties.iter().flat_map(|p| &p.blocs).filter_map(move |b| match b {
-            Bloc::Titre(t) if t.niveau > 0 && t.niveau <= n => Some(t),
+            Bloc::Titre(t) if t.niveau > 0 && t.niveau <= n && !t.lignes.is_empty() => Some(t),
             _ => None
         })
     }
@@ -345,9 +443,15 @@ fn premiers_mots(v: Vec<Span>, n: u8) -> Vec<Span> {
     } s => r.push(s) } } souder(r)
 }
 
-struct Assemble { parties: Vec<Partie>, /// Du texte de section attend, dans la partie en cours, un éventuel séparateur.
-    texte_avant: bool, attente: Option<String>, premier: bool }
-impl Assemble {
+/// Ce qui précède un paragraphe qui commence quelque chose.
+#[derive(Clone, Copy, PartialEq)] enum Debut { Page, Ouverture(usize), Coupure }
+struct Assemble<'a> { f: &'a Format, parties: Vec<Partie>, /// Du texte de section attend, dans la partie en cours, un éventuel séparateur.
+    texte_avant: bool,
+    attente: Option<Signe>,
+    premier: Option<Debut>,
+    /// Mise en page dont la première lettre et les premiers mots attendent leur texte ; `usize::MAX` : la sienne.
+    lettre: Option<usize> }
+impl Assemble<'_> {
     fn pousser(&mut self, b: Bloc) {
         if self.parties.is_empty() {
             self.parties.push(Partie {
@@ -355,7 +459,8 @@ impl Assemble {
                 saut: Saut::Aucun,
                 titre: String::new(),
                 blocs: vec![],
-                page_de_titre: false
+                page_de_titre: false,
+                docs: vec![]
             })
         }
         self.parties.last_mut().unwrap().blocs.push(b)
@@ -363,20 +468,46 @@ impl Assemble {
     fn para(&mut self, style: &'static str, mep: usize, spans: Vec<Span>) {
         // Un séparateur n'est posé qu'entre deux textes : jamais en tête ni en fin de chapitre, jamais deux de suite.
         if let Some(s) = self.attente.take() {
-            if self.texte_avant { self.pousser(Bloc::Separateur(s)); self.premier = true }
+            if self.texte_avant { self.pousser(Bloc::Separateur(s)); self.premier = Some(Debut::Coupure) }
         }
-        let premier = std::mem::take(&mut self.premier);
-        self.pousser(Bloc::Para { style, mep, spans, premier, tete: true, queue: true });
+        let premier = self.premier.take();
+        let (mut spans, mut lettrine, mut nu) = (spans, 0, false);
+        if style == "corps" {
+            let l = &self.f.mises_en_page;
+            if let Some(o) = self.lettre.take() {
+                if let Some(m) = l.get(o) { if m.premiers_mots > 0 { spans = premiers_mots(spans, m.premiers_mots) } }
+                lettrine = l.get(if o == usize::MAX { mep } else { o }).map_or(0, |m| m.lettrine);
+                if initiale(&spans).is_none() { lettrine = 0 }
+            }
+            let au_bord = |i: usize| l.get(i).is_some_and(|m| !m.alinea_premier);
+            nu = lettrine > 0 || match premier {
+                None => false,
+                Some(Debut::Page) => au_bord(mep),
+                Some(Debut::Ouverture(o)) => au_bord(mep) || au_bord(o),
+                Some(Debut::Coupure) => self.f.coupure.sans_retrait.unwrap_or_else(|| au_bord(mep))
+            };
+        }
+        self.pousser(Bloc::Para(Para {
+            style,
+            mep,
+            spans,
+            premier: premier.is_some(),
+            tete: true,
+            queue: true,
+            nu,
+            lettrine
+        }));
         self.texte_avant = true;
     }
-    fn separer(&mut self, s: &str) {
-        match &self.attente { Some(a) if !a.is_empty() => {} _ => self.attente = Some(s.into()) }
+    fn separer(&mut self, s: Signe) {
+        match &self.attente { Some(a) if *a != Signe::Blanc => {} _ => self.attente = Some(s) }
     }
     fn partie(&mut self, zone: Zone, saut: Saut, titre: String) {
-        self.parties.push(Partie { zone, saut, titre, blocs: vec![], page_de_titre: false });
+        self.parties.push(Partie { zone, saut, titre, blocs: vec![], page_de_titre: false, docs: vec![] });
         self.texte_avant = false;
         self.attente = None;
-        self.premier = true
+        self.premier = Some(Debut::Page);
+        self.lettre = Some(usize::MAX)
     }
 }
 
@@ -424,7 +555,14 @@ pub fn assembler(source: &Source, d: &Demande, f: &Format) -> Livre {
     if meta.auteur.is_empty() { c.alerte("sans_auteur", "") }
     if !corps.iter().any(|s| s.emis) { c.alerte("livre_vide", "") }
     // ——— Assemblage ———
-    let mut a = Assemble { parties: vec![], texte_avant: false, attente: None, premier: true };
+    let mut a = Assemble {
+        f,
+        parties: vec![],
+        texte_avant: false,
+        attente: None,
+        premier: Some(Debut::Page),
+        lettre: Some(usize::MAX)
+    };
     let mut comptes = Compteurs::default();
     if !d.options.sans_page_de_titre && f.page_de_titre != PageTitre::Aucune && d.contenu.entier() {
         page_de_titre(&mut a, &mut c, f.page_de_titre, &meta, &r.coordonnees)
@@ -436,7 +574,7 @@ pub fn assembler(source: &Source, d: &Demande, f: &Format) -> Livre {
     for s in &corps { section(&mut a, &mut c, s, Zone::Corps, &mut comptes, premiere); if s.emis { premiere = false } }
     if !f.fin.trim().is_empty() && d.contenu.entier() {
         let t = c.remplir(&f.fin, None, None);
-        a.attente = Some(String::new());
+        a.attente = Some(Signe::Blanc);
         a.para("centre", usize::MAX, vec![Span::texte(t)])
     }
     let mut premiere = true;
@@ -445,16 +583,12 @@ pub fn assembler(source: &Source, d: &Demande, f: &Format) -> Livre {
     a.parties.retain(|p| !p.blocs.is_empty());
     for p in &mut a.parties {
         let st: Vec<Option<&'static str>> = p.blocs.iter()
-            .map(|b| if let Bloc::Para { style, .. } = b { Some(*style) } else { None })
+            .map(|b| if let Bloc::Para(q) = b { Some(q.style) } else { None })
             .collect();
         for (i, b) in p.blocs.iter_mut().enumerate() {
-            if let Bloc::Para {
-                tete,
-                queue,
-                ..
-            } = b {
-                *tete = i == 0 || st[i - 1] != st[i];
-                *queue = st.get(i + 1) != Some(&st[i])
+            if let Bloc::Para(q) = b {
+                q.tete = i == 0 || st[i - 1] != st[i];
+                q.queue = st.get(i + 1) != Some(&st[i])
             }
         }
     }
@@ -489,7 +623,8 @@ pub fn assembler(source: &Source, d: &Demande, f: &Format) -> Livre {
         faits: c.faits,
         alertes: c.alertes,
         sections,
-        commentaires: c.commentaires
+        commentaires: c.commentaires,
+        extrait: None
     };
     if d.options.guillemets_droits { droits(&mut l) } l
 }
@@ -511,10 +646,10 @@ fn droits(l: &mut Livre) {
         mot(&mut p.titre);
         for b in &mut p.blocs {
             match b {
-                Bloc::Titre(t) => t.lignes.iter_mut().for_each(mot),
-                Bloc::Para { spans, .. } => va(spans, &r),
-                Bloc::Separateur(t) => mot(t),
-                Bloc::Table => {}
+                Bloc::Titre(t) => t.lignes.iter_mut().for_each(|l| mot(&mut l.t)),
+                Bloc::Para(q) => va(&mut q.spans, &r),
+                Bloc::Separateur(Signe::Texte(t)) => mot(t),
+                Bloc::Separateur(_) | Bloc::Table => {}
             }
         }
     }
@@ -671,6 +806,16 @@ impl<'a> Ctx<'a> {
 }
 
 fn section(a: &mut Assemble, c: &mut Ctx, s: &Section, zone: Zone, comptes: &mut Compteurs, premiere: bool) {
+    let avant = (a.parties.len(), a.parties.last().map_or(0, |p| p.blocs.len()));
+    poser_section(a, c, s, zone, comptes, premiere);
+    let neuve = a.parties.len() != avant.0;
+    if let Some(p) = a.parties.last_mut().filter(|_| s.emis) {
+        let k = if neuve { 0 } else { avant.1 };
+        // Ce qui sépare deux scènes n'est ni à l'une ni à l'autre.
+        p.docs.push((s.doc.id, k + usize::from(matches!(p.blocs.get(k), Some(Bloc::Separateur(_))))))
+    }
+}
+fn poser_section(a: &mut Assemble, c: &mut Ctx, s: &Section, zone: Zone, comptes: &mut Compteurs, premiere: bool) {
     let id = c.mep_de(&s.type_); let f = c.f;
     let i = match &id { Some(i) => f.mises_en_page.iter().position(|m| m.id == *i).unwrap(), None => usize::MAX };
     let nu = MiseEnPage::default();
@@ -681,15 +826,22 @@ fn section(a: &mut Assemble, c: &mut Ctx, s: &Section, zone: Zone, comptes: &mut
     }
     let numero = comptes.suivant(m); if !s.emis { return }
     // ——— Titre ———
-    let mut lignes: Vec<String> = vec![];
+    let mut lignes: Vec<Ligne> = vec![];
     if m.a_un_titre() {
         let t = if m.titre { s.doc.titre.trim() } else { "" };
         let (pre, suf) = (c.remplir(&m.prefixe, Some(s), numero), c.remplir(&m.suffixe, Some(s), numero));
         // Un préfixe qui finit par un saut de ligne ne laisse pas de ligne vide devant un titre absent.
-        lignes = format!("{pre}{t}{suf}").split('\n')
-            .map(|l| casse(l.trim(), m.casse))
-            .filter(|l| !l.is_empty())
-            .collect();
+        let (a, z) = (pre.len(), pre.len() + t.len());
+        // Un numéro placé sous le titre reste un numéro.
+        let dessous = if m.suffixe.contains("{n") && !m.prefixe.contains("{n") { Role::Numero } else { Role::Suite };
+        let mut p = 0;
+        for l in format!("{pre}{t}{suf}").split('\n') {
+            let (d, fin) = (p, p + l.len());
+            p = fin + 1;
+            if l.trim().is_empty() { continue }
+            let role = if d < z && fin > a && z > a { Role::Titre } else if d < a { Role::Numero } else { dessous };
+            lignes.push(Ligne { role, t: casse(l.trim(), aspect::element(m, role).casse) })
+        }
         if m.titre && t.is_empty() && lignes.is_empty() {
             c.alerte("titre_vide", &s.doc.corps().trim().chars().take(40).collect::<String>())
         }
@@ -718,17 +870,21 @@ fn section(a: &mut Assemble, c: &mut Ctx, s: &Section, zone: Zone, comptes: &mut
             if titre.lignes.is_empty() { s.doc.titre.trim().into() } else { titre.ligne() }
         )
     }
-    if !titre.lignes.is_empty() || (nouvelle && titre.blancs > 0) {
+    if !titre.lignes.is_empty() || m.est_ornee() || (nouvelle && titre.blancs > 0) {
         a.attente = None;
         a.texte_avant = false;
-        a.premier = true;
+        a.premier = Some(Debut::Ouverture(i));
+        a.lettre = Some(i);
         a.pousser(Bloc::Titre(titre))
     }
     else if a.texte_avant {
         match m.entre {
             Entre::Rien => {}
-            Entre::Blanc => a.separer(""),
-            Entre::Texte => { let t = c.remplir(&m.separateur, Some(s), numero); a.separer(&t) }
+            Entre::Blanc => a.separer(Signe::Blanc),
+            Entre::Texte => {
+                let t = c.remplir(&m.separateur, Some(s), numero);
+                a.separer(Signe::nouveau(&m.dessin, t))
+            }
         }
     }
     // ——— Contenu ———
@@ -754,8 +910,12 @@ fn section(a: &mut Assemble, c: &mut Ctx, s: &Section, zone: Zone, comptes: &mut
     if notes { for b in c.blocs(&s.doc.notes, s) { if let Some((_, v)) = b { a.para("notes", i, v) } } }
     let mut debut = true;
     for b in contenu { match b {
-        None => { let t = f.separateur.clone(); a.separer(&t) }
-        Some((_, v)) if v.is_empty() => a.separer(""),
+        None => a.separer(Signe::nouveau(&f.dessin, f.separateur.clone())),
+        Some((_, v)) if v.is_empty() => a.separer(if f.coupure.lignes_vides {
+            Signe::nouveau(&f.dessin, f.separateur.clone())
+        } else {
+            Signe::Blanc
+        }),
         Some((st, mut v)) => {
             if debut && m.premiers_mots > 0 && st == "corps" { v = premiers_mots(v, m.premiers_mots) }
             debut = false;
@@ -813,14 +973,7 @@ fn page_de_titre(a: &mut Assemble, c: &mut Ctx, g: PageTitre, m: &Meta, coordonn
     let p = |a: &mut Assemble,
     st: &'static str,
     t: &str| for l in t.split('\n').map(str::trim).filter(|l| !l.is_empty()) {
-        a.pousser(Bloc::Para {
-            style: st,
-            mep: usize::MAX,
-            spans: vec![Span::texte(l)],
-            premier: true,
-            tete: true,
-            queue: true
-        })
+        a.pousser(Bloc::Para(Para::seul(st, l)))
     };
     match g {
         PageTitre::Manuscrit => {

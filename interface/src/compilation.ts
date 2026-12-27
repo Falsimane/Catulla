@@ -13,6 +13,39 @@ export interface Remplacement {
   motEntier: boolean;
   regex: boolean
 }
+export type Casse = 'normale' | 'majuscules' | 'petitesCapitales';
+/** Allure d'une ligne de l'ouverture. Points ; `ecart` : centièmes de cadratin ; police et couleur vides : comme les autres. */
+export interface Element {
+  police: string;
+  taille: number;
+  gras: boolean;
+  italique: boolean;
+  casse: Casse;
+  ecart: number;
+  aligne: Aligne;
+  couleur: string;
+  apres: number
+}
+/** `dessin` : un ornement de Catulla, ou « image:clé » (`Format.images`). */
+export interface Ornement {
+  dessin: string;
+  place: 'haut' | 'numero' | 'titre';
+  taille: number;
+  aligne: Aligne;
+  couleur: string;
+  apres: number
+}
+export interface Filet { longueur: number; epaisseur: number; espace: number; couleur: string }
+export interface Bande {
+  police: string;
+  taille: number;
+  gras: boolean;
+  italique: boolean;
+  casse: Casse;
+  filet: boolean;
+  distance: number
+}
+/** Les champs facultatifs sont ceux que les versions d'avant la 1.4.0 ignorent : absents, le livre sort comme avant. */
 export interface MiseEnPage {
   id: string;
   nom: string;
@@ -23,19 +56,42 @@ export interface MiseEnPage {
   texte: boolean;
   prefixe: string;
   suffixe: string;
-  casse: 'normale' | 'majuscules' | 'petitesCapitales';
+  casse: Casse;
   niveau: number;
   aspect: { taille: number; gras: boolean; italique: boolean; aligne: Aligne; avant: number; apres: number };
-  corps: { taille: number; italique: boolean; aligne: Aligne | null };
+  corps: { taille: number; italique: boolean; aligne: Aligne | null; gras?: boolean; retrait?: number };
   saut: 'aucun' | 'page' | 'belle';
   blancs: number;
   premiersMots: number;
   alineaPremier: boolean;
   reprise: boolean;
   entre: 'rien' | 'blanc' | 'texte';
-  separateur: string
+  separateur: string;
+  dessin?: string;
+  numero?: Element;
+  intitule?: Element;
+  suite?: Element;
+  ornement?: Ornement;
+  filetHaut?: Filet;
+  filetBas?: Filet;
+  lettrine?: number;
+  modele?: string;
+  aPart?: boolean
 }
 export type Trois = [string, string, string]; export type PlaceNotes = 'page' | 'chapitre' | 'fin';
+export interface Entetes {
+  tete: Trois;
+  pied: Trois;
+  tetePaire: Trois;
+  piedPaire: Trois;
+  debutSansTete: boolean;
+  liminaires: 'sans' | 'romain' | 'suite';
+  taille: number;
+  haut?: Bande;
+  bas?: Bande;
+  debutSansPied?: boolean;
+  surBlanches?: boolean
+}
 export interface Format {
   version: number;
   id: string;
@@ -63,19 +119,16 @@ export interface Format {
   misesEnPage: MiseEnPage[];
   associations: Record<string, string>;
   pageDeTitre: 'aucune' | 'manuscrit' | 'soumission' | 'livre';
-  entetes: {
-    tete: Trois;
-    pied: Trois;
-    tetePaire: Trois;
-    piedPaire: Trois;
-    debutSansTete: boolean;
-    liminaires: 'sans' | 'romain' | 'suite';
-    taille: number
-  };
+  entetes: Entetes;
   notes: PlaceNotes;
-  table: { active: boolean; titre: string; niveaux: number; fin: boolean };
+  table: { active: boolean; titre: string; niveaux: number; fin: boolean; gras?: boolean };
   remplacements: Remplacement[];
   separateur: string;
+  dessin?: string;
+  coupure?: { taille: number; espace: number; sansRetrait?: boolean; lignesVides: boolean };
+  numerique?: { polices: boolean; css: string; ouvre: 'chapitre' | 'debut' | 'couverture' };
+  /** Images dont le format se sert, en « data: ». */
+  images?: Record<string, string>;
   fin: string;
   /** Styles redéfinis par ce format : identifiant d'un style de Catulla, ou nom en minuscules d'un style du projet. */
   styles?: Record<string, Allure>
@@ -87,8 +140,15 @@ export interface Apercu {
   pages: number[];
   texte: string;
   css: string;
-  bilan: Bilan
+  bilan: Bilan;
+  /** Toutes les parties du livre ; l'extrait montré va de `debut` à `fin`. */
+  parties: { titre: string; docs: string[] }[];
+  debut: number;
+  fin: number;
+  blanches: number
 }
+/** Le livre imprimé entier : son nombre de pages, celle où commence chaque partie, le folio de chaque titre. */
+export interface Pages { total: number; debuts: number[]; corps: number; folios: string[] }
 export const LIVRE = [
   'titre', 'titreCourt', 'sousTitre', 'auteur', 'coordonnees', 'editeur', 'isbn', 'langue',
   'description', 'sujets', 'droits', 'date'
@@ -98,6 +158,8 @@ export interface Compilation {
   formats: Record<Sortie, string>;
   /** Copie des formats personnels choisis : le projet reste compilable ailleurs. */
   copies: Record<string, Format>;
+  /** Présentations changées pour ce projet seulement, tant qu'elles ne sont pas enregistrées sous un nom. */
+  retouches: Record<string, Format>;
   contenu: {
     quoi: 'manuscrit' | 'element' | 'selection' | 'collection';
     ids: string[];
@@ -136,6 +198,7 @@ export const defaut = (): Compilation => ({
     txt: 'manuscrit-fr'
   },
   copies: {},
+  retouches: {},
   contenu: { quoi: 'manuscrit', ids: [], sousDocuments: true, conteneur: true, aPart: false },
   annexes: {},
   associations: {},
@@ -160,7 +223,7 @@ const objet = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 export function reprendre(v: unknown, existe: (id: string) => boolean): Compilation {
   const c = defaut(); if (!objet(v)) return c; const r = structuredClone(v) as Partial<Compilation>;
   if (SORTIES.includes(r.sortie as Sortie)) c.sortie = r.sortie!;
-  for (const k of ['formats', 'copies', 'contenu', 'annexes', 'associations', 'livre', 'options'] as const)
+  for (const k of ['formats', 'copies', 'retouches', 'contenu', 'annexes', 'associations', 'livre', 'options'] as const)
     if (objet(r[k])) Object.assign(c[k], r[k]);
   if (Array.isArray(r.remplacements)) c.remplacements = r.remplacements;
   c.contenu.ids = (Array.isArray(c.contenu.ids) ? c.contenu.ids : []).filter(existe);

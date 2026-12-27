@@ -1,30 +1,8 @@
 #!/usr/bin/env python3
 """Essais de la compilation sur des fichiers réels : EPUBCheck, LibreOffice, poppler. usage : compilation.py (après avoir compilé l'exemple « compiler »)"""
-import html, json, os, re, unicodedata, shutil, subprocess, sys, tempfile, zipfile, concurrent.futures as cf
-R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); D = tempfile.mkdtemp(dir=f'{R}/essais/sortie', prefix='compil-'); B = f'{R}/target/release/examples/compiler'; bons = rates = 0
-os.makedirs(f'{D}/donnees/fonts'); os.symlink(f'{R}/polices', f'{D}/donnees/fonts/catulla'); os.environ['XDG_DATA_HOME'] = f'{D}/donnees'  # les polices livrées, comme si le paquet était installé
-def ok(nom, vrai, detail=''):
-    global bons, rates
-    if vrai: bons += 1; print('ok  ', nom)
-    else: rates += 1; print('RATÉ', nom, '—', str(detail)[:700])
-def sh(*a, **k): return subprocess.run(a, capture_output=True, text=True, **k)
-sh(sys.executable, f'{R}/essais/livre.py', D); base = json.load(open(f'{D}/demande.json')); ids = json.load(open(f'{D}/ids.json')); N = 0
-def compiler(fmt, sorties='docx,odt,epub,pdf,html,md,txt', format_=None, **k):
-    global N; N += 1; d = {**base, **k}; o = f'{D}/c{N}'; os.makedirs(o); json.dump(d, open(f'{o}/d.json', 'w'))
-    if format_: json.dump(format_, open(f'{o}/f.catulla-format', 'w')); fmt = f'{o}/f.catulla-format'
-    r = sh(B, f'{D}/Livre.catulla', fmt, f'{o}/d.json', o, sorties); assert r.returncode == 0 and 'ÉCHEC' not in r.stdout, r.stdout + r.stderr; return o
-def epubcheck(o): r = sh(f'{R}/essais/epubcheck.sh', f'{o}/livre.epub'); return r.returncode == 0 and 'ERROR' not in r.stdout + r.stderr and 'WARNING' not in r.stdout + r.stderr, (r.stdout + r.stderr)[-600:]
-def libre(o, vers='pdf', de='docx'): lo = f'{o}/lo-{de}'; os.makedirs(lo, exist_ok=True); sh('soffice', f'-env:UserInstallation=file://{o}/profil-{de}-{vers[:4]}', '--headless', '--convert-to', vers, '--outdir', lo, f'{o}/livre.{de}', timeout=100); return f'{lo}/livre.{vers.split(":")[0]}'
-def nu(x): return html.unescape(re.sub(r'<[^>]+>', '', re.sub(r'<(br|/p|/h\d|/li|w:br|/w:p|w:tab|/text:p|/text:h|text:line-break|text:tab)\b[^>]*>', ' ', x)))
-def fichiers(z): return [z.read(f'OEBPS/{n}').decode() for n in re.findall(r'idref="(p\d+)"', z.read('OEBPS/livre.opf').decode()) for n in [n + '.xhtml']]
-def texte(o, s, page=(210, 297, 25)):
-    if s == 'epub': z = zipfile.ZipFile(f'{o}/livre.epub'); return ' '.join(nu(re.search('<body.*</body>', c, re.S)[0]) for c in fichiers(z))
-    if s == 'docx': z = zipfile.ZipFile(f'{o}/livre.docx'); return nu(z.read('word/document.xml').decode()) + ' ' + ' '.join(nu(z.read(n).decode()) for n in z.namelist() if n.endswith('notes.xml'))
-    if s == 'odt': return nu(re.sub(r'<office:annotation .*?</office:annotation>', '', zipfile.ZipFile(f'{o}/livre.odt').read('content.xml').decode().replace('<text:s/>', ' '), flags=re.S))
-    if s == 'html': return nu(re.search('<body.*</body>', open(f'{o}/livre.html').read(), re.S)[0])
-    if s == 'pdf': l, h, m = [int(x * 72 / 25.4) for x in page]; return sh('pdftotext', '-x', '0', '-y', str(m - 3), '-W', str(l), '-H', str(h - 2 * m + 6), f'{o}/livre.pdf', '-').stdout
-    t = open(f'{o}/livre.{s}').read(); return re.sub(r'\\(.)', r'\1', re.sub(r'\]\(https?[^)]*\)|\]\{lang=[^}]*\}|^---\n.*?\n---\n|</?(?:u|sub|sup)>', '', t, flags=re.S)) if s == 'md' else t
-def mots(t): return re.findall(r'\w+', unicodedata.normalize('NFKC', t).casefold().replace('\u00ad', ''))
+import json, os, re, shutil, subprocess, sys, tempfile, zipfile, concurrent.futures as cf
+from lecture import *
+D = tempfile.mkdtemp(dir=f'{R}/essais/sortie', prefix='compil-'); polices_livrees(D); ids, compiler = atelier(D)
 try:
     F = ['manuscrit-fr', 'manuscrit-us', 'livre', 'numerique', 'synopsis', 'epreuve']
     with cf.ThreadPoolExecutor(4) as pool:
@@ -110,6 +88,5 @@ try:
             for f, x in j.items(): x = x.result(); n = {int(m.replace('\u202f', '').replace('\u00a0', '').replace(' ', '')) for m in re.findall(r', ([\d\s]+) mots', x.stdout)}; p = [f'{T}/{f}/livre.{e}' for e in ['docx', 'odt', 'epub', 'pdf', 'html', 'md', 'txt']]; ok(f'projet témoin par « {f} » : sept fichiers, {n} mots', x.returncode == 0 and all(os.path.exists(y) and os.path.getsize(y) > 2000 for y in p) and len(n) == 1 and (f == 'synopsis' or min(n) > 290000), x.stdout + x.stderr)
             c = coupes(f'{T}/livre'); ok(f'césure dans le livre broché : {len(c)} coupes ({", ".join(a + "-" + b for a, b in c[:8])})', len(c) > 200); c = coupes(f'{T}/manuscrit-fr'); ok('aucune césure dans le manuscrit', not c, c[:5])
         finally: shutil.rmtree(T)
-    print(f'\n{bons} réussis, {rates} ratés')
 finally: shutil.rmtree(D) if not os.environ.get('GARDER') else print(D)
-sys.exit(rates > 0)
+sys.exit(bilan())

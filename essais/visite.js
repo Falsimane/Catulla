@@ -354,9 +354,13 @@
     $('dialog [data-sortie=pdf] input')?.click();
     await dors(1500);
     await cliche('v-compiler-pdf');
-    $('[data-cle=fo_modifier_]')?.click();
-    await dors(300);
-    await cliche('v-compiler-modifier');
+    for (const r of ['ouvertures', 'page', 'sortes']) {
+      $(`[data-rubrique=${r}]`).click();
+      await dors(1200);
+      await cliche(`v-compiler-${r}`);
+      $('[data-cle=co_retour]').click();
+      await dors(200);
+    }
   });
   await fin();
 })();

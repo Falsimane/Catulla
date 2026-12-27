@@ -102,17 +102,13 @@ fn partie(o: &[u8], n: &str) -> Option<String> {
     );
     assert_eq!(a("s-panneau").aligne, Aligne::Centre);
     assert_eq!(a("s-tordu"), a("corps"), "une allure illisible ne change rien");
-    let v: Vec<(&str, String, bool, bool)> = l.parties.iter().flat_map(|p| &p.blocs).filter_map(|b| if let Bloc::Para {
-        style,
-        spans,
-        tete,
-        queue,
-        ..
-    } = b {
-        Some((*style, brut(spans, false), *tete, *queue))
-    } else {
-        None
-    }).collect();
+    let v: Vec<(&str, String, bool, bool)> = l.parties.iter()
+        .flat_map(|p| &p.blocs)
+        .filter_map(|b| if let Bloc::Para(q) = b {
+            Some((q.style, brut(&q.spans, false), q.tete, q.queue))
+        } else {
+            None
+        }).collect();
     assert_eq!(
         v.iter().map(|x| x.0).collect::<Vec<_>>(),
         ["citation", "s-lettre", "s-lettre", "s-panneau", "corps", "corps", "s-tordu"],
@@ -121,7 +117,7 @@ fn partie(o: &[u8], n: &str) -> Option<String> {
     assert_eq!((v[1].2, v[1].3, v[2].2, v[2].3), (true, false, false, true));
     let accents: Vec<(String, u16)> = l.parties.iter()
         .flat_map(|p| &p.blocs)
-        .flat_map(|b| if let Bloc::Para { spans, .. } = b { spans.clone() } else { vec![] })
+        .flat_map(|b| if let Bloc::Para(q) = b { q.spans.clone() } else { vec![] })
         .filter_map(|s| if let Span::Texte { t, m, .. } = s { Some((t, m)) } else { None })
         .collect();
     assert!(
@@ -139,9 +135,9 @@ fn partie(o: &[u8], n: &str) -> Option<String> {
         "le style garde son nom dans Word"
     );
     assert!(!st.contains("Mauvais") && !st.contains("Pensée"));
-    let css = epub::css(&l);
+    let css = epub::css(&l, false);
     assert!(css.contains("p.s-lettre{") && css.contains("p.s-panneau.tete{margin-top"), "{css}");
-    assert!(epub::html(&l).contains("<p class=\"s-lettre tete\">Chère Marthe,</p>"));
+    assert!(epub::page_seule(&l).contains("<p class=\"s-lettre tete\">Chère Marthe,</p>"));
     assert!(texte::markdown(&l).contains("> Chère Marthe,"), "Markdown : le style d’origine");
     assert!(pdf::rendre(&l).unwrap().starts_with(b"%PDF"));
 }

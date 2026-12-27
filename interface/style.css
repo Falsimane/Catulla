@@ -918,125 +918,243 @@ dialog.compiler::backdrop{background:none}
 .compiler .bandeau>.sorties{flex:none;gap:2px}
 .sorties{display:flex;gap:2px;padding:3px;border-radius:10px;background:var(--survol)}
 .sorties label {
-  height:32px; display:flex; align-items:center; gap:6px; padding:0 13px; border-radius:7px; font-size:13.5px;
+  height:32px; display:flex; align-items:center; gap:6px; padding:0 12px; border-radius:7px; font-size:13.5px;
   cursor:pointer; white-space:nowrap; position:relative;
 }
 .sorties small{font-size:12.5px;color:var(--doux)}
-.sorties input,.pres>input{position:absolute;opacity:0;pointer-events:none}
+.sorties input{position:absolute;opacity:0;pointer-events:none}
 .sorties label:has(:checked){background:var(--choisi);box-shadow:var(--ombre);font-weight:650}
-.sorties label:has(:focus-visible),.pres:has(>:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
-.compil{flex:1;min-height:0;display:grid;grid-template-columns:300px minmax(240px,1fr) 326px}
+.sorties label:has(:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
+.compil{flex:1;min-height:0;display:grid;grid-template-columns:288px minmax(240px,1fr) 338px}
 .compil>*{min-width:0;min-height:0}
-.compil .cote{display:flex;flex-direction:column;padding:4px 8px 0 14px}
-.compil .cote.reglage{padding:4px 14px 0 12px}
-.compil .corps{flex:1;min-height:0;overflow:auto;padding:0 2px 14px}
-.titrecol{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px;padding:0 6px;flex:none}
-.titrecol h3{margin:0;font-size:14.5px;font-weight:700}
-.titrecol button{border:0;padding:5px 8px;font-size:13px;font-weight:600;color:var(--accent)}
-.titrecol select{max-width:190px;border-color:transparent;background-color:transparent;font-weight:550;font-size:13.5px}
+.compil .cote{display:flex;flex-direction:column;padding:6px 8px 0 14px}
+.compil .cote.reglage{padding:6px 14px 0 12px}
+.compil .cote:not(.reglage)>.corps{padding-inline:1px}
+.compil .corps{flex:1;min-height:0;overflow:auto;padding:4px 4px 12px}
+.titrecol {
+  display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:40px; padding:0 2px 6px 8px;
+  flex:none;
+}
+.titrecol>h3{flex:none}
+.titrecol.sous>h3{flex:0 1 auto}
+.titrecol h3{margin:0;font-size:14.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.titrecol.sous{justify-content:flex-start;gap:4px;padding-left:0}
+.titrecol .rond{width:30px;height:30px}
+.duo{display:flex;align-items:center;gap:2px;min-width:0}
+.compil :is(.titrecol,.piedcol,.reg) select {
+  height:30px; padding:0 24px 0 7px; border-color:transparent; background-color:transparent; font-weight:550;
+  font-size:13.5px; min-width:0; max-width:188px;
+}
+.compil :is(.titrecol,.piedcol,.reg) select:hover{background-color:var(--survol)}
 .compil .milieu {
   display:flex; flex-direction:column; border-radius:13px 13px 0 0; background:var(--fond-apercu);
   border:1px solid var(--trait); border-bottom:0; overflow:hidden;
 }
-.compil .vue{flex:1;min-height:0;overflow:auto}
-.compil .vue[aria-busy=true]{opacity:.75}
-.compil .milieu .note {
-  margin:0; padding:9px 16px; font-size:12.5px; text-align:center; background:var(--feuille);
-  border-top:1px solid var(--trait);
+.compil .vue{flex:1;min-height:0;overflow:hidden;border-radius:12px 12px 0 0}
+.compil .vue:focus-visible{outline-offset:-3px}
+.compil .milieu>.pied {
+  min-height:54px; margin:0; flex:none; display:flex; align-items:center; gap:12px; padding:0 14px; font-size:13px;
 }
+.compil .etat{flex:none;margin:6px 0;padding:0 8px;font-variant-numeric:tabular-nums}
+.milieu>.pied>.aide{flex:1 1 0;min-width:0;color:var(--doux)}
+.milieu>.pied>.nav{display:flex;align-items:center;gap:8px;min-width:0}
+.milieu>.pied .rond{width:30px;height:30px}
+.milieu>.pied .ou {
+  font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:300px;
+}
+.milieu>.pied>.appareil{flex:1 1 0;display:flex;justify-content:flex-end}
+p.pied{color:var(--doux)}
 .alertes{max-height:104px;overflow:auto;background:var(--feuille)}
-.alertes:not(:empty){border-top:1px solid var(--trait);padding:7px 16px}
+.alertes:not(:empty){border-block:1px solid var(--trait);padding:7px 16px}
 .alertes p{margin:2px 0;color:var(--alerte);font-size:13px;white-space:normal}
 .alertes button{padding:0 6px;text-decoration:underline;color:inherit;border:0}
+/* Un réglage : son nom, sa valeur */
+.reg {
+  min-height:37px; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:0 3px 0 10px;
+  font-size:13.5px;
+}
+.reg>span:first-child{min-width:0;flex:1 1 auto}
+div.reg>span:first-child{flex-shrink:0;max-width:62%}
+.reg>:last-child{flex:0 0 auto}
+.reg>select:last-child{flex:0 1 auto;text-align:right}
+.reg>.inter{margin-right:7px}
+.reg input[type=text],.reg textarea {
+  width:156px; height:30px; padding:0 10px; border-color:var(--trait); background:var(--feuille); font-size:13.5px;
+}
+.reg.long{flex-direction:column;align-items:stretch;gap:4px;padding:6px 3px 6px 10px}
+.reg.long>span:first-child{flex:none}
+.reg textarea{width:100%;height:auto;padding:8px 10px;line-height:1.5;resize:vertical}
+.reg textarea[name=css]{font:12.5px/1.5 ui-monospace,monospace;min-height:92px}
+.compil .pas {
+  display:flex; align-items:center; height:30px; border:1px solid var(--trait); border-radius:8px;
+  background:var(--feuille);
+}
+.pas:focus-within{border-color:var(--accent)}
+.pas button {
+  width:26px; height:28px; padding:0; display:grid; place-items:center; border:0; border-radius:6px; color:var(--doux);
+}
+.pas .valeur {
+  min-width:46px; display:flex; justify-content:center; align-items:baseline; cursor:text;
+  font-variant-numeric:tabular-nums;
+}
+.compil .pas input{height:26px;padding:0;border:0;background:none;text-align:right;font-weight:550;outline:0}
+.pas small{font-size:13.5px;color:var(--doux)}
+.choixde{display:flex;gap:1px;padding:2px;border-radius:8px;background:var(--survol)}
+.choixde button {
+  height:26px; min-width:30px; padding:0 10px; display:flex; align-items:center; justify-content:center; border:0;
+  border-radius:6px; font-size:13px; white-space:nowrap;
+}
+.choixde button:has(svg){padding:0 7px}
+.choixde button[aria-pressed=true]{background:var(--choisi);box-shadow:var(--ombre);font-weight:650;color:var(--accent)}
+.compil .milieu .choixde{background:var(--table)}
+.graisse{display:flex;gap:3px;padding-right:3px}
+.graisse button{width:30px;height:28px;padding:0;border:0;border-radius:7px;font:16px/1 var(--lecture)}
+.graisse .gras{font-weight:700}
+.graisse .italique{font-style:italic}
+.graisse button[aria-pressed=true]{background:var(--teinte);color:var(--accent)}
+.couleurs{display:flex;align-items:center;gap:7px;padding-right:5px}
+.couleurs button,.couleurs .autre {
+  width:19px; height:19px; padding:0; border:0; border-radius:50%; background:var(--c);
+  box-shadow:0 0 0 1px var(--fort); cursor:pointer; position:relative; overflow:hidden; flex:none;
+}
+.couleurs .autre{background:conic-gradient(#b3372b,#d4a53f,#2e7440,#2b5fa3,#7b3f9e,#b3372b)}
+.compil .couleurs input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.couleurs :is(button[aria-pressed=true],.choisie){box-shadow:0 0 0 2px var(--table),0 0 0 4px var(--accent)}
+.couleurs .autre:focus-within{outline:2px solid var(--accent);outline-offset:3px}
+.reglage hr{height:1px;margin:7px 10px;border:0;background:var(--trait)}
+.reglage h4{font-size:12.5px;font-weight:650;margin:0;padding:6px 10px 3px;color:var(--doux)}
+.compil .note{padding:0 10px;margin:3px 0 7px;font-size:12.5px;line-height:1.45;white-space:normal;text-wrap:pretty}
+.compil .lien {
+  min-height:32px; margin:3px 4px 0; padding:0 7px; border:0; font-size:13px; font-weight:600; color:var(--accent);
+  text-align:left;
+}
+.elements{display:flex;flex-wrap:wrap;gap:5px;padding:0 6px 7px}
+.elements button{height:27px;padding:0 10px;border:1px solid var(--trait);border-radius:14px;font-size:12.5px}
+.elements button[aria-pressed=true] {
+  border-color:transparent; background:var(--teinte); color:var(--accent); font-weight:650;
+}
+.rubrique {
+  width:100%; min-height:50px; display:flex; align-items:center; gap:8px; padding:4px 9px 4px 10px; border:0;
+  border-radius:9px; text-align:left;
+}
+.rubrique>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.rubrique b{font-size:13.5px;font-weight:600}
+.rubrique small{font-size:12.5px;color:var(--doux);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rubrique svg{color:var(--doux)}
+.vignettes{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;padding:0 2px 8px 6px}
+.vignettes button {
+  display:flex; flex-direction:column; gap:3px; min-width:0; padding:0; border:0; background:none; font-size:12.5px;
+  color:var(--doux); text-align:left;
+}
+.vignettes .dessin {
+  width:100%; height:46px; display:flex; align-items:center; justify-content:center; overflow:hidden; border-radius:8px;
+  background:var(--feuille); box-shadow:inset 0 0 0 1px var(--trait); font:15px var(--lecture); color:var(--encre);
+}
+.vignettes button:hover .dessin{box-shadow:inset 0 0 0 1px var(--fort)}
+.vignettes .nom{padding-left:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vignettes button[aria-pressed=true]{color:var(--accent);font-weight:650}
+.vignettes button[aria-pressed=true] .dessin{box-shadow:inset 0 0 0 2px var(--accent)}
+.orne{display:inline-block;line-height:1;vertical-align:middle;max-width:100%}
+.orne svg{display:inline-block;max-width:100%}
+.orne img{max-height:2em;max-width:100%}
+.vignettes.ouvertures{gap:9px 10px}
+.vignettes.ouvertures .dessin {
+  display:block; height:102px; padding:0 14px; background:#fff; color:#161616;
+  font:7.6px/1.35 "EB Garamond",Garamond,serif; text-align:justify; position:relative;
+}
+.ouvertures .dessin::after {
+  content:""; position:absolute; inset:0; border-radius:8px; box-shadow:inset 0 0 0 1px var(--trait);
+}
+.ouvertures button:hover .dessin::after{box-shadow:inset 0 0 0 1px var(--fort)}
+.ouvertures button[aria-pressed=true] .dessin::after{box-shadow:inset 0 0 0 2px var(--accent)}
+:is(.dessin,.petite) p{margin:0}
+:is(.dessin,.petite) .grande{float:left;line-height:.8;padding:.06em .06em 0 0}
+.nbpages{padding:8px 10px;min-height:66px}
+.nbpages b{display:block;font-size:26px;line-height:1.25;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.nbpages small{font-size:12.5px;color:var(--doux)}
+/* Les sortes de texte, une petite page chacune */
+.compil .cartes {
+  flex:1; min-height:0; overflow:auto; display:grid; grid-template-columns:repeat(auto-fit,232px);
+  justify-content:center; align-content:safe center; gap:24px 22px; padding:24px;
+}
+.compil .sorte{padding:0;border:0;background:none;display:flex;flex-direction:column;gap:8px;text-align:left}
+.petite {
+  display:block; width:232px; height:268px; padding:20px 24px 0; overflow:hidden; background:#fff; color:#161616;
+  border-radius:5px; box-shadow:0 6px 22px rgba(0,0,0,.16); font:9.4px/1.4 "EB Garamond",Garamond,serif;
+  text-align:justify; hyphens:auto;
+}
+.petite .entre{text-align:center;padding:.9em 0}
+.sorte.creuse .petite{opacity:.55}
+.sorte[aria-pressed=true] .petite{outline:2px solid var(--accent);outline-offset:3px}
+.legende{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:0 2px;font-size:13.5px}
+.legende b{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.legende small{font-size:12.5px;color:var(--doux);white-space:nowrap}
+.sorte[aria-pressed=true] b{color:var(--accent)}
+.sorte.ajout .petite {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:0; background:none;
+  border:1.5px dashed var(--fort); box-shadow:none; font:600 13.5px var(--ui); color:var(--doux);
+}
+.sorte.ajout:hover .petite{background:var(--survol)}
+/* Le contenu, à gauche */
+.compil .docu {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; min-height:33px; padding:0 0 0 6px; font-size:13.5px;
+  font-weight:400; position:static; background:none; border-radius:8px;
+}
+.compil .docu:hover{background:var(--survol)}
+.compil .docu.ici{background:var(--choisi);box-shadow:var(--ombre)}
+.docu>span{display:flex;gap:9px;align-items:center;min-width:0}
+.docu>span>button {
+  flex:1; min-width:0; height:29px; padding:0; border:0; background:none; text-align:left; font-weight:inherit;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.compil .docu.gros>span{font-weight:650}
+.compil .docu select {
+  text-overflow: ellipsis; padding:2px 20px 2px 4px; font-size:12.5px; max-width:118px; color:var(--doux);
+  border-color:transparent; background-color:transparent; background-position:right 3px center; background-size:13px;
+}
+.compil .docu:has(input:not(:checked))>span>button{color:var(--doux);text-decoration:line-through}
 .compil .champ {
-  grid-template-columns:minmax(0,1fr) minmax(0,150px); gap:10px; min-height:42px; font-size:13.5px; border:0;
-  padding:0 8px;
+  grid-template-columns:minmax(0,1fr) minmax(0,150px); gap:10px; min-height:37px; font-size:13.5px; border:0;
+  padding:0 3px 0 10px;
 }
 .compil .champ:has(>.inter){grid-template-columns:minmax(0,1fr) auto}
 .compil .champ :is(input:not([type=checkbox]),select,textarea){width:100%;min-width:0}
-.compil .champ:has(textarea),.compil .champ.long{grid-template-columns:1fr;gap:4px;padding-block:5px}
-.compil textarea{resize:vertical;font:inherit}
-.compil .note{padding:0 8px;margin:4px 0 8px;font-size:12.5px;white-space:normal}
-.compil h4{font-size:13px;margin:16px 8px 6px;color:var(--doux)}
-.coche{display:flex;gap:9px;align-items:center;margin:9px 0;padding:0 8px;font-size:13.5px}
-.fins{display:flex;flex-wrap:wrap;gap:0 14px;font-size:13px}
-.compil .sans{opacity:.55}
-.compil [data-type] .champ{grid-template-columns:104px minmax(0,1fr)}
-.compil .docu {
-  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; min-height:33px; padding:0 0 0 6px; font-size:13.5px;
-  font-weight:400; position:static; background:none; border-radius:7px;
-}
-.compil .docu:hover{background:var(--survol)}
-.compil .docu label{display:flex;gap:9px;align-items:center;min-width:0}
-.compil .docu.gros span{font-weight:650}
-.compil .docu span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.compil .docu select {
-  padding:2px 20px 2px 4px; font-size:12.5px; max-width:126px; color:var(--doux); border-color:transparent;
-  background-color:transparent; background-position:right 3px center; background-size:13px;
-}
-.compil .docu:has(input:not(:checked)) span{color:var(--doux);text-decoration:line-through}
-.pres {
-  position:relative; display:flex; align-items:center; gap:12px; padding:7px 10px; border-radius:10px;
-  border:1px solid transparent; cursor:pointer;
-}
-.pres:hover{background:var(--survol)}
-.pres:has(>:checked){background:var(--feuille);border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.pres b{display:block;font-size:14px;font-weight:650}
-.pres small{display:block;font-size:12.5px;line-height:1.35;color:var(--doux)}
-.pres .mini {
-  width:34px; height:46px; padding:6px; border-radius:3px; background:var(--feuille); border:1px solid var(--fort);
-  display:flex; flex-direction:column; gap:1.5px; flex:none; overflow:hidden;
-}
-.mini i{height:2px;flex:none;background:var(--doux);opacity:.55}
-.repli{border-top:1px solid var(--trait)}
-.repli>summary {
-  list-style:none; min-height:52px; display:flex; align-items:center; justify-content:space-between; gap:8px;
-  padding:0 10px; cursor:pointer; border-radius:8px;
-}
-.repli>summary::-webkit-details-marker{display:none}
-.repli>summary:hover{background:var(--survol)}
-.repli b{display:block;font-size:14px;font-weight:650}
-.repli small{display:block;font-size:12.5px;color:var(--doux)}
-.repli[open]>summary svg{transform:rotate(90deg)}
-.repli>summary svg{color:var(--doux)}
-.piedcol{flex:none;padding:6px 0 14px}
+.piedcol{flex:none;padding:6px 0 12px}
 .piedcol:not(:empty){border-top:1px solid var(--trait)}
-.repli>div{padding-bottom:10px}
-.compil :is(.rangs,.piedcol,.titrecol) select{border-color:transparent;background-color:transparent;font-weight:550}
-.compil :is(.rangs,.piedcol,.titrecol) select:hover{background-color:var(--survol)}
-.rangs{margin:8px 0}
-.rangs .champ:not(:has(>.inter)){grid-template-columns:minmax(0,1fr) 146px;gap:4px}
 .piedcol .champ{grid-template-columns:auto minmax(0,1fr)}
 .piedcol .champ span{white-space:nowrap}
-.compil :is(.rangs,.piedcol) select{padding-right:22px}
-.compiler .lancer{flex:none;padding:10px 0 16px}
+/* Garder ses réglages, puis compiler */
+.compiler .lancer{flex:none;padding:8px 0 14px}
 .compiler .lancer .fort {
   width:100%; height:44px; border-radius:11px; font-size:14.5px; display:flex; align-items:center;
   justify-content:center; gap:9px;
 }
-.compil .actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;padding:0 8px}
-.compil .actions button{padding:4px 10px;font-size:13px}
+.garde{display:flex;align-items:center;gap:4px;padding:0 0 9px 10px;font-size:12.5px;color:var(--doux)}
+.garde>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.garde button:not(.rond) {
+  height:28px; padding:0 8px; border:0; border-radius:7px; font-size:12.5px; font-weight:600; color:var(--accent);
+}
+.garde .rond{width:28px;height:28px}
+.coche{display:flex;gap:9px;align-items:center;margin:9px 0;padding:0 8px;font-size:13.5px}
+.fins{display:flex;flex-wrap:wrap;gap:0 14px;font-size:13px}
 .rempl {
-  display:grid; grid-template-columns:auto 1fr 1fr auto; gap:6px; align-items:center; padding:8px;
+  display:grid; grid-template-columns:auto 1fr 1fr auto; gap:6px; align-items:center; padding:8px 3px 8px 10px;
   border-top:1px solid var(--trait);
 }
 .rempl>input{min-width:0}
 .rempl .fins{grid-column:1/-1}
 .rempl .coche{margin:2px 0;padding:0}
-.trois{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0;padding:0 8px}
+.rempl .oter{width:28px;height:28px;padding:0;border:0;display:grid;place-items:center;color:var(--doux)}
+.trois{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0;padding:0 3px 0 10px}
 .trois span{grid-column:1/-1;font-size:13px}
-.trois input{min-width:0}
-.variables{line-height:2}
+.trois input{min-width:0;padding-inline:8px}
+.variables{line-height:2;padding:0 10px;margin:4px 0}
 .variables code {
   white-space:nowrap; background:var(--feuille); border:1px solid var(--trait); border-radius:4px; padding:1px 5px;
   font-size:12px; user-select:text; -webkit-user-select:text;
 }
 .deux-champs{display:flex;gap:6px}
 .deux-champs select{flex:1;min-width:0}
-.compil .onglets{flex-wrap:wrap}
-.compil .onglets button{padding:0 7px}
-.finir{display:flex;gap:8px;padding:10px 0 16px;flex:none}
-.finir button{flex:1;height:40px}
 .props input.champlibre{width:58%;min-width:0;height:28px;padding:3px 8px;font-size:13.5px;text-align:left}
 /* Vide, WebKit y montre la date du jour, qui se lirait comme une valeur. */
 .champlibre.vide:not(:focus-within)::-webkit-datetime-edit{opacity:0}
@@ -1054,7 +1172,9 @@ dialog.compiler::backdrop{background:none}
   #etat:not(.mal) span{display:none}
   .sorties label{padding:0 10px}
   .sorties small{display:none}
-  .compil{grid-template-columns:252px minmax(220px,1fr) 300px}
+  .compil{grid-template-columns:232px minmax(220px,1fr) 312px}
+  .milieu>.pied>.aide{display:none}
+  .milieu>.pied>.nav{flex:1}
   .compil .docu select{max-width:92px}
 }
 @media(max-width:980px) {
@@ -1113,12 +1233,13 @@ dialog h3{font-size:14px;margin:12px 0 2px}
 @keyframes va{to{margin-left:66%}}
 @media(prefers-reduced-motion:reduce){.sansfin i{animation:none;width:100%}}
 @media(max-height:560px) {
-  .pres .mini,.pres small,.compil .cote.reglage .titrecol{display:none}
-  .pres{padding:4px 10px}
+  .rubrique{min-height:40px}
+  .compil .milieu>.pied{min-height:42px}
+  .compil .etat{display:none}
+  .piedcol .champ{min-height:30px}
   .compiler .lancer{padding:6px 0 8px}
   .compiler .lancer .fort{height:36px}
   .compiler>form>.bandeau{height:48px}
-  .compil .milieu .note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
   dialog h2{padding:12px 20px 6px}
   dialog .bas{padding:8px 20px 12px}
   #accueil{padding-top:12px}

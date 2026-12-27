@@ -2,11 +2,14 @@
 pub mod aspect;
 pub mod docx;
 pub mod epub;
+pub mod feuille;
 pub mod fiches;
 pub mod format;
 pub mod livre;
 pub mod odt;
+pub mod parure;
 pub mod pdf;
+pub mod polices;
 pub mod texte;
 pub mod variables;
 use crate::{erreur::{err, Res}, modele::*, projet::Projet};
@@ -184,10 +187,22 @@ pub fn bilan(l: &Livre) -> Bilan {
 }
 /// Le livre entier en octets. Un livre vide est refusé.
 pub fn compiler(source: &Source, d: &Demande, f: &Format) -> Res<(Vec<u8>, Bilan)> {
-    let l = livre::assembler(source, d, f);
+    let mut l = livre::assembler(source, d, f);
+    verifier(&mut l, d.sortie);
     if l.parties.is_empty() || l.alertes.iter().any(|a| a.code == "livre_vide") { return err("livre_vide", "") }
     let o = rendre(&l, d.sortie)?;
     Ok((o, bilan(&l)))
+}
+/// Ce qui ne vaut que pour un livre numérique, et qu'il faut savoir avant de l'écrire.
+fn verifier(l: &mut Livre, s: Sortie) {
+    if !matches!(s, Sortie::Epub | Sortie::Html) { return }
+    match feuille::lire(&l.format.numerique.css) {
+        Err(feuille::Faute(n)) => l.alertes.push(Alerte::nouvelle("css_invalide", &n.to_string())),
+        Ok(x) => for t in x.ecartes { l.alertes.push(Alerte::nouvelle("css_ecarte", &t)) }
+    }
+    if l.format.numerique.polices {
+        for n in polices::incluses(l).1 { l.alertes.push(Alerte::nouvelle("police_dehors", &n)) }
+    }
 }
 /// Ce que montre l'écran de compilation : pages composées pour DOCX, ODT et PDF, HTML pour EPUB et HTML, texte pour le reste.
 #[derive(Serialize, Debug)] #[serde(rename_all = "camelCase")] pub struct Apercu {
@@ -195,65 +210,114 @@ pub fn compiler(source: &Source, d: &Demande, f: &Format) -> Res<(Vec<u8>, Bilan
     pub pages: Vec<u8>,
     pub texte: String,
     pub css: String,
-    pub bilan: Bilan
+    pub bilan: Bilan, /// Toutes les parties du livre ; l'extrait montré va de `debut` à `fin`.
+    pub parties: Vec<Etape>,
+    pub debut: usize,
+    pub fin: usize, /// Pages blanches posées devant l'extrait, pour que chaque page reste de son côté.
+    pub blanches: usize
 }
-pub fn apercu(source: &Source, d: &Demande, f: &Format) -> Res<Apercu> {
+/// Une partie du livre, telle qu'on y va depuis l'écran.
+#[derive(Serialize, Debug, Clone, PartialEq)] pub struct Etape { pub titre: String, pub docs: Vec<Uuid> }
+/// Où l'on en est dans le livre, et ce que l'on sait déjà de ses pages.
+#[derive(Deserialize, Default, Debug, Clone)] #[serde(default)]
+pub struct Vue { pub ici: usize, pub pages: Option<Pages> }
+/// Le livre imprimé entier : son nombre de pages, blanches comprises, et la page où commence chaque partie.
+#[derive(Serialize, Deserialize, Default, Debug, Clone, PartialEq)] #[serde(default)]
+pub struct Pages { pub total: usize, pub debuts: Vec<usize>, /// Page où le compte recommence ; zéro : nulle part.
+    pub corps: usize, /// Folio de chaque titre de la table.
+    pub folios: Vec<String> }
+pub fn apercu(source: &Source, d: &Demande, f: &Format, vue: &Vue) -> Res<Apercu> {
     let mut l = livre::assembler(source, d, f);
-    let bilan = bilan(&l);
-    let mut a = Apercu { genre: "vide", pages: vec![], texte: String::new(), css: String::new(), bilan };
+    verifier(&mut l, d.sortie);
+    let mut a = Apercu {
+        genre: "vide",
+        pages: vec![],
+        texte: String::new(),
+        css: String::new(),
+        bilan: bilan(&l),
+        parties: vec![],
+        debut: 0,
+        fin: 0,
+        blanches: 0
+    };
     if l.alertes.iter().any(|a| a.code == "livre_vide") { return Ok(a) }
-    abreger(&mut l);
+    a.parties = l.parties.iter()
+        .map(|p| Etape { titre: p.titre.clone(), docs: p.docs.iter().map(|d| d.0).collect() })
+        .collect();
+    let page = extraire(&mut l, vue);
+    (a.debut, a.fin) = page;
     match d.sortie {
-        Sortie::Docx | Sortie::Odt | Sortie::Pdf => { a.genre = "pages"; a.pages = pdf::rendre(&l)? }
-        Sortie::Epub | Sortie::Html => { a.genre = "html"; a.texte = epub::html(&l); a.css = epub::css(&l) }
-        Sortie::Md => { a.genre = "texte"; a.texte = texte::markdown(&l) }
-        Sortie::Txt => { a.genre = "texte"; a.texte = texte::texte(&l) }
+        Sortie::Docx | Sortie::Odt | Sortie::Pdf => {
+            a.genre = "pages";
+            a.blanches = l.extrait.as_ref().map_or(0, |e| pdf::blanches(e.page));
+            a.pages = pdf::ecran(&l)?
+        }
+        Sortie::Epub | Sortie::Html => {
+            a.genre = "html";
+            a.texte = epub::html(&l);
+            a.css = epub::css_ecran(&l, d.sortie == Sortie::Html || f.numerique.polices)
+        }
+        Sortie::Md => { a.genre = "texte"; jalonner(&mut l); a.texte = texte::markdown(&l) }
+        Sortie::Txt => { a.genre = "texte"; jalonner(&mut l); a.texte = texte::texte(&l) }
     }
     Ok(a)
 }
-/// Les premières pages, chaque section abrégée : assez pour juger la maquette, vite.
-pub fn abreger(l: &mut Livre) {
-    let (mut corps, mut n) = (0, 0); let plein = l.parties.len();
-    l.parties.retain(|p| { if p.zone == livre::Zone::Corps { corps += 1; corps <= 6 } else { n += 1; n <= 6 } });
-    let coupe = l.parties.len() < plein;
+/// Compose le livre entier, sans l'écrire.
+pub fn compter_pages(source: &Source, d: &Demande, f: &Format) -> Res<Pages> {
+    let l = livre::assembler(source, d, f);
+    if l.alertes.iter().any(|a| a.code == "livre_vide") { return Ok(Pages::default()) }
+    let p = pdf::compter(&l)?;
+    pdf::liberer();
+    Ok(p)
+}
+/// Dans un aperçu sans balises, deux signes privés encadrent le rang de chaque document, là où il commence : l'écran les retire.
+fn jalonner(l: &mut Livre) {
+    let mut n = 0;
     for p in &mut l.parties {
-        let mut suite = 0;
-        let mut v = vec![];
-        for b in std::mem::take(&mut p.blocs) {
-            match &b {
-                livre::Bloc::Para {
-                    ..
-                } => {
-                    suite += 1;
-                    if suite == 5 {
-                        v.push(livre::Bloc::Para {
-                            style: "centre",
-                            mep: usize::MAX,
-                            spans: vec![livre::Span::texte("[…]")],
-                            premier: true,
-                            tete: true,
-                            queue: true
-                        })
-                    }
-                    if suite >= 5 { continue }
-                }
-                _ => suite = 0
+        for (_, k) in &p.docs {
+            let j = format!("\u{E001}{n}\u{E002}");
+            n += 1;
+            match p.blocs.get_mut(*k) {
+                Some(livre::Bloc::Titre(t)) => if let Some(x) = t.lignes.first_mut() { x.t.insert_str(0, &j) },
+                Some(livre::Bloc::Para(q)) => q.spans.insert(0, livre::Span::texte(j)),
+                _ => {}
             }
-            v.push(b);
-            if v.len() > 24 { break }
-        }
-        p.blocs = v
-    }
-    if coupe {
-        if let Some(p) = l.parties.last_mut() {
-            p.blocs.push(livre::Bloc::Para {
-                style: "centre",
-                mep: usize::MAX,
-                spans: vec![livre::Span::texte("[…]")],
-                premier: true,
-                tete: true,
-                queue: true
-            })
         }
     }
+}
+/// Longueur d'un extrait, en mots : assez pour feuilleter, assez peu pour suivre chaque réglage.
+const EXTRAIT: usize = 5_000;
+/// Au-delà, une partie se coupe : une nouvelle d'un seul tenant se feuillette en entier.
+const LONGUE: usize = 30_000;
+/// Ne garde que les parties qui commencent à `vue.ici`, avec leur texte entier : on feuillette le vrai livre, un morceau à la fois.
+pub fn extraire(l: &mut Livre, vue: &Vue) -> (usize, usize) {
+    let n = l.parties.len();
+    let ici = vue.ici.min(n.saturating_sub(1));
+    let sues = vue.pages.as_ref().filter(|p| p.debuts.len() == n);
+    let folios = sues.map(|p| p.folios.clone()).unwrap_or_default();
+    let titres = l.titres().enumerate()
+        .map(|(i, t)| (t.clone(), folios.get(i).cloned().unwrap_or_default()))
+        .collect();
+    let (mut mots, mut fin) = (0, ici);
+    for p in &mut l.parties[ici..] {
+        if fin > ici && (mots >= EXTRAIT || fin - ici >= 12) { break }
+        for (i, b) in p.blocs.iter().enumerate() {
+            if let livre::Bloc::Para(q) = b { mots += q.spans.iter().map(livre::Span::mots).sum::<usize>() }
+            if mots >= LONGUE && i + 1 < p.blocs.len() {
+                p.blocs.truncate(i + 1);
+                p.blocs.push(livre::Bloc::Para(livre::Para::seul("centre", "[…]")));
+                break
+            }
+        }
+        fin += 1
+    }
+    l.parties.truncate(fin);
+    l.parties.drain(..ici);
+    l.extrait = Some(livre::Extrait {
+        page: if ici == 0 { 1 } else { sues.map_or(0, |p| p.debuts[ici]) },
+        corps: sues.map_or(0, |p| p.corps),
+        finit: fin == n,
+        titres
+    });
+    (ici, fin)
 }

@@ -339,7 +339,8 @@ export function menu(
           } else if (!e.key.startsWith('Arrow')) return;
       e.preventDefault();
     });
-    document.body.append(m);
+    // Une boîte ouverte couvre toute la page : un menu y entre, sinon il resterait dessous.
+    (document.querySelector('dialog[open]') ?? document.body).append(m);
     const r = m.getBoundingClientRect(), [px, py] = place(r);
     m.style.left = Math.max(4, Math.min(px, innerWidth - r.width - 4)) + 'px';
     m.style.top = Math.max(4, Math.min(py, innerHeight - r.height - 4)) + 'px';

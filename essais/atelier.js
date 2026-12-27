@@ -306,10 +306,10 @@
     await sortieC('epub');
     const cit = () => [...vue().querySelectorAll('p')].find(p => p.textContent === 'Citée au milieu.'),
       marge = () => parseFloat(getComputedStyle(cit()).marginLeft) / parseFloat(getComputedStyle(cit()).fontSize),
-      m0 = marge(), sainF = $('[name=format]:checked', dlg()).closest('label').dataset.format;
-    $('[data-cle=fo_modifier_]', dlg()).click();
-    await dors(200);
-    $('[data-onglet=texte]', dlg()).click();
+      m0 = marge(), presente = () => $('[name=format]', dlg()), sainF = presente().value;
+    $('[data-rubrique=texte]', dlg()).click();
+    await dors(100);
+    $('[data-cle=te_styles]', dlg()).click();
     await dors(100);
     choisir($('[name=styleFormat]', dlg()), 'citation');
     await dors(100);
@@ -321,16 +321,21 @@
       ...$('[name=styleFormat]', dlg()).options
     ].find(o => o.value === 'citation').textContent.endsWith('•'), 'CMP-31 style retouché repéré dans la liste');
     await cliche('format-styles');
-    $('[data-cle=fo_garder]', dlg()).click();
+    $('[data-cle=fo_enregistrer]', dlg()).click();
+    await attendre(() => $$('dialog').length === 2);
+    remplir($$('dialog')[1].querySelector('input'), 'Citations larges');
+    $$('dialog')[1].querySelector('.fort').click();
+    await attendre(async () => (await invoke('formats')).formats.some(x => x.nom === 'Citations larges'));
+    for (let k = 0; k < 4 && !presente(); k++) { $('[data-cle=co_retour]', dlg()).click(); await dors(60); }
     await calme();
-    const f = $('[name=format]:checked', dlg()).closest('label').dataset.format;
-    vrai(f !== sainF, 'CMP-31 format à soi, le fourni reste intact');
-    $(`[data-format="${sainF}"] input`, dlg()).click();
+    const f = presente().value;
+    vrai(f !== sainF, 'CMP-31 présentation à soi, la fournie reste intacte');
+    choisir(presente(), sainF);
     await calme();
-    vrai(Math.abs(marge() - m0) < .2, 'CMP-31 citation en retrait dans ce format seulement', marge());
-    $(`[data-format="${f}"] input`, dlg()).click();
+    vrai(Math.abs(marge() - m0) < .2, 'CMP-31 citation en retrait dans cette présentation seulement', marge());
+    choisir(presente(), f);
     await calme();
-    vrai(Math.abs(marge() - 9) < .2, 'CMP-31 retrouvée avec lui');
+    vrai(Math.abs(marge() - 9) < .2, 'CMP-31 retrouvée avec elle');
     await fermerC();
     K.choisir(fils(d)[0]);
     await K.ouvrir(fils(d)[0]);
@@ -356,8 +361,9 @@
     const produire = async (nom, avec) => {
       await ouvrirC();
       await sortieC('docx');
+      $('[data-rubrique=notes]', dlg()).click();
+      await dors(80);
       const c = $('.compil [name=commentaires]', dlg());
-      if (!c.checkVisibility()) $('[data-onglet=options] summary', dlg())?.click();
       if (c.checked !== avec) c.click();
       await calme();
       await invoke('essai_dialogue', { reponse: `${dossier}/${nom}` });

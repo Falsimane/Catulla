@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import {
   defaut, demande, miseEnPageDe, nomFichier, reprendre, SORTIES, typeResolu, type Format
 } from '../src/compilation.ts';
+import { CONTENUS, FORMES, MODELES, SIGNES } from '../src/ouvertures.ts';
 import type { Fiche } from '../src/api.ts';
 const types = ['partie', 'chapitre', 'chapitre-nu', 'scene', 'liminaire'].map(id => ({ id, nom: id }));
 test('type de section : même règle que le noyau', () => {
@@ -88,23 +89,38 @@ test('nom de fichier proposé', () => {
   assert.equal(nomFichier('  ..', 'epub'), 'Livre.epub');
 });
 test('aucune chaîne manquante dans l’écran de compilation', () => {
-  const s = readFileSync(new URL('../src/compiler.ts', import.meta.url), 'utf8'),
-    fr = readFileSync(new URL('../src/textes.ts', import.meta.url), 'utf8'),
-    a = (k: string) => assert.ok(new RegExp(`[ {]'?${k}'?: '`).test(fr), k);
-  for (const m of s.matchAll(/un\('\w+', [\w.]+, '\w+', \[([^\]]*)\], '(\w+_)'/g))
-    for (const v of m[1].matchAll(/'(\w+)'/g)) a(m[2] + v[1]);
-  for (const v of ['gauche', 'centre', 'droite', 'justifie']) a('ag_' + v);
+  const lire = (f: string) => readFileSync(new URL(`../src/${f}.ts`, import.meta.url), 'utf8'), fr = lire('textes'),
+    a = (k: string) => assert.ok(new RegExp(`[ {]'?${k}'?: '`).test(fr), k),
+    tous = (p: string, l: readonly string[]) => {
+      for (const x of l) a(p + x);
+    };
   for (const o of SORTIES) { a('so_' + o); a(`so_${o}_aide`); a('sc_' + o); a('lancer_' + o); }
-  a('oc_contenu');
-  for (const o of ['sections', 'livre', 'options', 'formats']) a('rp_' + o);
-  for (const o of ['page', 'texte', 'sections', 'entetes', 'suite']) a('of_' + o);
-  for (const f of ['manuscrit-fr', 'manuscrit-us', 'livre', 'numerique', 'synopsis']) a('fo_' + f);
-  for (const k of ['titre', 'texte', 'synopsis', 'notes', 'metadonnees']) a('fs_' + k);
-  for (const k of ['manuscrit', 'element', 'selection']) a('qu_' + k);
-  for (const k of [
-    'type_sans_mise_en_page', 'variable_inconnue', 'titre_vide', 'medias_ignores', 'sans_auteur',
-    'livre_vide', 'couverture_absente', 'remplacement_invalide'
-  ])
-    a('al_' + k);
-  for (const k of defaut().livre ? Object.keys(defaut().livre) : []) a('li_' + k);
+  // Le code de l'écran désigne ses pages, ses signes et ses modèles par un nom : chacun a le sien dans l'interface.
+  const pages = /export type Nom = ([^;]+);/.exec(lire('presentation'))![1].match(/\w+/g)!;
+  tous('pr_', pages.filter(x => !['tout', 'element'].includes(x)));
+  tous('ou_', MODELES);
+  tous('si_', SIGNES);
+  tous('nb_', FORMES);
+  tous('bd_', CONTENUS);
+  tous('el_', ['ornement', 'filets', 'numero', 'titre', 'suite', 'debut', 'espaces', 'dessus', 'ligne', 'dessous']);
+  tous('or_', ['haut', 'numero', 'titre']);
+  tous('bp_', ['centre', 'dehors', 'dedans', 'gauche', 'droite']);
+  tous('sa_', ['aucun', 'page', 'belle']);
+  tous('ca_', ['normale', 'petitesCapitales', 'majuscules']);
+  tous('fl_', ['sans', 'romain', 'suite']);
+  tous('pt_', ['aucune', 'manuscrit', 'soumission', 'livre']);
+  tous('nu_', ['chapitre', 'debut', 'couverture']);
+  tous('no_', ['page', 'chapitre', 'fin']);
+  tous('ba_', ['garder', 'supprimer', 'normal']);
+  tous('ac_', ['ecrits', 'italique', 'souligne']);
+  tous('ag_', ['gauche', 'centre', 'droite', 'justifie']);
+  tous('mi_', ['1', '2', '3', '4', 'titre']);
+  tous('ta_rangs_', ['1', '2', '3', '4']);
+  tous('qu_', ['manuscrit', 'element', 'selection', 'collection']);
+  for (const k of ['titre', 'numero', 'texte', 'synopsis', 'notes', 'metadonnees']) a(`fs_${k}_montrer`);
+  tous('al_', [
+    'type_sans_mise_en_page', 'variable_inconnue', 'titre_vide', 'medias_ignores', 'sans_auteur', 'livre_vide',
+    'couverture_absente', 'remplacement_invalide', 'css_invalide', 'css_ecarte', 'police_dehors'
+  ]);
+  tous('li_', Object.keys(defaut().livre));
 });

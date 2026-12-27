@@ -362,7 +362,7 @@ dependencies = [
 
 [[package]]
 name = "catulla"
-version = "1.3.0"
+version = "1.4.0"
 dependencies = [
  "cairo-rs",
  "coeur",
@@ -508,10 +508,14 @@ checksum = "724d27a0ee38b700e5e164350e79aba601a0db673ac47fce1cb74c3e38864036"
 name = "coeur"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "encoding_rs",
+ "image",
  "pulldown-cmark",
  "quick-xml 0.38.4",
+ "rayon",
  "regex",
+ "resvg",
  "roxmltree 0.20.0",
  "rusqlite",
  "rustix 0.38.44",
@@ -519,6 +523,7 @@ dependencies = [
  "serde_json",
  "spellbook",
  "tempfile",
+ "ttf-parser",
  "typst",
  "typst-kit",
  "typst-pdf",

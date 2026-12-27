@@ -2,7 +2,7 @@
 use super::{format::PlaceNotes, livre::*};
 use serde_json::{json, Value};
 fn notes_de(b: &Bloc, v: &mut Vec<(usize, Vec<Span>)>) {
-    if let Bloc::Para { spans, .. } = b { for s in spans { if let Span::Note(n, t) = s { v.push((*n, t.clone())) } } }
+    if let Bloc::Para(q) = b { for s in &q.spans { if let Span::Note(n, t) = s { v.push((*n, t.clone())) } } }
 }
 fn plat(v: &[Span]) -> String {
     v.iter().map(|s| match s {
@@ -30,17 +30,12 @@ pub fn texte(l: &Livre) -> String {
             notes_de(b, &mut notes);
             match b {
                 Bloc::Titre(t) if t.lignes.is_empty() => {}
-                Bloc::Titre(t) => { vide(&mut s, 2); s += &t.lignes.join("\n"); s.push('\n') }
-                Bloc::Para {
-                    spans,
-                    style,
-                    tete,
-                    ..
-                } => {
+                Bloc::Titre(t) => { vide(&mut s, 2); for l in t.textes() { s += l; s.push('\n') } }
+                Bloc::Para(Para { spans, style, tete, .. }) => {
                     vide(&mut s, if style.starts_with("pt-") && !*tete { 0 } else { 1 });
                     s += &plat(spans)
                 }
-                Bloc::Separateur(t) => { vide(&mut s, 1); s += if t.is_empty() { "\u{a0}" } else { t } }
+                Bloc::Separateur(t) => { vide(&mut s, 1); s += if t.texte().is_empty() { "\u{a0}" } else { t.texte() } }
                 Bloc::Table => {
                     vide(&mut s, 2);
                     s += &l.format.table.titre;
@@ -90,12 +85,10 @@ pub fn markdown(l: &Livre) -> String {
             Bloc::Titre(t) if t.lignes.is_empty() => {}
             Bloc::Titre(t) if t.niveau == 0 => v.push(format!("**{}**", proteger(&t.ligne()))),
             Bloc::Titre(t) => v.push(format!("{} {}", "#".repeat(t.niveau as usize), proteger(&t.ligne()))),
-            Bloc::Para { style: "pt-titre", spans, .. } => v.push(format!("**{}**", proteger(&brut(spans, false)))),
-            Bloc::Para {
-                style,
-                spans,
-                ..
-            } => {
+            Bloc::Para(Para { style: "pt-titre", spans, .. }) => v.push(
+                format!("**{}**", proteger(&brut(spans, false)))
+            ),
+            Bloc::Para(Para { style, spans, .. }) => {
                 let style = &super::aspect::origine(&l.format, style);
                 let x = blocs(
                     &[json!({"type": "paragraphe", "attrs": {"style": style}, "content": json(spans)})],

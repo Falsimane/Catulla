@@ -17,6 +17,12 @@ typst = "=0.13.1"
 typst-pdf = "=0.13.1"
 typst-kit = { version = "=0.13.1", default-features = false, features = ["fonts"] }
 regex = "1"
+# Déjà là par Typst : ornements en image pour Word et LibreOffice, réduction des images choisies.
+resvg = { version = "0.43", default-features = false }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif"] }
+base64 = "0.22"
+ttf-parser = "0.24"
+rayon = "1"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 [dev-dependencies]
 tempfile = "3"

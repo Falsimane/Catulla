@@ -29,9 +29,27 @@
         `[data-sortie=${s}] input`,
         dlg()
       ).click())} ms (dont 220 d’attente voulue)`);
-    await note(`M lignes ${$$('.docu', dlg()).length} ; ${$('.milieu .note', dlg()).textContent}`);
+    await note(`M lignes ${$$('.docu', dlg()).length} ; ${$('.etat', dlg()).textContent}`);
     await note(`M case décochée ${await change(() => $$('.docu input', dlg())[3].click())} ms`);
     await change(() => $$('.docu input', dlg())[3].click());
+    const aller = async (s, r) => {
+      await change(() => $(`[data-sortie=${s}] input`, dlg()).click());
+      $(`[data-rubrique=${r}]`, dlg()).click();
+      await dors(300);
+    }, revenir = () => $('[data-cle=co_retour]', dlg()).click();
+    await aller('epub', 'ouvertures');
+    await note(`M ouverture changée (EPUB) ${await change(() => $('[data-tuile=ornement]', dlg()).click())} ms`);
+    revenir();
+    await aller('pdf', 'page');
+    const pages = () => parseInt($('.nbpages b', dlg()).textContent.replace(/[^0-9]/g, ''), 10);
+    await note(`M nombre de pages ${await ms(() => attendre(() => pages() > 100, 40000))} ms : ${pages()}`);
+    await note(`M marge changée (PDF) ${await change(() => remplir($('[name=haut]', dlg()), '30', 'change'))} ms`);
+    revenir();
+    await dors(200);
+    const d = $$('.docu button', dlg());
+    await note(`M aller au dernier texte (PDF) ${await change(() => d.at(-1).click())} ms`);
+    $('[data-cle=fo_revenir]', dlg())?.click();
+    await calme();
     await cliche('grand');
     for (const s of ['epub', 'docx', 'pdf', 'md', 'txt']) {
       if (!dlg()) { K.lancer('compiler'); await attendre(dlg); }

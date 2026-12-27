@@ -1,12 +1,14 @@
 //! Apparence de chaque style, déduite du format. Les rendus DOCX, EPUB et PDF la partagent.
-use super::format::*;
+use super::{format::*, livre::{Role, Titre}, parure::{self, Dessin}};
 use serde_json::Value;
 use std::{collections::HashSet, sync::{Mutex, OnceLock}};
-#[derive(Clone, Copy, Debug, PartialEq)] pub enum Police { Texte, Titres, Fixe }
+#[derive(Clone, Copy, Debug, PartialEq)] pub enum Police { Texte, Titres, Fixe, /// Choisie pour un seul élément.
+    Nommee(&'static str) }
 /// Tailles et espaces en points, retraits en millimètres.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Aspect { pub police: Police, pub taille: f32, pub gras: bool, pub italique: bool, pub aligne: Aligne, pub alinea: f32, pub gauche: f32, pub droite: f32, pub avant: f32, pub apres: f32, pub interligne: f32, pub solidaire: bool, /// Espaces avant et après seulement aux bouts d'une suite de même style.
-    pub groupe: bool }
+    pub groupe: bool, pub petites: bool, /// Entre les lettres, en centièmes de cadratin.
+    pub ecart: f32, pub couleur: Option<[u8; 3]> }
 /// Un interligne simple vaut 1,15 fois le corps, comme dans un traitement de texte.
 pub const SIMPLE: f32 = 1.15;
 pub const STYLES: [(&str, &str); 21] = [("corps", "Corps"), ("titre", "Titre interne"), ("soustitre", "Sous-titre interne"), ("citation", "Citation"), ("epigraphe", "Épigraphe"), ("vers", "Vers"), ("centre", "Centré"), ("code", "Code"), ("separateur", "Séparateur"), ("metadonnee", "Métadonnées"), ("synopsis", "Synopsis"), ("notes", "Notes de document"), ("appel", "Note"),
@@ -119,7 +121,10 @@ fn base(f: &Format) -> Aspect {
         apres: 0.0,
         interligne: t.interligne,
         solidaire: false,
-        groupe: true
+        groupe: true,
+        petites: false,
+        ecart: 0.0,
+        couleur: None
     }
 }
 fn d_origine(f: &Format, style: &str, m: Option<&MiseEnPage>) -> Aspect {
@@ -199,7 +204,10 @@ fn d_origine(f: &Format, style: &str, m: Option<&MiseEnPage>) -> Aspect {
             let k = m.map(|m| m.corps.clone()).unwrap_or_default();
             Aspect {
                 taille: if k.taille > 0.0 { k.taille } else { c },
+                gras: k.gras,
                 italique: k.italique,
+                gauche: k.retrait,
+                droite: k.retrait,
                 aligne: k.aligne.unwrap_or(b.aligne),
                 alinea: f.texte.alinea,
                 apres: f.texte.apres,
@@ -222,16 +230,166 @@ pub fn titre(f: &Format, m: &MiseEnPage) -> Aspect {
         interligne: 1.0f32.max(f.texte.interligne.min(1.25)),
         solidaire: true,
         groupe: false,
+        petites: m.casse == Casse::PetitesCapitales,
         ..base(f)
     }
 }
+/// Les réglages d'une ligne de l'ouverture : les siens, sinon ceux du titre entier.
+pub fn element(m: &MiseEnPage, r: Role) -> Element {
+    match r { Role::Numero => &m.numero, Role::Titre => &m.intitule, Role::Suite => &m.suite }.clone()
+        .unwrap_or_else(|| Element::depuis(&m.aspect, m.casse))
+}
+pub fn police_nommee(p: &str, sinon: Police) -> Police {
+    if p.trim().is_empty() { sinon } else { Police::Nommee(permanent(&p.trim().chars().take(80).collect::<String>())) }
+}
+pub fn ligne_titre(f: &Format, m: &MiseEnPage, r: Role) -> Aspect {
+    let e = element(m, r);
+    Aspect {
+        police: police_nommee(&e.police, Police::Titres),
+        taille: e.taille,
+        gras: e.gras,
+        italique: e.italique,
+        aligne: e.aligne,
+        avant: 0.0,
+        apres: e.apres,
+        petites: e.casse == Casse::PetitesCapitales,
+        ecart: e.ecart,
+        couleur: parure::rvb(&e.couleur),
+        ..titre(f, m)
+    }
+}
+/// Un morceau de l'ouverture, de haut en bas. `apres` : le blanc qui le sépare du suivant, en points ; zéro pour le dernier.
+#[derive(Clone, Debug)]
+pub enum Piece<'a> {
+    Ligne { role: Role, t: &'a str, a: Aspect },
+    Dessin { d: Dessin, aligne: Aligne, couleur: Option<[u8; 3]>, apres: f32 },
+    /// Longueur en points.
+    Filet { longueur: f32, epaisseur: f32, aligne: Aligne, couleur: Option<[u8; 3]>, apres: f32 }
+}
+impl Piece<'_> {
+    pub fn aligne(&self) -> Aligne {
+        match self {
+            Piece::Ligne { a, .. } => a.aligne,
+            Piece::Dessin { aligne, .. } | Piece::Filet { aligne, .. } => *aligne
+        }
+    }
+    pub fn apres(&self) -> f32 {
+        match self {
+            Piece::Ligne { a, .. } => a.apres,
+            Piece::Dessin { apres, .. } | Piece::Filet { apres, .. } => *apres
+        }
+    }
+    fn regler(&mut self, v: f32) {
+        match self {
+            Piece::Ligne { a, .. } => a.apres = v,
+            Piece::Dessin { apres, .. } | Piece::Filet { apres, .. } => *apres = v
+        }
+    }
+}
+/// Largeur d'une ligne de texte, en points.
+pub fn justification(f: &Format) -> f32 {
+    ((f.page.largeur - f.page.interieur - f.page.exterieur) * 72.0 / 25.4).max(60.0)
+}
+/// L'ouverture entière, dans l'ordre où elle se lit. Les rendus la posent telle quelle : ils n'ont rien à décider.
+pub fn ouverture<'a>(f: &Format, m: &MiseEnPage, t: &'a Titre) -> Vec<Piece<'a>> {
+    let large = justification(f);
+    let mut v: Vec<Piece> = t.lignes.iter()
+        .map(|l| Piece::Ligne { role: l.role, t: &l.t, a: ligne_titre(f, m, l.role) })
+        .collect();
+    let apres = |v: &[Piece],
+    r: Role| v.iter().rposition(|p| matches!(p, Piece::Ligne { role, .. } if *role == r)).map(|i| i + 1);
+    if let Some(o) = &m.ornement {
+        if let Some(d) = parure::dessin(&o.dessin, &f.images, f.texte.corps * 1.25, o.taille, large) {
+            let i = match o.place {
+                PlaceOrnement::Haut => 0,
+                PlaceOrnement::Numero => apres(&v, Role::Numero).unwrap_or(0),
+                PlaceOrnement::Titre => apres(&v, Role::Titre).or(apres(&v, Role::Numero)).unwrap_or(0)
+            };
+            v.insert(i, Piece::Dessin { d, aligne: o.aligne, couleur: parure::rvb(&o.couleur), apres: o.apres })
+        }
+    }
+    let aligne = element(
+        m,
+        if t.lignes.iter().any(|l| l.role == Role::Titre) { Role::Titre } else { Role::Numero }
+    ).aligne;
+    let filet = |x: &Filet, apres: f32| Piece::Filet {
+        longueur: large * x.longueur / 100.0,
+        epaisseur: x.epaisseur,
+        aligne,
+        couleur: parure::rvb(&x.couleur),
+        apres
+    };
+    if let Some(x) = &m.filet_haut { v.insert(0, filet(x, x.espace)) }
+    if let Some(x) = &m.filet_bas {
+        if let Some(p) = v.last_mut() { p.regler(x.espace.max(p.apres())) }
+        v.push(filet(x, 0.0))
+    }
+    if let Some(p) = v.last_mut() { p.regler(0.0) }
+    v
+}
+/// Les morceaux qui tiennent dans un même paragraphe de traitement de texte : même alignement, et jamais un trait. Puis le rang de celui qui porte le titre.
+pub fn paragraphes<'a>(f: &Format, m: &MiseEnPage, t: &'a Titre) -> (Vec<Vec<Piece<'a>>>, Option<usize>) {
+    let mut v: Vec<Vec<Piece>> = vec![];
+    for p in ouverture(f, m, t) {
+        let trait_ = |p: &Piece| matches!(p, Piece::Filet { .. });
+        match v.last_mut() {
+            Some(g) if !trait_(&p) && !trait_(&g[0]) && g[0].aligne() == p.aligne() => g.push(p),
+            _ => v.push(vec![p])
+        }
+    }
+    let tient = |r: Option<Role>| v.iter().position(|g| g.iter().any(
+        |p| matches!(p, Piece::Ligne { role, .. } if r.is_none_or(|r| *role == r))
+    ));
+    let i = tient(Some(Role::Titre)).or_else(|| tient(None));
+    (v, i)
+}
+/// Corps d'une ligne vide qui occupe `h` points de haut, avec l'interligne de `a`.
+pub fn corps_vide(h: f32, a: &Aspect) -> f32 { (h / SIMPLE / a.interligne.max(0.5)).max(1.0) }
+/// Toutes les polices qu'un livre peut nommer.
+pub fn toutes(f: &Format) -> Vec<Police> {
+    let mut v = vec![Police::Texte, Police::Titres, Police::Fixe];
+    for m in &f.mises_en_page {
+        for r in [Role::Numero, Role::Titre, Role::Suite] { v.push(ligne_titre(f, m, r).police) }
+    }
+    for b in [true, false] { v.push(police_nommee(&f.entetes.bande(b).police, Police::Texte)) }
+    v
+}
+/// Allure d'une bande, pour un traitement de texte.
+pub fn bande(f: &Format, haut: bool) -> Aspect {
+    let b = f.entetes.bande(haut);
+    Aspect {
+        police: police_nommee(&b.police, Police::Texte),
+        taille: b.taille,
+        gras: b.gras,
+        italique: b.italique,
+        petites: b.casse == Casse::PetitesCapitales,
+        aligne: Aligne::Gauche,
+        interligne: 1.0,
+        groupe: false,
+        ..base(f)
+    }
+}
+/// Le dessin d'un séparateur, à sa taille ; rien si le livre l'écrit avec des lettres.
+pub fn dessin_coupure(f: &Format, nom: &str) -> Option<Dessin> {
+    parure::dessin(nom, &f.images, f.texte.corps, f.coupure.taille, justification(f))
+}
+/// Allure d'un séparateur écrit, et blanc au-dessus et au-dessous de tout séparateur.
+pub fn coupure(f: &Format) -> Aspect {
+    let a = para(f, "separateur", None);
+    let c = &f.coupure;
+    let e = if c.espace == Coupure::default().espace { a.avant } else { c.espace * ligne(f) };
+    Aspect { taille: a.taille * c.taille / 100.0, avant: e, apres: if e == a.avant { a.apres } else { e }, ..a }
+}
+/// Hauteur d'une ligne laissée blanche entre deux scènes.
+pub fn vide(f: &Format) -> f32 { ligne(f) * f.coupure.espace * 2.0 }
 /// Police demandée puis équivalents libres, du plus proche au plus général.
 pub fn polices(f: &Format, p: Police) -> Vec<String> {
     let nom = match p {
         Police::Texte => f.texte.police.clone(),
         Police::Titres if !f.police_titres.trim().is_empty() => f.police_titres.clone(),
         Police::Titres => f.texte.police.clone(),
-        Police::Fixe => "Courier New".into()
+        Police::Fixe => "Courier New".into(),
+        Police::Nommee(n) => n.into()
     };
     let bas = nom.to_lowercase();
     let fixe = ["courier", "mono", "typewriter", "consol"].iter().any(|x| bas.contains(x));

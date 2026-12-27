@@ -367,34 +367,62 @@ Une scène peut avoir le sien : dans sa fiche, « Objectif », au moins ou au
 
 ## Faire le livre
 
-**Compiler** (Ctrl+E) réunit les scènes, numérote les chapitres et met en page. Vos textes ne changent pas : c’est une copie qui sort. L’aperçu, au centre, montre les premières pages à mesure que vous choisissez.
+**Compiler** (Ctrl+E) réunit les scènes, numérote les chapitres et met en page. Vos textes ne changent pas : c’est une copie qui sort. Au centre, votre vrai livre, à feuilleter avec les flèches. À gauche, ce qui entre dedans. À droite, la manière dont il se présente.
 
-![L’écran de compilation : le contenu à gauche, l’aperçu au centre, la présentation à droite](../interface/manuel/compiler.png)
+![L’écran de compilation : le contenu à gauche, le livre au centre, la présentation à droite](../interface/manuel/compiler.png)
 
 ### Quel fichier
 
-- **DOCX** : pour un éditeur, ou pour Word et LibreOffice. **ODT** : pour LibreOffice.
-- **EPUB** : pour les liseuses.
-- **PDF** : pour imprimer, ou pour relire tel quel.
-- **Page HTML**, **Markdown** et **texte** : pour tout le reste.
+- **Livre numérique** (EPUB) : pour les liseuses.
+- **PDF** : pour imprimer, ou pour relire tel quel. C’est le seul fichier exactement pareil à l’écran.
+- **Word** : pour un éditeur. **LibreOffice** : pour ce logiciel.
+- **Page web**, **Markdown** et **Texte** : pour tout le reste.
 
-### Quel format
+### Changer une chose : cliquez dessus
 
-La colonne de droite choisit la présentation : manuscrit pour un éditeur, livre imprimé, livre numérique, épreuve à corriger, synopsis. Modifier un format fourni en crée une copie à vous, que vos autres projets verront aussi.
+Dans le livre, au centre, cliquez sur un titre, un numéro, un ornement, le signe entre deux scènes, un haut de page ou le texte : son réglage s’ouvre à droite, et la page montre ce qui va changer. La liste de droite mène aux mêmes endroits. **Ctrl+Z** défait un réglage.
+
+La **présentation**, en haut à droite, règle tout d’un coup : manuscrit pour un éditeur, livre imprimé, livre numérique, épreuve à corriger, synopsis. Partez de la plus proche, puis changez ce qui ne vous plaît pas.
+
+### L’ouverture des chapitres
+
+Huit ouvertures sont prêtes : sobre, classique, grand chiffre, filets, ornement, à gauche, titre bas, chiffre seul. Choisissez, et tous les chapitres suivent. **Lettrine** agrandit la première lettre.
+
+**Régler chaque élément…** va plus loin : le compte (1, I, un, premier…), le mot devant (« Chapitre »), la place du numéro, la police, la taille, la couleur, les traits, l’ornement, qui peut être une image à vous, et les espaces.
+
+**Entre deux scènes** choisit le blanc, les astérisques, un fleuron, une image ou un signe à vous.
+
+### Une présentation par sorte de texte
+
+**Sortes de texte** montre une petite page pour chacune : partie, chapitre, scène, prologue… Cliquez sur l’une pour la régler. **Nouvelle sorte** sert à une lettre ou un journal intime, que vous voulez en italique ou en retrait : elle part de celle que vous regardiez, puis se choisit à gauche, en face du nom de chaque texte.
+
+### Livre numérique
+
+**Fichier numérique** choisit la couverture, l’endroit où le livre s’ouvre et la table des matières. Tant que vous ne choisissez pas de police, le lecteur garde la sienne ; celle que vous choisissez voyage dans le livre. Lui seul règle la taille, et certaines liseuses simplifient les lettrines : c’est ainsi pour tous les livres. En bas du livre, **Téléphone** le montre sur un petit écran.
+
+Qui connaît le langage CSS peut ajouter sa feuille de style. Une faute est signalée, et la feuille laissée de côté.
+
+### Livre imprimé
+
+**Page et texte** règle le papier, les marges et le texte, et dit combien de pages fera le livre entier. **Haut et bas des pages** choisit ce qui s’écrit sur la page de gauche et sur celle de droite : titre, auteur, chapitre, numéro.
+
+### Garder votre présentation
+
+Vos réglages restent dans le livre. **Enregistrer…**, en bas à droite, en fait une présentation à votre nom, que vos autres livres verront aussi ; la flèche à côté revient à celle d’origine. Le bouton **⋯** sert à dupliquer, exporter ou supprimer.
 
 ### Quelle police
 
 Pour un roman, les polices des livres imprimés sont en tête de liste. **EB Garamond** est le Garamond des classiques. **Crimson Pro** ressemble à Minion, **TeX Gyre Pagella** à Palatino, et **Baskervville** est un Baskerville. Elles sont libres et viennent avec Catulla ; si vous avez acheté Adobe Garamond, Minion ou Sabon, elles paraîtront aussi en tête.
 
-La police du livre se choisit en modifiant un format, page Texte. Celle de l’écran, dans **Préférences** (Ctrl+,), ne change que votre confort. Un PDF emporte ses polices avec lui. Un fichier DOCX ou ODT n’en garde que le nom : si l’éditeur ne l’a pas, il en verra une autre. Pour un envoi, Times New Roman reste la plus sûre.
+La police du livre se choisit dans la compilation, page Texte. Celle de l’écran, dans **Préférences** (Ctrl+,), ne change que votre confort. Un PDF emporte ses polices avec lui. Un fichier Word ou LibreOffice n’en garde que le nom : si l’éditeur ne l’a pas, il en verra une autre. Pour un envoi, Times New Roman reste la plus sûre.
 
 ### Ce qui entre dans le livre
 
-La colonne de gauche liste les documents : décochez ce qui doit rester dehors. On peut compiler tout le manuscrit, un chapitre, la sélection ou une collection.
+La colonne de gauche liste les textes : décochez ce qui doit rester dehors ; un clic sur un nom y mène dans le livre. On peut compiler tout le manuscrit, un chapitre, la sélection ou une collection.
 
-Un dossier de niveau un est une partie s’il contient des chapitres, un chapitre sinon ; un texte rangé dedans est une scène, et son titre ne s’imprime pas. Pour faire exception, changez le « type de section » dans la fiche du document.
+Un dossier de niveau un est une partie s’il contient des chapitres, un chapitre sinon ; un texte rangé dedans est une scène, et son titre ne s’imprime pas. Pour faire exception, changez sa sorte, en face de son nom, ou le « type de section » dans sa fiche.
 
-**Avant le texte** et **Après le texte** prennent un dossier rangé hors du manuscrit : dédicace, remerciements. Titre, auteur, ISBN et couverture se remplissent dans les renseignements du livre.
+**Avant le texte** et **Après le texte** prennent un dossier rangé hors du manuscrit : dédicace, remerciements. Titre, auteur et ISBN se remplissent sur la page **Titre et auteur**.
 
 <a id="imprimer"></a>
 

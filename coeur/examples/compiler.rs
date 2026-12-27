@@ -1,4 +1,5 @@
 //! Compile un projet sans l'application. usage : compiler PROJET FORMAT DEMANDE.json DOSSIER [docx,odt,epub,pdf,html,md,txt]
+//! SOURCE=1 garde aussi la source du PDF et le format ; APERCU=1, ce que montre l'écran.
 use coeur::{compilation::*, projet::*};
 use std::{fs, path::Path, time::Instant};
 fn main() {
@@ -34,7 +35,19 @@ fn main() {
             Err(e) => println!("{} {s} : ÉCHEC {} {}", a[2], e.code, e.detail)
         }
         if std::env::var("SOURCE").is_ok() && s == "pdf" {
-            fs::write(d.join("livre.typ"), pdf::source(&livre::assembler(&src, &r, &f))).unwrap()
+            fs::write(d.join("livre.typ"), pdf::source(&livre::assembler(&src, &r, &f))).unwrap();
+            fs::write(d.join("format.json"), serde_json::to_vec(&f).unwrap()).unwrap()
+        }
+        if std::env::var("APERCU").is_ok() {
+            let t = Instant::now();
+            let a = apercu(&src, &r, &f, &Default::default()).unwrap();
+            println!("aperçu {s} : {} ms", t.elapsed().as_millis());
+            fs::write(d.join(format!("apercu.{s}")), a.pages).unwrap();
+            fs::write(d.join(format!("apercu-{s}.html")), format!(
+                "<style>{}</style><div class=\"livre\">{}</div>",
+                a.css,
+                a.texte
+            )).unwrap()
         }
     }
 }

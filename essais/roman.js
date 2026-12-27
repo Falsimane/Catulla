@@ -233,10 +233,10 @@
         await calme();
         $(`[data-sortie=${s}] input`, dlg()).click();
         await calme();
-        const f = $('[data-format=manuscrit-fr] input', dlg());
-        if (!f.checked) { f.click(); await calme(); }
-        const o = $('[data-onglet=options]', dlg());
-        if (!o.open) { $('summary', o).click(); await dors(60); }
+        const f = $('[name=format]', dlg());
+        if (f.value !== 'manuscrit-fr') { remplir(f, 'manuscrit-fr', 'change'); await calme(); }
+        $('[data-rubrique=notes]', dlg()).click();
+        await dors(60);
         const p = $('.compil [name=notes]', dlg());
         if (p && p.value !== 'fin') { remplir(p, 'fin', 'change'); await calme(); }
         await viser(`${D}/livre.${s}`);

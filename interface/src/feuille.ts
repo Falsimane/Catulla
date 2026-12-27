@@ -491,7 +491,7 @@ export async function chercherStyle(H: HoteStyles, depuis = '') {
           (e.target as Element).closest('dialog')!.dispatchEvent(new Event('fermer'));
           void H.aller(p.doc, p.pos, p.fin, p.notes);
         }
-      }, p.notes && h('small', {}, t('cp_notes') + ' · '), court(
+      }, p.notes && h('small', {}, t('pr_notes') + ' · '), court(
         p.avant,
         true
       ), estCar(quel.value) ? h('b', {}, p.texte) : p.texte.slice(0, 160) || t('note_vide'), court(p.apres, false))));

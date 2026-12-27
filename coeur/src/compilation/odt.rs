@@ -1,9 +1,16 @@
 //! ODT : styles nommés, vraies notes, styles de page, table des matières. Écrit pour LibreOffice ; Word l'ouvre aussi.
-use super::{aspect::{self, Aspect}, epub::{langue, x}, format::*, livre::*, variables::{self, Morceau}};
+use super::{
+    aspect::{self, Aspect, Piece},
+    epub::{langue, x},
+    format::*,
+    livre::*,
+    parure::{self, Dessin},
+    variables::{self, Morceau}
+};
 use crate::erreur::Res;
 use std::{collections::{BTreeSet, HashMap}, io::{Cursor, Write}};
 use zip::{write::SimpleFileOptions, CompressionMethod, ZipWriter};
-const NS: &str = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" office:version="1.3""#;
+const NS: &str = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" office:version="1.3""#;
 const OOO: &str = r#"xmlns:ooo="http://openoffice.org/2004/office""#;
 const TETE: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
 /// Nom de style de LibreOffice quand il en a un pour cet usage, sinon le nôtre.
@@ -106,11 +113,127 @@ fn quand(ms: i64) -> String {
 struct W<'a> {
     texte: Vec<(u16, Option<String>)>,
     para: Vec<String>,
+    /// Allures des lignes d'ouverture.
+    allures: Vec<String>,
+    /// Nom, extension et octets des images.
+    images: Vec<(String, &'static str, Vec<u8>)>,
+    cadres: usize,
     fin: bool,
     auteur: &'a str,
     commentaires: &'a [(String, i64)]
 }
 impl W<'_> {
+    fn dessin(&mut self, f: &Format, d: &Dessin, c: Option<[u8; 3]>) -> String {
+        let (nom, o) = match d {
+            Dessin::Trace { nom, largeur, .. } => {
+                (
+                    format!("{nom}-{:.0}-{}", largeur * 10.0, parure::hexa(c.unwrap_or_default())),
+                    d.png(c).map(|o| ("png", o))
+                )
+            }
+            Dessin::Image { cle, .. } => (cle.clone(), f.images.get(cle).and_then(|v| parure::donnees(v)))
+        };
+        let i = match self.images.iter().position(|x| x.0 == nom) {
+            Some(i) => i,
+            None => {
+                let Some((ext, o)) = o else { return String::new() };
+                self.images.push((nom, ext, o));
+                self.images.len() - 1
+            }
+        };
+        self.cadres += 1;
+        let (l, h) = d.taille();
+        format!(
+            "<draw:frame draw:name=\"Ornement {}\" text:anchor-type=\"as-char\" svg:width=\"{}\" svg:height=\"{}\"><draw:image xlink:href=\"Pictures/image{i}.{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/></draw:frame>",
+            self.cadres,
+            pt(l),
+            pt(h),
+            self.images[i].1
+        )
+    }
+    fn allure(&mut self, props: String, c: &str) -> String {
+        let i = self.allures.iter()
+            .position(|y| *y == props)
+            .unwrap_or_else(|| { self.allures.push(props); self.allures.len() - 1 });
+        format!("<text:span text:style-name=\"L{i}\">{c}</text:span>")
+    }
+    /// Une ouverture : un paragraphe par suite de morceaux alignés pareil. Celui du titre porte le rang et le signet.
+    fn ouverture(&mut self, l: &Livre, t: &Titre, st: &str, pg: &str, sa: &str) -> String {
+        let f = &l.format;
+        let vide = MiseEnPage::default();
+        let m = l.mep(t.mep).unwrap_or(&vide);
+        let a = aspect::titre(f, m);
+        let (v, tenu) = aspect::paragraphes(f, m, t);
+        let n = v.len();
+        let mut s = String::new();
+        for (i, g) in v.into_iter().enumerate() {
+            let (pg, sa) = if i == 0 { (pg, sa) } else { ("", "") };
+            let marges = format!(
+                " fo:margin-top=\"{}\" fo:margin-bottom=\"{}\"",
+                pt(if i == 0 { a.avant } else { 0.0 }),
+                pt(if i + 1 == n { a.apres } else { g.last().map_or(0.0, |p| p.apres()) })
+            );
+            if let Piece::Filet { longueur, epaisseur, aligne, couleur, .. } = &g[0] {
+                let reste = (aspect::justification(f) - longueur).max(0.0);
+                let (ga, dr) = match aligne {
+                    Aligne::Centre => (reste / 2.0, reste / 2.0),
+                    Aligne::Droite => (reste, 0.0),
+                    _ => (0.0, reste)
+                };
+                let st = self.auto("Standard", pg, &format!(
+                    "{sa}{marges} fo:margin-left=\"{}\" fo:margin-right=\"{}\" fo:line-height=\"1pt\" fo:padding=\"0mm\" fo:border-top=\"{} solid #{}\" fo:border-bottom=\"none\" fo:border-left=\"none\" fo:border-right=\"none\" fo:keep-with-next=\"always\"",
+                    pt(ga),
+                    pt(dr),
+                    pt(*epaisseur),
+                    parure::hexa(couleur.unwrap_or_default())
+                ));
+                s += &format!("<text:p text:style-name=\"{st}\"/>");
+                continue
+            }
+            let mut c = String::new();
+            for (k, p) in g.iter().enumerate() {
+                c += &match p {
+                    Piece::Ligne { t: x_, a, .. } => {
+                        let e = echappe(x_, &mut true);
+                        if m.est_travaillee() { self.allure(lettres(a, f), &e) } else { e }
+                    }
+                    Piece::Dessin { d, couleur, .. } => self.dessin(f, d, *couleur),
+                    Piece::Filet { .. } => continue
+                };
+                if k + 1 == g.len() { continue }
+                c += "<text:line-break/>";
+                // L'écart est une ligne vide à sa taille : le titre reste d'un seul tenant dans la table des matières.
+                if p.apres() > 0.0 {
+                    let props = format!(
+                        "<style:text-properties fo:font-size=\"{}\"/>",
+                        pt(aspect::corps_vide(p.apres(), &a))
+                    );
+                    c += &self.allure(props, "<text:line-break/>")
+                }
+            }
+            let propre = if m.est_travaillee() {
+                format!("{marges} fo:text-align=\"{}\"", cote(g[0].aligne()))
+            } else {
+                String::new()
+            };
+            if Some(i) == tenu {
+                let st = self.auto(st, pg, &format!("{sa}{propre}"));
+                let c = format!("<text:bookmark text:name=\"{}\"/>{c}", t.ancre);
+                s += &if t.niveau == 0 {
+                    format!("<text:p text:style-name=\"{st}\">{c}</text:p>")
+                } else {
+                    format!("<text:h text:style-name=\"{st}\" text:outline-level=\"{}\">{c}</text:h>", t.niveau)
+                }
+            } else {
+                let st = self.auto("Standard", pg, &format!(
+                    "{sa}{propre} fo:keep-with-next=\"always\" fo:line-height=\"{:.0}%\"",
+                    a.interligne * 100.0
+                ));
+                s += &format!("<text:p text:style-name=\"{st}\">{c}</text:p>")
+            }
+        }
+        s
+    }
     fn spans(&mut self, v: &[Span], dans_note: bool) -> String {
         let mut s = String::new(); let mut blanc = true;
         for p in v { match p {
@@ -153,23 +276,28 @@ impl W<'_> {
         } } s
     }
     /// Style sans nom : un style nommé, plus un saut de page ou un retrait supprimé.
-    fn auto(&mut self, parent: &str, page: &str, props: &str) -> String {
+    fn auto(&mut self, parent: &str, page: &str, props: &str) -> String { self.auto_avec(parent, page, props, "") }
+    fn auto_avec(&mut self, parent: &str, page: &str, props: &str, dedans: &str) -> String {
         let parent = id(parent);
-        if page.is_empty() && props.is_empty() { return parent }
+        if page.is_empty() && props.is_empty() && dedans.is_empty() { return parent }
         let c = format!(
-            "style:family=\"paragraph\" style:parent-style-name=\"{parent}\"{page}><style:paragraph-properties{props}/>"
+            "style:family=\"paragraph\" style:parent-style-name=\"{parent}\"{page}><style:paragraph-properties{props}{}",
+            if dedans.is_empty() { "/>".into() } else { format!(">{dedans}</style:paragraph-properties>") }
         );
         let i = self.para.iter().position(|y| *y == c).unwrap_or_else(|| { self.para.push(c); self.para.len() - 1 });
         format!("P{}", i + 1)
     }
 }
-fn props(a: &Aspect, f: &Format, petites: bool) -> String {
-    let al = match a.aligne {
+fn cote(a: Aligne) -> &'static str {
+    match a {
         Aligne::Gauche => "start",
         Aligne::Centre => "center",
         Aligne::Droite => "end",
         Aligne::Justifie => "justify"
-    };
+    }
+}
+fn props(a: &Aspect, f: &Format) -> String {
+    let al = cote(a.aligne);
     format!(
         "<style:paragraph-properties fo:margin-left=\"{}\" fo:margin-right=\"{}\" fo:text-indent=\"{}\" style:auto-text-indent=\"false\" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:line-height=\"{:.0}%\" fo:text-align=\"{al}\" fo:widows=\"2\" fo:orphans=\"2\" fo:keep-with-next=\"{}\" style:contextual-spacing=\"{}\"/>{}",
         mm(a.gauche),
@@ -180,22 +308,28 @@ fn props(a: &Aspect, f: &Format, petites: bool) -> String {
         a.interligne * 100.0,
         if a.solidaire { "always" } else { "auto" },
         a.groupe && (a.avant > 0.0 || a.apres > 0.0),
-        lettres(a, f, petites)
+        lettres(a, f)
     )
 }
-fn lettres(a: &Aspect, f: &Format, petites: bool) -> String {
+fn lettres(a: &Aspect, f: &Format) -> String {
     let p = x(&aspect::polices(f, a.police)[0]);
     format!(
-        "<style:text-properties style:font-name=\"{p}\" fo:font-size=\"{}\" fo:font-weight=\"{}\" fo:font-style=\"{}\"{} fo:hyphenate=\"{}\"/>",
+        "<style:text-properties style:font-name=\"{p}\" fo:font-size=\"{}\" fo:font-weight=\"{}\" fo:font-style=\"{}\"{}{}{} fo:hyphenate=\"{}\"/>",
         pt(a.taille),
         if a.gras { "bold" } else { "normal" },
         if a.italique { "italic" } else { "normal" },
-        if petites { " fo:font-variant=\"small-caps\"" } else { "" },
+        if a.petites { " fo:font-variant=\"small-caps\"" } else { "" },
+        a.couleur.map_or(String::new(), |c| format!(" fo:color=\"#{}\"", parure::hexa(c))),
+        if a.ecart == 0.0 {
+            String::new()
+        } else {
+            format!(" fo:letter-spacing=\"{}\"", pt(a.taille * a.ecart / 100.0))
+        },
         f.texte.cesure && a.aligne == Aligne::Justifie
     )
 }
 fn polices(f: &Format) -> String {
-    let v: BTreeSet<String> = [aspect::Police::Texte, aspect::Police::Titres, aspect::Police::Fixe].into_iter()
+    let v: BTreeSet<String> = aspect::toutes(f).into_iter()
         .map(|p| aspect::polices(f, p)[0].clone())
         .collect();
     format!("<office:font-face-decls>{}</office:font-face-decls>", v.iter().map(|p| format!(
@@ -234,9 +368,10 @@ fn pages(l: &Livre, vues: &[Page]) -> (String, String) {
     )).max().unwrap_or(1).max(1);
     let bande = |v: &[String; 3],
     st: &str| -> String {
+        let hautes = e.bande(st == "Header").casse == Casse::Majuscules;
         let un = |t: &str| -> String {
             variables::entete(t, &l.faits).into_iter().map(|m| match m {
-                Morceau::Texte(t) => echappe(&t, &mut false),
+                Morceau::Texte(t) => echappe(&if hautes { t.to_uppercase() } else { t }, &mut false),
                 Morceau::Page => "<text:page-number text:select-page=\"current\">1</text:page-number>".into(),
                 Morceau::Pages => "<text:page-count>1</text:page-count>".into(),
                 Morceau::Chapitre => format!("<text:chapter text:display=\"name\" text:outline-level=\"{rang}\"/>")
@@ -249,26 +384,34 @@ fn pages(l: &Livre, vues: &[Page]) -> (String, String) {
             un(&v[2])
         )
     };
+    let (tete, pied) = (e.places(true, false), e.places(false, false));
+    let (tete_g, pied_g) = (e.places(true, paires), e.places(false, paires));
     let (mut plans, mut maitres) = (String::new(), String::new());
     for (i, p) in toutes.iter().enumerate() {
-        let (t, tp) = if p.nue || p.lim || p.ouverture {
+        let (t, tp) = if p.nue || p.lim || p.ouverture && e.debut_sans_tete {
             (&vide, &vide)
         } else {
-            (&e.tete, if paires { &e.tete_paire } else { &e.tete })
+            (&tete, &tete_g)
         };
-        let (d, dp) = if p.nue { (&vide, &vide) } else { (&e.pied, if paires { &e.pied_paire } else { &e.pied }) };
+        let (d, dp) = if p.nue || p.ouverture && e.debut_sans_pied { (&vide, &vide) } else { (&pied, &pied_g) };
         let plein = |a: &[String; 3],
         b: &[String; 3]| a.iter().chain(b).any(|x| !x.is_empty());
         let (ht, hd) = (plein(t, tp), plein(d, dp));
         // La bande prend la moitié de la marge : le texte garde la même place avec ou sans elle.
+        let part = |marge: f32, b: &Bande| if b.distance == 0.0 {
+            marge * 0.5
+        } else {
+            (b.distance + b.taille * aspect::SIMPLE * 25.4 / 72.0).min(marge)
+        };
+        let (h_tete, h_pied) = (part(g.haut, &e.bande(true)), part(g.bas, &e.bande(false)));
         let genre = |oui: bool,
         n: &str,
         h: f32,
         cote: &str| if oui {
             format!(
                 "<style:{n}-style><style:header-footer-properties svg:height=\"{}\" fo:min-height=\"{}\" fo:margin-{cote}=\"0mm\" style:dynamic-spacing=\"false\"/></style:{n}-style>",
-                mm(h * 0.5),
-                mm(h * 0.5)
+                mm(h),
+                mm(h)
             )
         } else {
             format!("<style:{n}-style/>")
@@ -284,13 +427,13 @@ fn pages(l: &Livre, vues: &[Page]) -> (String, String) {
             mm(g.largeur),
             mm(g.hauteur),
             if g.largeur > g.hauteur { "landscape" } else { "portrait" },
-            mm(if ht { g.haut * 0.5 } else { g.haut }),
-            mm(if hd { g.bas * 0.5 } else { g.bas }),
+            mm(if ht { g.haut - h_tete } else { g.haut }),
+            mm(if hd { g.bas - h_pied } else { g.bas }),
             mm(g.interieur),
             mm(g.exterieur),
             if p.lim && e.liminaires == Folios::Romain { "i" } else { "1" },
-            genre(ht, "header", g.haut, "bottom"),
-            genre(hd, "footer", g.bas, "top"));
+            genre(ht, "header", h_tete, "bottom"),
+            genre(hd, "footer", h_pied, "top"));
         let suite = p.suite();
         let n = p.nom();
         let mut b = String::new();
@@ -322,7 +465,6 @@ fn pages(l: &Livre, vues: &[Page]) -> (String, String) {
 fn styles(l: &Livre, vues: &[Page]) -> String {
     let f = &l.format;
     let n = aspect::para(f, "corps", None);
-    let nu = Aspect { alinea: 0.0, apres: 0.0, aligne: Aligne::Gauche, interligne: 1.0, ..n.clone() };
     let large = f.page.largeur - f.page.interieur - f.page.exterieur;
     let mut s = format!(
         "<style:default-style style:family=\"paragraph\"><style:paragraph-properties style:tab-stop-distance=\"12.5mm\"/><style:text-properties style:font-name=\"{}\" fo:font-size=\"{}\" {}/></style:default-style><style:style style:name=\"Standard\" style:family=\"paragraph\" style:class=\"text\"/>",
@@ -333,10 +475,9 @@ fn styles(l: &Livre, vues: &[Page]) -> String {
     let mut p = |nom: &str,
     sur: &str,
     a: &Aspect,
-    petites: bool,
     attr: &str,
     tabs: &str| {
-        let c = props(a, f, petites);
+        let c = props(a, f);
         s += &format!(
             "<style:style style:name=\"{}\" style:display-name=\"{}\" style:family=\"paragraph\" style:parent-style-name=\"{}\"{attr}>{}</style:style>",
             id(nom),
@@ -351,16 +492,15 @@ fn styles(l: &Livre, vues: &[Page]) -> String {
     };
     for st in aspect::tous(f) {
         let (nom, sur) = style_odt(f, st);
-        let a = aspect::para(f, st, None);
-        p(&nom, sur, &a, false, "", "");
-        if st == "appel" { p("Endnote", "Standard", &a, false, "", "") }
+        let a = if st == "separateur" { aspect::coupure(f) } else { aspect::para(f, st, None) };
+        p(&nom, sur, &a, "", "");
+        if st == "appel" { p("Endnote", "Standard", &a, "", "") }
     }
     for (i, (m, (nom, sur))) in f.mises_en_page.iter().zip(styles_titres(f)).enumerate() {
         p(
             &nom,
             &sur,
             &aspect::titre(f, m),
-            m.casse == Casse::PetitesCapitales,
             &if m.niveau > 0 {
                 format!(" style:next-style-name=\"Text_20_body\" style:default-outline-level=\"{}\"", m.niveau)
             } else {
@@ -369,15 +509,14 @@ fn styles(l: &Livre, vues: &[Page]) -> String {
             ""
         );
         if m.corps != AspectCorps::default() {
-            p(&format!("Corps {i}, {}", m.nom), "Text body", &aspect::para(f, "corps", Some(m)), false, "", "")
+            p(&format!("Corps {i}, {}", m.nom), "Text body", &aspect::para(f, "corps", Some(m)), "", "")
         }
     }
     for k in 1..=6u8 {
         p(
             &format!("Contents {k}"),
             "Standard",
-            &Aspect { gauche: (k - 1) as f32 * 5.0, ..aspect::para(f, "table", None) },
-            false,
+            &Aspect { gauche: (k - 1) as f32 * 5.0, gras: k == 1 && f.table.gras, ..aspect::para(f, "table", None) },
             "",
             &format!(
                 "<style:tab-stop style:position=\"{}\" style:type=\"right\" style:leader-style=\"dotted\" style:leader-text=\".\"/>",
@@ -390,8 +529,20 @@ fn styles(l: &Livre, vues: &[Page]) -> String {
         mm(large / 2.0),
         mm(large)
     );
-    for (nom, avant) in [("Header", 0.0), ("Footer", f.page.bas * 0.2 * 72.0 / 25.4)] {
-        p(nom, "Standard", &Aspect { taille: f.entetes.taille, avant, groupe: false, ..nu.clone() }, false, "", &tabs)
+    for (nom, haut) in [("Header", true), ("Footer", false)] {
+        let b = f.entetes.bande(haut);
+        // Le pied se pose sous le blanc qui le sépare du texte.
+        let avant = if haut { 0.0 } else if b.distance > 0.0 { b.distance } else { f.page.bas * 0.2 } * 72.0 / 25.4;
+        p(nom, "Standard", &Aspect { avant, ..aspect::bande(f, haut) }, "", &tabs)
+    }
+    for (nom, haut) in [("Header", true), ("Footer", false)] {
+        if !f.entetes.bande(haut).filet { continue }
+        const P: &str = "<style:paragraph-properties";
+        let d = s.find(&format!("style:name=\"{nom}\"")).unwrap_or(0);
+        if let Some(i) = s[d..].find(P).map(|i| d + i + P.len()) {
+            let cote = if haut { "bottom" } else { "top" };
+            s.insert_str(i, &format!(" fo:border-{cote}=\"0.4pt solid #000000\" fo:padding-{cote}=\"3pt\""))
+        }
     }
     for (nom, c) in [
         ("Index Link", ""),
@@ -433,7 +584,10 @@ pub fn rendre(l: &Livre) -> Res<Vec<u8>> {
         let g = Page {
             nue,
             lim: lim && !nue,
-            ouverture: e.debut_sans_tete && !nue && !lim && e.tete.iter().chain(&e.tete_paire).any(|x| !x.is_empty()),
+            ouverture: !nue && !lim && (
+                e.debut_sans_tete && e.tete.iter().chain(&e.tete_paire).any(|x| !x.is_empty())
+                    || e.debut_sans_pied && e.pied.iter().chain(&e.pied_paire).any(|x| !x.is_empty())
+            ),
             belle: p.saut == Saut::Belle
         };
         // Un simple saut de page tant que la page maîtresse reste la même.
@@ -463,45 +617,49 @@ pub fn rendre(l: &Livre) -> Res<Vec<u8>> {
                     pg.clear();
                     sa.clear()
                 }
-                if t.lignes.is_empty() { (page, saut) = (pg, sa); continue }
-                let st = w.auto(st, &pg, &sa);
-                let lignes = t.lignes.iter()
-                    .map(|k| echappe(k, &mut true))
-                    .collect::<Vec<_>>()
-                    .join("<text:line-break/>");
-                let lignes = format!("<text:bookmark text:name=\"{}\"/>{lignes}", t.ancre);
-                c += &if t.niveau == 0 {
-                    format!("<text:p text:style-name=\"{st}\">{lignes}</text:p>")
-                } else {
-                    format!("<text:h text:style-name=\"{st}\" text:outline-level=\"{}\">{lignes}</text:h>", t.niveau)
-                }
+                let o = w.ouverture(l, t, st, &pg, &sa);
+                if o.is_empty() { (page, saut) = (pg, sa); continue }
+                c += &o
             }
-            Bloc::Para { style, mep, spans, premier, .. } => {
+            Bloc::Para(q) => {
+                let Para { style, mep, spans, nu, .. } = q;
                 let m = l.mep(*mep);
                 let st = match m {
                     Some(m) if *style == "corps"
                         && m.corps != AspectCorps::default() => format!("Corps {mep}, {}", m.nom),
                     _ => style_odt(f, style).0
                 };
-                let nu = if *style == "corps" && *premier && m.is_some_and(|m| !m.alinea_premier) {
-                    " fo:text-indent=\"0mm\" style:auto-text-indent=\"false\""
-                } else {
-                    ""
-                };
-                let st = w.auto(&st, &pg, &format!("{sa}{nu}"));
+                let nu = if *nu { " fo:text-indent=\"0mm\" style:auto-text-indent=\"false\"" } else { "" };
+                let lettrine = initiale(spans).filter(|_| q.lettrine > 0).map_or(String::new(), |i| format!(
+                    "<style:drop-cap style:lines=\"{}\" style:length=\"{}\" style:distance=\"0.5mm\"/>",
+                    q.lettrine,
+                    i.0.chars().count()
+                ));
+                let st = w.auto_avec(&st, &pg, &format!("{sa}{nu}"), &lettrine);
                 let t = w.spans(spans, false);
                 c += &format!("<text:p text:style-name=\"{st}\">{t}</text:p>")
             }
+            Bloc::Separateur(Signe::Blanc) => {
+                let h = if f.coupure.espace == Coupure::default().espace {
+                    String::new()
+                } else {
+                    format!(" fo:line-height=\"{}\"", pt(aspect::vide(f).max(1.0)))
+                };
+                let st = w.auto("Text body", &pg, &format!("{sa}{h}"));
+                c += &format!("<text:p text:style-name=\"{st}\"/>")
+            }
             Bloc::Separateur(t) => {
-                let st = w.auto(if t.is_empty() { "Text body" } else { "Séparateur" }, &pg, &sa);
-                c += &format!("<text:p text:style-name=\"{st}\">{}</text:p>", echappe(t, &mut true))
+                let st = w.auto("Séparateur", &pg, &sa);
+                let d = if let Signe::Dessin { nom, .. } = t { aspect::dessin_coupure(f, nom) } else { None };
+                let x = d.map_or_else(|| echappe(t.texte(), &mut true), |d| w.dessin(f, &d, None));
+                c += &format!("<text:p text:style-name=\"{st}\">{x}</text:p>")
             }
             Bloc::Table => {
                 // Le titre reste hors de la table : LibreOffice la refait sans perdre le saut de page.
                 let st = w.auto("Contents Heading", &pg, &format!(
                     "{sa} fo:text-align=\"center\" fo:margin-bottom=\"12pt\""
                 ));
-                let v: Vec<&Titre> = l.titres().filter(|t| !t.lignes.is_empty()).collect();
+                let v: Vec<&Titre> = l.titres().collect();
                 c += &format!(
                     "<text:p text:style-name=\"{st}\"><text:span text:style-name=\"T0\">{}</text:span></text:p><text:table-of-content text:name=\"Table des matières\" text:protected=\"false\"><text:table-of-content-source text:outline-level=\"{}\">",
                     x(&f.table.titre),
@@ -539,6 +697,9 @@ pub fn rendre(l: &Livre) -> Res<Vec<u8>> {
     );
     for (i, c) in w.para.iter().enumerate() {
         a += &format!("<style:style style:name=\"P{}\" {c}</style:style>", i + 1)
+    }
+    for (i, c) in w.allures.iter().enumerate() {
+        a += &format!("<style:style style:name=\"L{i}\" style:family=\"text\">{c}</style:style>")
     }
     for (i, (m, g)) in w.texte.iter().enumerate() {
         let mut t = String::new();
@@ -612,6 +773,14 @@ pub fn rendre(l: &Livre) -> Res<Vec<u8>> {
         z.start_file(n, serre)?;
         z.write_all(c.as_bytes())?;
         manifeste += &format!("<manifest:file-entry manifest:full-path=\"{n}\" manifest:media-type=\"text/xml\"/>")
+    }
+    for (i, (_, ext, o)) in w.images.iter().enumerate() {
+        z.start_file(format!("Pictures/image{i}.{ext}"), serre)?;
+        z.write_all(o)?;
+        manifeste += &format!(
+            "<manifest:file-entry manifest:full-path=\"Pictures/image{i}.{ext}\" manifest:media-type=\"image/{}\"/>",
+            if *ext == "png" { "png" } else { "jpeg" }
+        )
     }
     z.start_file("META-INF/manifest.xml", serre)?;
     z.write_all(format!("{manifeste}</manifest:manifest>").as_bytes())?;

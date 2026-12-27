@@ -1,5 +1,12 @@
 //! DOCX : styles nommés, vraies notes, sections, en-têtes et folios. Écrit pour Word et LibreOffice.
-use super::{aspect::{self, Aspect}, epub::{langue, x}, format::*, livre::*, variables::{self, Morceau}};
+use super::{
+    aspect::{self, Aspect, Piece},
+    epub::{langue, x},
+    format::*,
+    livre::*,
+    parure::{self, Dessin},
+    variables::{self, Morceau}
+};
 use crate::erreur::Res;
 use std::{collections::HashMap, io::{Cursor, Write}};
 use zip::{write::SimpleFileOptions, CompressionMethod, ZipWriter};
@@ -46,8 +53,152 @@ fn style_word(f: &Format, s: &str) -> (String, String, String) {
     }
 }
 struct P { ppr: String, corps: String }
-struct W { notes: Vec<(usize, String)>, liens: Vec<String>, fin: bool }
+struct W { notes: Vec<(usize, String)>, liens: Vec<String>, fin: bool, /// Nom, extension et octets des images.
+    images: Vec<(String, &'static str, Vec<u8>)> }
 impl W {
+    /// Un dessin dans la ligne. Word ne lit pas nos tracés : ils deviennent des images.
+    fn dessin(&mut self, f: &Format, d: &Dessin, c: Option<[u8; 3]>) -> String {
+        let (nom, o) = match d {
+            Dessin::Trace { nom, largeur, .. } => {
+                (
+                    format!("{nom}-{:.0}-{}", largeur * 10.0, parure::hexa(c.unwrap_or_default())),
+                    d.png(c).map(|o| ("png", o))
+                )
+            }
+            Dessin::Image { cle, .. } => (cle.clone(), f.images.get(cle).and_then(|v| parure::donnees(v)))
+        };
+        let i = match self.images.iter().position(|x| x.0 == nom) {
+            Some(i) => i,
+            None => {
+                let Some((ext, o)) = o else { return String::new() };
+                self.images.push((nom, ext, o));
+                self.images.len() - 1
+            }
+        };
+        let (l, h) = d.taille();
+        let (l, h) = ((l * 12_700.0) as i64, (h * 12_700.0) as i64);
+        format!(
+            "<w:r><w:drawing><wp:inline xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{l}\" cy=\"{h}\"/><wp:docPr id=\"{0}\" name=\"Ornement {0}\" descr=\"\"/><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:nvPicPr><pic:cNvPr id=\"{0}\" name=\"Ornement {0}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"image{i}\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{l}\" cy=\"{h}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>",
+            i + 1
+        )
+    }
+    /// Une ouverture : un paragraphe par suite de morceaux alignés pareil. Celui du titre porte le rang et le signet.
+    fn ouverture(&mut self, l: &Livre, t: &Titre, st: &str, avant: &str, signet: usize) -> Vec<P> {
+        let f = &l.format;
+        let vide = MiseEnPage::default();
+        let m = l.mep(t.mep).unwrap_or(&vide);
+        let a = aspect::titre(f, m);
+        let (v, tenu) = aspect::paragraphes(f, m, t);
+        let n = v.len();
+        v.into_iter().enumerate().map(|(i, g)| {
+            let saut = if i == 0 { avant } else { "" };
+            let espaces = (
+                tw(if i == 0 { a.avant } else { 0.0 }),
+                tw(if i + 1 == n { a.apres } else { g.last().map_or(0.0, |p| p.apres()) })
+            );
+            if let Piece::Filet { longueur, epaisseur, aligne, couleur, .. } = &g[0] {
+                let reste = tw(aspect::justification(f) - longueur).max(0);
+                let (ga, dr) = match aligne {
+                    Aligne::Centre => (reste / 2, reste / 2),
+                    Aligne::Droite => (reste, 0),
+                    _ => (0, reste)
+                };
+                return P {
+                    ppr: format!(
+                        "<w:pStyle w:val=\"Normal\"/><w:keepNext/>{saut}<w:pBdr><w:top w:val=\"single\" w:sz=\"{}\" w:space=\"0\" w:color=\"{}\"/></w:pBdr><w:spacing w:before=\"{}\" w:after=\"{}\" w:line=\"20\" w:lineRule=\"exact\"/><w:ind w:left=\"{ga}\" w:right=\"{dr}\"/>",
+                        (epaisseur * 8.0).round().max(2.0),
+                        couleur.map_or("auto".into(), parure::hexa),
+                        espaces.0,
+                        espaces.1
+                    ),
+                    corps: String::new()
+                }
+            }
+            let mut c = String::new();
+            for (k, p) in g.iter().enumerate() {
+                let (r, x_) = match p {
+                    Piece::Ligne { role, t: x_, a } => {
+                        // Word inverse le gras, l'italique et les petites capitales que deux styles demandent à la fois : ils se disent ici, une fois pour toutes.
+                        let oui = |b: bool| if b { 1 } else { 0 };
+                        let r = if m.est_travaillee() { format!(
+                            "<w:rPr><w:rStyle w:val=\"{}\"/><w:b w:val=\"{}\"/><w:i w:val=\"{}\"/><w:smallCaps w:val=\"{}\"/></w:rPr>",
+                            id_role(t.mep, *role),
+                            oui(a.gras),
+                            oui(a.italique),
+                            oui(a.petites)
+                        ) } else { String::new() };
+                        let x_ = format!("<w:r>{r}<w:t xml:space=\"preserve\">{}</w:t></w:r>", x(x_));
+                        (r, x_)
+                    }
+                    Piece::Dessin { d, couleur, .. } => (String::new(), self.dessin(f, d, *couleur)),
+                    Piece::Filet { .. } => continue
+                };
+                c += &x_;
+                if k + 1 == g.len() { continue }
+                c += &format!("<w:r>{r}<w:br/></w:r>");
+                // Un titre reste un seul paragraphe, sans quoi Word n'en mettrait qu'un bout dans sa table : l'écart est une ligne vide à sa taille.
+                if p.apres() > 0.0 {
+                    let s = (aspect::corps_vide(p.apres(), &a) * 2.0).round() as i32;
+                    c += &format!("<w:r><w:rPr><w:sz w:val=\"{s}\"/><w:szCs w:val=\"{s}\"/></w:rPr><w:br/></w:r>")
+                }
+            }
+            let al = jc(g[0].aligne());
+            let espaces = format!("<w:spacing w:before=\"{}\" w:after=\"{}\"", espaces.0, espaces.1);
+            if Some(i) == tenu {
+                let propre = if m.est_travaillee() {
+                    format!("{espaces}/><w:jc w:val=\"{al}\"/>")
+                } else {
+                    String::new()
+                };
+                P {
+                    ppr: format!("<w:pStyle w:val=\"{st}\"/>{saut}{propre}"),
+                    corps: format!(
+                        "<w:bookmarkStart w:id=\"{signet}\" w:name=\"{}\"/>{c}<w:bookmarkEnd w:id=\"{signet}\"/>",
+                        t.ancre
+                    )
+                }
+            } else {
+                P {
+                    ppr: format!(
+                        "<w:pStyle w:val=\"Normal\"/><w:keepNext/>{saut}{espaces} w:line=\"{}\" w:lineRule=\"auto\"/><w:jc w:val=\"{al}\"/>",
+                        (a.interligne * 240.0).round() as i32
+                    ),
+                    corps: c
+                }
+            }
+        }).collect()
+    }
+    /// La lettrine de Word : un paragraphe d'une lettre, dans un cadre que le texte contourne.
+    fn lettrine(l: &Livre, q: &Para, i: &str, m: u16, avant: &str) -> P {
+        let f = &l.format;
+        let a = aspect::para(f, "corps", l.mep(q.mep));
+        let (n, ligne, cap) = (
+            q.lettrine as f32,
+            a.taille * a.interligne * aspect::SIMPLE,
+            super::polices::mesures(f).0
+        );
+        let taille = ((n - 1.0) * ligne + cap * a.taille) / cap;
+        P {
+            ppr: format!(
+                "<w:pStyle w:val=\"Corps\"/><w:keepNext/>{avant}<w:framePr w:dropCap=\"drop\" w:lines=\"{}\" w:hSpace=\"57\" w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"text\"/><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"{}\" w:lineRule=\"exact\"/><w:ind w:firstLine=\"0\"/><w:jc w:val=\"left\"/><w:textAlignment w:val=\"baseline\"/>",
+                q.lettrine,
+                tw(n * ligne)
+            ),
+            corps: {
+                let (o, i) = ouvrant(i);
+                let bas = -taille * 0.18;
+                let un = |t: &str, taille: f32, haut: f32| if t.is_empty() { String::new() } else { format!(
+                    "<w:r><w:rPr>{}{}<w:position w:val=\"{}\"/><w:sz w:val=\"{3}\"/><w:szCs w:val=\"{3}\"/></w:rPr><w:t xml:space=\"preserve\">{4}</w:t></w:r>",
+                    if m & GRAS != 0 { "<w:b/>" } else { "" },
+                    if m & ITALIQUE != 0 { "<w:i/>" } else { "" },
+                    haut.round() as i32,
+                    (taille * 2.0).round() as i32,
+                    x(t)
+                ) };
+                un(o, a.taille, bas + (n - 1.0) * ligne * 2.0) + &un(i, taille, bas)
+            }
+        }
+    }
     fn rpr(m: u16, langue_: Option<&str>, style: &str) -> String {
         let mut s = String::new();
         if !style.is_empty() {
@@ -106,13 +257,20 @@ impl W {
         } } s
     }
 }
-fn ppr(a: &Aspect, f: &Format) -> String {
-    let jc = match a.aligne {
+fn jc(a: Aligne) -> &'static str {
+    match a {
         Aligne::Gauche => "left",
         Aligne::Centre => "center",
         Aligne::Droite => "right",
         Aligne::Justifie => "both"
-    };
+    }
+}
+/// Style de caractères d'une ligne de l'ouverture.
+fn id_role(mep: usize, r: Role) -> String {
+    format!("Ouverture{mep}{}", match r { Role::Numero => "Numero", Role::Titre => "Titre", Role::Suite => "Suite" })
+}
+fn ppr(a: &Aspect, f: &Format) -> String {
+    let jc = jc(a.aligne);
     format!(
         "{}<w:widowControl/>{}<w:spacing w:before=\"{}\" w:after=\"{}\" w:line=\"{}\" w:lineRule=\"auto\"/><w:ind w:left=\"{}\" w:right=\"{}\" w:firstLine=\"{}\"/>{}<w:jc w:val=\"{jc}\"/>",
         if a.solidaire { "<w:keepNext/>" } else { "" },
@@ -130,9 +288,16 @@ fn rpr(a: &Aspect, f: &Format) -> String {
     let p = x(&aspect::polices(f, a.police)[0]);
     let s = (a.taille * 2.0).round() as i32;
     format!(
-        "<w:rFonts w:ascii=\"{p}\" w:hAnsi=\"{p}\" w:cs=\"{p}\" w:eastAsia=\"{p}\"/>{}{}<w:sz w:val=\"{s}\"/><w:szCs w:val=\"{s}\"/>",
+        "<w:rFonts w:ascii=\"{p}\" w:hAnsi=\"{p}\" w:cs=\"{p}\" w:eastAsia=\"{p}\"/>{}{}{}{}{}<w:sz w:val=\"{s}\"/><w:szCs w:val=\"{s}\"/>",
         if a.gras { "<w:b/>" } else { "<w:b w:val=\"0\"/>" },
-        if a.italique { "<w:i/>" } else { "<w:i w:val=\"0\"/>" }
+        if a.italique { "<w:i/>" } else { "<w:i w:val=\"0\"/>" },
+        if a.petites { "<w:smallCaps/>" } else { "" },
+        a.couleur.map_or(String::new(), |c| format!("<w:color w:val=\"{}\"/>", parure::hexa(c))),
+        if a.ecart == 0.0 {
+            String::new()
+        } else {
+            format!("<w:spacing w:val=\"{}\"/>", tw(a.taille * a.ecart / 100.0))
+        }
     )
 }
 /// Style Word de chaque mise en page : « heading N » pour la première de ce rang, dérivé pour les suivantes.
@@ -163,17 +328,16 @@ fn styles(l: &Livre) -> String {
     nom: &str,
     sur: &str,
     a: &Aspect,
-    petites: bool,
     plus: &str| s += &format!(
         "<w:style w:type=\"paragraph\" w:styleId=\"{id}\"><w:name w:val=\"{}\"/><w:basedOn w:val=\"{sur}\"/><w:qFormat/><w:pPr>{}{plus}</w:pPr><w:rPr>{}</w:rPr></w:style>",
         x(nom),
         ppr(a, f),
-        if petites { rpr(a, f).replacen("<w:sz ", "<w:smallCaps/><w:sz ", 1) } else { rpr(a, f) }
+        rpr(a, f)
     );
     for st in aspect::tous(f) {
         let (id, nom, sur) = style_word(f, st);
-        let a = aspect::para(f, st, None);
-        p(&id, &nom, &sur, &a, false, "")
+        let a = if st == "separateur" { aspect::coupure(f) } else { aspect::para(f, st, None) };
+        p(&id, &nom, &sur, &a, "")
     }
     for (i, (m, (id, nom, sur))) in f.mises_en_page.iter().zip(styles_titres(f)).enumerate() {
         p(
@@ -181,7 +345,6 @@ fn styles(l: &Livre) -> String {
             &nom,
             sur.as_deref().unwrap_or("Normal"),
             &aspect::titre(f, m),
-            m.casse == Casse::PetitesCapitales,
             &if m.niveau > 0 { format!("<w:outlineLvl w:val=\"{}\"/>", m.niveau - 1) } else { String::new() }
         );
         if m.corps != AspectCorps::default() {
@@ -190,25 +353,27 @@ fn styles(l: &Livre) -> String {
                 &format!("Corps, {}", m.nom),
                 "Corps",
                 &aspect::para(f, "corps", Some(m)),
-                false,
                 ""
             )
         }
     }
     for k in 1..=6u8 {
         let a = Aspect { gauche: (k - 1) as f32 * 5.0, ..aspect::para(f, "table", None) };
-        p(&format!("TM{k}"), &format!("toc {k}"), "Normal", &a, false, "")
+        let a = Aspect { gras: a.gras || k == 1 && f.table.gras, ..a };
+        p(&format!("TM{k}"), &format!("toc {k}"), "Normal", &a, "")
     }
-    for (id, nom) in [("Entete", "header"), ("Pieddepage", "footer")] {
-        let a = Aspect {
-            taille: f.entetes.taille,
-            interligne: 1.0,
-            alinea: 0.0,
-            apres: 0.0,
-            aligne: Aligne::Gauche,
-            ..n.clone()
-        };
-        p(id, nom, "Normal", &a, false, "")
+    for (id, nom, haut) in [("Entete", "header", true), ("Pieddepage", "footer", false)] {
+        p(id, nom, "Normal", &aspect::bande(f, haut), "")
+    }
+    for (i, m) in f.mises_en_page.iter().enumerate().filter(|x| x.1.est_travaillee()) {
+        for (r, n) in [(Role::Numero, "numéro"), (Role::Titre, "titre"), (Role::Suite, "suite")] {
+            s += &format!(
+                "<w:style w:type=\"character\" w:styleId=\"{}\"><w:name w:val=\"{}\"/><w:rPr>{}</w:rPr></w:style>",
+                id_role(i, r),
+                x(&format!("{}, {n}", m.nom)),
+                rpr(&aspect::ligne_titre(f, m, r), f)
+            )
+        }
     }
     s + "<w:style w:type=\"character\" w:styleId=\"Appelnotedebasdep\"><w:name w:val=\"footnote reference\"/><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr></w:style><w:style w:type=\"character\" w:styleId=\"Appeldenotedefin\"><w:name w:val=\"endnote reference\"/><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr></w:style><w:style w:type=\"character\" w:styleId=\"Lienhypertexte\"><w:name w:val=\"Hyperlink\"/><w:rPr><w:u w:val=\"single\"/></w:rPr></w:style><w:style w:type=\"character\" w:styleId=\"Marquedecommentaire\"><w:name w:val=\"annotation reference\"/><w:rPr><w:sz w:val=\"16\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Commentaire\"><w:name w:val=\"annotation text\"/><w:basedOn w:val=\"Normal\"/><w:rPr><w:sz w:val=\"20\"/></w:rPr></w:style><w:style w:type=\"character\" w:styleId=\"CodeCar\"><w:name w:val=\"HTML Code\"/><w:rPr><w:rFonts w:ascii=\"Courier New\" w:hAnsi=\"Courier New\" w:cs=\"Courier New\"/></w:rPr></w:style></w:styles>"
 }
@@ -220,18 +385,26 @@ fn champ(code: &str, cache: &str) -> String {
 fn bande(l: &Livre, v: &[String; 3], titre: &str, tete: bool) -> String {
     let f = &l.format;
     let large = mm(f.page.largeur - f.page.interieur - f.page.exterieur);
+    let allure = f.entetes.bande(tete);
+    let k = |t: &str| if allure.casse == Casse::Majuscules { t.to_uppercase() } else { t.to_string() };
     let un = |t: &str| -> String {
         variables::entete(t, &l.faits).into_iter().map(|m| match m {
-            Morceau::Texte(t) => format!("<w:r><w:t xml:space=\"preserve\">{}</w:t></w:r>", x(&t)),
+            Morceau::Texte(t) => format!("<w:r><w:t xml:space=\"preserve\">{}</w:t></w:r>", x(&k(&t))),
             Morceau::Page => champ("PAGE", "1"),
             Morceau::Pages => champ("NUMPAGES", "1"),
-            Morceau::Chapitre => format!("<w:r><w:t xml:space=\"preserve\">{}</w:t></w:r>", x(titre))
+            Morceau::Chapitre => format!("<w:r><w:t xml:space=\"preserve\">{}</w:t></w:r>", x(&k(titre)))
         }).collect()
     };
     let (b, st) = if tete { ("hdr", "Entete") } else { ("ftr", "Pieddepage") };
     let vide = v.iter().all(|x| x.is_empty());
     format!(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:{b} {NS}><w:p><w:pPr><w:pStyle w:val=\"{st}\"/><w:tabs><w:tab w:val=\"center\" w:pos=\"{}\"/><w:tab w:val=\"right\" w:pos=\"{large}\"/></w:tabs></w:pPr>{}</w:p></w:{b}>",
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:{b} {NS}><w:p><w:pPr><w:pStyle w:val=\"{st}\"/>{}<w:tabs><w:tab w:val=\"center\" w:pos=\"{}\"/><w:tab w:val=\"right\" w:pos=\"{large}\"/></w:tabs></w:pPr>{}</w:p></w:{b}>",
+        if allure.filet && !vide {
+            let b = if tete { "bottom" } else { "top" };
+            format!("<w:pBdr><w:{b} w:val=\"single\" w:sz=\"4\" w:space=\"3\" w:color=\"auto\"/></w:pBdr>")
+        } else {
+            String::new()
+        },
         large / 2,
         if vide {
             String::new()
@@ -244,7 +417,7 @@ pub fn rendre(l: &Livre) -> Res<Vec<u8>> {
     let f = &l.format;
     let e = &f.entetes;
     let pg = &f.page;
-    let mut w = W { notes: vec![], liens: vec![], fin: l.notes != PlaceNotes::Page };
+    let mut w = W { notes: vec![], liens: vec![], fin: l.notes != PlaceNotes::Page, images: vec![] };
     let titres = styles_titres(f);
     let paires = pg.vis_a_vis && e.tete_paire.iter().chain(&e.pied_paire).any(|x| !x.is_empty());
     let courant = e.tete.iter()
@@ -254,6 +427,7 @@ pub fn rendre(l: &Livre) -> Res<Vec<u8>> {
         .any(|t| t.contains("{chapitre}"));
     // Une section par saut de page seulement si la maquette l'exige ; sinon un manuscrit reste d'un seul tenant.
     let decoupe = e.debut_sans_tete
+        || e.debut_sans_pied
         || courant
         || l.notes == PlaceNotes::Chapitre
         || l.parties.iter().any(|p| p.saut == Saut::Belle);
@@ -291,41 +465,47 @@ pub fn rendre(l: &Livre) -> Res<Vec<u8>> {
                     } else {
                         avant
                     };
-                    attend_saut = false;
-                    if t.lignes.is_empty() { continue }
                     signets += 1;
-                    let c = t.lignes.iter()
-                        .map(|k| format!("<w:r><w:t xml:space=\"preserve\">{}</w:t></w:r>", x(k)))
-                        .collect::<Vec<_>>()
-                        .join("<w:r><w:br/></w:r>");
-                    paras.push(P {
-                        ppr: format!("<w:pStyle w:val=\"{st}\"/>{avant}"),
-                        corps: format!(
-                            "<w:bookmarkStart w:id=\"{signets}\" w:name=\"{}\"/>{c}<w:bookmarkEnd w:id=\"{signets}\"/>",
-                            t.ancre
-                        )
-                    })
+                    paras.append(&mut w.ouverture(l, t, st, avant, signets))
                 }
-                Bloc::Para { style, mep, spans, premier, .. } => {
+                Bloc::Para(q) => {
+                    let Para { style, mep, spans, nu, .. } = q;
                     let m = l.mep(*mep);
                     let st = if *style == "corps"
                         && m.is_some_and(|m| m.corps != AspectCorps::default()) { format!("Corps{mep}") } else { style_word(f, style).0 };
-                    let nu = if *style == "corps" && *premier && m.is_some_and(|m| !m.alinea_premier) {
-                        "<w:ind w:firstLine=\"0\"/>"
-                    } else {
-                        ""
-                    };
-                    let c = w.spans(spans, false);
+                    let nu = if *nu { "<w:ind w:firstLine=\"0\"/>" } else { "" };
+                    let (mut avant, mut reste) = (avant, None);
+                    if let Some((i, m, r)) = initiale(spans).filter(|_| q.lettrine > 0) {
+                        paras.push(W::lettrine(l, q, &i, m, avant));
+                        (avant, reste) = ("", Some(r))
+                    }
+                    let c = w.spans(reste.as_ref().unwrap_or(spans), false);
                     paras.push(P { ppr: format!("<w:pStyle w:val=\"{st}\"/>{avant}{nu}"), corps: c })
                 }
-                Bloc::Separateur(t) => paras.push(P {
-                    ppr: format!("<w:pStyle w:val=\"{}\"/>{avant}", if t.is_empty() { "Corps" } else { "Separateur" }),
-                    corps: if t.is_empty() {
-                        String::new()
-                    } else {
-                        format!("<w:r><w:t xml:space=\"preserve\">{}</w:t></w:r>", x(t))
-                    }
+                Bloc::Separateur(Signe::Blanc) => paras.push(P {
+                    ppr: format!(
+                        "<w:pStyle w:val=\"Corps\"/>{avant}{}",
+                        if f.coupure.espace == Coupure::default().espace {
+                            String::new()
+                        } else {
+                            format!(
+                                "<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"{}\" w:lineRule=\"exact\"/>",
+                                tw(aspect::vide(f).max(1.0))
+                            )
+                        }
+                    ),
+                    corps: String::new()
                 }),
+                Bloc::Separateur(t) => {
+                    let d = if let Signe::Dessin { nom, .. } = t { aspect::dessin_coupure(f, nom) } else { None };
+                    paras.push(P {
+                        ppr: format!("<w:pStyle w:val=\"Separateur\"/>{avant}"),
+                        corps: match d {
+                            Some(d) => w.dessin(f, &d, None),
+                            None => format!("<w:r><w:t xml:space=\"preserve\">{}</w:t></w:r>", x(t.texte()))
+                        }
+                    })
+                }
                 Bloc::Table => {
                     let g = mm(pg.largeur - pg.interieur - pg.exterieur);
                     paras.push(P {
@@ -337,7 +517,7 @@ pub fn rendre(l: &Livre) -> Res<Vec<u8>> {
                             x(&f.table.titre)
                         )
                     });
-                    let v: Vec<&Titre> = l.titres().filter(|t| !t.lignes.is_empty()).collect(); let n = v.len();
+                    let v: Vec<&Titre> = l.titres().collect(); let n = v.len();
                     for (k, t) in v.into_iter().enumerate() {
                         let debut = if k == 0 {
                             format!(
@@ -380,14 +560,20 @@ pub fn rendre(l: &Livre) -> Res<Vec<u8>> {
                     if tete { "header" } else { "footer" }
                 )
             };
-            let (t, d) = (if sans || lim { &vide } else { &e.tete }, if sans { &vide } else { &e.pied });
+            let (tete, pied) = (e.places(true, false), e.places(false, false));
+            let (tete_g, pied_g) = (e.places(true, true), e.places(false, true));
+            let (t, d) = (if sans || lim { &vide } else { &tete }, if sans { &vide } else { &pied });
             r(true, "default", t);
             r(false, "default", d);
             if paires {
-                r(true, "even", if sans || lim { &vide } else { &e.tete_paire });
-                r(false, "even", if sans { &vide } else { &e.pied_paire })
+                r(true, "even", if sans || lim { &vide } else { &tete_g });
+                r(false, "even", if sans { &vide } else { &pied_g })
             }
-            let sans_tete = e.debut_sans_tete && !sans; if sans_tete { r(true, "first", &vide); r(false, "first", d) }
+            let sans_tete = (e.debut_sans_tete || e.debut_sans_pied) && !sans;
+            if sans_tete {
+                r(true, "first", if e.debut_sans_tete { &vide } else { t });
+                r(false, "first", if e.debut_sans_pied { &vide } else { d })
+            }
             let num = if lim && e.liminaires == Folios::Romain {
                 "<w:pgNumType w:fmt=\"lowerRoman\"/>"
             } else if p.zone != Zone::Liminaire && !corps_vu && e.liminaires != Folios::Suite {
@@ -416,8 +602,8 @@ pub fn rendre(l: &Livre) -> Res<Vec<u8>> {
                 mm(pg.exterieur),
                 mm(pg.bas),
                 mm(pg.interieur),
-                mm(pg.haut * 0.5),
-                mm(pg.bas * 0.5),
+                bord(pg.haut, &e.bande(true)),
+                bord(pg.bas, &e.bande(false)),
                 if sans_tete { "<w:titlePg/>" } else { "" }
             );
             let dernier = suivante.is_none();
@@ -470,6 +656,17 @@ pub fn rendre(l: &Livre) -> Res<Vec<u8>> {
             x(u)
         )
     }
+    for (i, (_, ext, _)) in w.images.iter().enumerate() {
+        rels += &format!("<Relationship Id=\"image{i}\" Type=\"{REL}/image\" Target=\"media/image{i}.{ext}\"/>")
+    }
+    for ext in ["png", "jpg"] {
+        if w.images.iter().any(|x| x.1 == ext) {
+            types += &format!(
+                "<Default Extension=\"{ext}\" ContentType=\"image/{}\"/>",
+                if ext == "png" { "png" } else { "jpeg" }
+            )
+        }
+    }
     for (i, (_, t)) in bandes.iter().enumerate() {
         let g = if *t { "header" } else { "footer" };
         rels += &format!("<Relationship Id=\"bande{i}\" Type=\"{REL}/{g}\" Target=\"bande{i}.xml\"/>");
@@ -514,6 +711,10 @@ pub fn rendre(l: &Livre) -> Res<Vec<u8>> {
     }
     let mut z = ZipWriter::new(Cursor::new(Vec::new()));
     let o = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+    for (i, (_, ext, c)) in w.images.iter().enumerate() {
+        z.start_file(format!("word/media/image{i}.{ext}"), o)?;
+        z.write_all(c)?
+    }
     let mut mettre = |n: &str,
     c: &str| -> Res<()> { z.start_file(n, o)?; z.write_all(c.as_bytes())?; Ok(()) };
     const RELS: &str = "xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"";
@@ -538,6 +739,11 @@ pub fn rendre(l: &Livre) -> Res<Vec<u8>> {
     }
     for (i, (c, _)) in bandes.iter().enumerate() { mettre(&format!("word/bande{i}.xml"), c)? }
     Ok(z.finish()?.into_inner())
+}
+/// Du bord de la feuille à une bande : la moitié de la marge, ou ce que laisse la distance demandée.
+fn bord(marge: f32, b: &Bande) -> i32 {
+    if b.distance == 0.0 { return mm(marge * 0.5) }
+    (mm(marge - b.distance) - tw(b.taille * aspect::SIMPLE)).max(0)
 }
 /// La partie `k` ouvre-t-elle une section Word ?
 fn coupe_avant(l: &Livre, k: usize, decoupe: bool) -> bool {

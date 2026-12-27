@@ -28,7 +28,11 @@ use uuid::Uuid;
 }
 #[tauri::command(async)] pub fn formats() -> Value {
     std::thread::spawn(compilation::pdf::prechauffer);
-    json!({ "formats": format::lister(&formats_perso()), "variables": compilation::variables::noms() })
+    json!({
+        "formats": format::lister(&formats_perso()),
+        "variables": compilation::variables::noms(),
+        "dessins": compilation::parure::apercus()
+    })
 }
 #[tauri::command(async)] pub fn format_enregistrer(format: Format) -> Res<Format> {
     format::enregistrer(&formats_perso(), format)
@@ -40,9 +44,23 @@ use uuid::Uuid;
 #[tauri::command(async)] pub fn format_exporter(format: Format, chemin: PathBuf) -> Res<()> {
     format::exporter(&format.corriger(), &chemin)
 }
-#[tauri::command(async)] pub fn compiler_apercu(a: S, demande: Demande, format: Format) -> Res<compilation::Apercu> {
+#[tauri::command(async)] pub fn compiler_apercu(
+    a: S,
+    demande: Demande,
+    format: Format,
+    vue: Option<compilation::Vue>
+) -> Res<compilation::Apercu> {
     let s = a.avec(|p| Ok(compilation::Source::depuis(p, &demande)))?;
-    proteger(|| compilation::apercu(&s, &demande, &format.corriger()))
+    proteger(|| compilation::apercu(&s, &demande, &format.corriger(), &vue.unwrap_or_default()))
+}
+/// Combien de pages fera le livre entier, une fois imprimé.
+#[tauri::command(async)] pub fn compiler_pages(a: S, demande: Demande, format: Format) -> Res<compilation::Pages> {
+    let s = a.avec(|p| Ok(compilation::Source::depuis(p, &demande)))?;
+    proteger(|| compilation::compter_pages(&s, &demande, &format.corriger()))
+}
+/// Une image choisie pour un ornement, réduite, prête à voyager dans une présentation.
+#[tauri::command(async)] pub fn ornement_lire(chemin: PathBuf) -> Res<String> {
+    proteger(|| compilation::parure::reduire(&chemin))
 }
 #[tauri::command(async)] pub fn compiler(
     a: S,

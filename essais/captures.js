@@ -36,14 +36,27 @@
   await attendre(() => !$('.en-plan'));
   K.lancer('compiler');
   await attendre(() => $('dialog.compiler'));
+  const c = $('dialog.compiler'), vue = $('.vue', c), pret_ = async () => {
+    await dors(500);
+    await attendre(() => !vue.hasAttribute('aria-busy'));
+    await dors(400);
+  };
+  await pret_();
   $('[data-sortie=pdf] input').click();
-  await dors(300);
-  [...document.querySelectorAll('dialog.compiler button,dialog.compiler label')].find(x =>
-    x.textContent.includes('140 × 205')).click();
+  await pret_();
+  $('[name=format]', c).value = 'livre';
+  $('[name=format]', c).dispatchEvent(new Event('change', { bubbles: true }));
+  await pret_();
+  $('[data-rubrique=ouvertures]', c).click();
+  await dors(200);
+  $('[data-tuile=ornement]', c).click();
+  await pret_();
+  $('[data-cle=co_avance]', c).click();
+  await pret_();
+  $('[data-cle=co_recule]', c).click();
+  await pret_();
   document.activeElement.blur();
-  await dors(3000);
-  $('dialog.compiler .milieu>*').scrollTop = 1560;
-  await dors(700);
+  await attendre(() => / sur /.test($('.ou', c).textContent));
   await cliche('compiler');
   $('dialog.compiler').dispatchEvent(new Event('fermer'));
   await dors(400);
