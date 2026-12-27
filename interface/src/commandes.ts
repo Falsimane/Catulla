@@ -58,6 +58,7 @@ import {
 } from './classeur.ts';
 import { entreesValeurs } from './plan.ts';
 import { choisirImage, retirerImage } from './images.ts';
+import { choisirIllustration } from './illustrations.ts';
 import { entreesEspaces, garderEspace, gererEspaces, ouvrirEspaces, prendreEspace } from './espaces.ts';
 import { gererVersions } from './versions.ts';
 import { detacher, estGarde, garder } from './acote.ts';
@@ -233,6 +234,12 @@ export const C: Partial<Record<Cle, Cmd>> = {
     touche: 'Ctrl+Maj+L', ...texteSeul, faire: () => {
       if (ed().vue.state.selection.empty) avis(t('surligner_choisir')); else menuSurligner();
     }, ecrit: true
+  },
+  image_inserer: {
+    ...texteSeul, ecrit: true, faire: async () => {
+      const e = ed();
+      try { const x = await choisirIllustration(); if (x) e.image(x); } catch (x) { avis(erreur(x)); }
+    }
   },
   saut_scene: { touche: 'Ctrl+Maj+H', ...texteSeul, faire: () => ed().separateur(), ecrit: true },
   caracteres: { touche: 'Ctrl+Alt+S', ...texteSeul, faire: () => caracteres(poserTexte), ecrit: true },

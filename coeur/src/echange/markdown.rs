@@ -253,6 +253,15 @@ pub fn blocs(b: &[Value], notes: &mut Vec<String>) -> String {
     for x in b {
         if x["type"] == "separateur" { v.push("* * *".into()); continue }
         let c = x["content"].as_array().map_or(&[][..], |v| v);
+        if x["type"] == "image" {
+            if let Some(f) = x["attrs"]["fichier"].as_str() {
+                let d = proteger(x["attrs"]["desc"].as_str().unwrap_or("")).replace(['\n', '\r'], " ");
+                v.push(format!("![{d}](<{f}>)"))
+            }
+            let l = ligne(c, notes);
+            if !l.trim().is_empty() { v.push(debut_sur(l)) }
+            continue
+        }
         let style = x["attrs"]["style"].as_str().unwrap_or("corps");
         if style == "code" { v.push(format!("```\n{}\n```", extraire_brut(c))); continue }
         let l = ligne(c, notes); if l.trim().is_empty() { continue }

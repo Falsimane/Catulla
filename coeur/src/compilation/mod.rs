@@ -5,6 +5,7 @@ pub mod epub;
 pub mod feuille;
 pub mod fiches;
 pub mod format;
+pub mod illustration;
 pub mod livre;
 pub mod odt;
 pub mod parure;
@@ -71,7 +72,12 @@ pub struct FicheLivre {
     pub description: String,
     pub sujets: String,
     pub droits: String,
-    pub date: String
+    pub date: String,
+    pub serie: String,
+    /// Zéro : la série n'a pas de numéros.
+    pub tome: usize,
+    /// La série ne paraît pas sur la page de titre ; la liseuse la connaît quand même.
+    pub serie_cachee: bool
 }
 #[derive(Serialize, Deserialize, Clone, Debug, Default)] #[serde(rename_all = "camelCase", default)]
 pub struct Options { /// Vide : selon le format.
@@ -113,7 +119,9 @@ pub struct Source {
     pub manuscrit: Option<Noeud>,
     pub annexes: HashMap<Uuid, Noeud>,
     pub docs: HashMap<Uuid, Document>,
-    medias: HashMap<Uuid, (PathBuf, String)>
+    medias: HashMap<Uuid, (PathBuf, String)>,
+    /// Les images des textes, par leur identifiant.
+    fichiers: HashMap<String, illustration::Fichier>
 }
 impl Source {
     pub fn depuis(p: &Projet, d: &Demande) -> Self {
@@ -137,7 +145,17 @@ impl Source {
         let mut ids = vec![];
         manuscrit.iter().chain(annexes.values()).for_each(|n| n.ids(&mut ids));
         let ids: HashSet<Uuid> = ids.into_iter().collect();
-        let docs = ids.iter().filter_map(|i| Some((*i, p.docs.get(i)?.clone()))).collect();
+        let docs: HashMap<Uuid, Document> = ids.iter()
+            .filter_map(|i| Some((*i, p.docs.get(i)?.clone())))
+            .collect();
+        let fichiers = docs.values()
+            .flat_map(|d| [&d.contenu, &d.notes])
+            .flat_map(|l| crate::images::images_du_texte(l))
+            .filter_map(|(i, _)| Some((
+                i.id.to_string(),
+                illustration::Fichier::nouveau(p.chemin_image(&i).ok()?)
+            )))
+            .collect();
         let medias = d.couverture.iter().filter_map(|i| {
             let f = p.docs.get(i)?.fichier.as_ref()?;
             Some((*i, (p.chemin_media(*i, &f.ext).ok()?, f.ext.to_lowercase())))
@@ -151,9 +169,11 @@ impl Source {
             manuscrit,
             annexes,
             docs,
-            medias
+            medias,
+            fichiers
         }
     }
+    pub fn fichier(&self, cle: &str) -> Option<&illustration::Fichier> { self.fichiers.get(cle) }
     pub fn image(&self, id: Uuid) -> Option<livre::Image> {
         let (c, e) = self.medias.get(&id)?;
         if !["png", "jpg", "jpeg", "gif", "svg", "webp"].contains(&e.as_str()) { return None }
@@ -187,14 +207,21 @@ pub fn bilan(l: &Livre) -> Bilan {
 }
 /// Le livre entier en octets. Un livre vide est refusé.
 pub fn compiler(source: &Source, d: &Demande, f: &Format) -> Res<(Vec<u8>, Bilan)> {
-    let mut l = livre::assembler(source, d, f);
-    verifier(&mut l, d.sortie);
-    if l.parties.is_empty() || l.alertes.iter().any(|a| a.code == "livre_vide") { return err("livre_vide", "") }
+    let l = entier(source, d, f)?;
     let o = rendre(&l, d.sortie)?;
     Ok((o, bilan(&l)))
 }
+/// Le livre entier, vérifié, avec ses images : prêt à être rendu ou imprimé.
+pub fn entier(source: &Source, d: &Demande, f: &Format) -> Res<Livre> {
+    let mut l = livre::assembler(source, d, f);
+    verifier(&mut l, d.sortie);
+    if l.parties.is_empty() || l.alertes.iter().any(|a| a.code == "livre_vide") { return err("livre_vide", "") }
+    if !matches!(d.sortie, Sortie::Md | Sortie::Txt) { illustration::charger(&mut l, source, d.sortie, false) }
+    Ok(l)
+}
 /// Ce qui ne vaut que pour un livre numérique, et qu'il faut savoir avant de l'écrire.
 fn verifier(l: &mut Livre, s: Sortie) {
+    illustration::verifier(l, s);
     if !matches!(s, Sortie::Epub | Sortie::Html) { return }
     match feuille::lire(&l.format.numerique.css) {
         Err(feuille::Faute(n)) => l.alertes.push(Alerte::nouvelle("css_invalide", &n.to_string())),
@@ -214,7 +241,8 @@ fn verifier(l: &mut Livre, s: Sortie) {
     pub parties: Vec<Etape>,
     pub debut: usize,
     pub fin: usize, /// Pages blanches posées devant l'extrait, pour que chaque page reste de son côté.
-    pub blanches: usize
+    pub blanches: usize, /// Les images du livre entier, dans l'ordre : une adresse d'image donne son rang ici.
+    pub images: Vec<illustration::Montree>
 }
 /// Une partie du livre, telle qu'on y va depuis l'écran.
 #[derive(Serialize, Debug, Clone, PartialEq)] pub struct Etape { pub titre: String, pub docs: Vec<Uuid> }
@@ -238,18 +266,23 @@ pub fn apercu(source: &Source, d: &Demande, f: &Format, vue: &Vue) -> Res<Apercu
         parties: vec![],
         debut: 0,
         fin: 0,
-        blanches: 0
+        blanches: 0,
+        images: vec![]
     };
     if l.alertes.iter().any(|a| a.code == "livre_vide") { return Ok(a) }
     a.parties = l.parties.iter()
         .map(|p| Etape { titre: p.titre.clone(), docs: p.docs.iter().map(|d| d.0).collect() })
         .collect();
-    let page = extraire(&mut l, vue);
-    (a.debut, a.fin) = page;
+    a.images = illustration::montrees(&l);
+    (a.debut, a.fin) = extraire(&mut l, vue);
+    if illustration::imprimee(d.sortie) {
+        illustration::charger(&mut l, source, d.sortie, true);
+        a.bilan = bilan(&l)
+    }
     match d.sortie {
         Sortie::Docx | Sortie::Odt | Sortie::Pdf => {
             a.genre = "pages";
-            a.blanches = l.extrait.as_ref().map_or(0, |e| pdf::blanches(e.page));
+            a.blanches = l.extrait.as_ref().map_or(0, |e| e.blanches);
             a.pages = pdf::ecran(&l)?
         }
         Sortie::Epub | Sortie::Html => {
@@ -280,6 +313,7 @@ fn jalonner(l: &mut Livre) {
             match p.blocs.get_mut(*k) {
                 Some(livre::Bloc::Titre(t)) => if let Some(x) = t.lignes.first_mut() { x.t.insert_str(0, &j) },
                 Some(livre::Bloc::Para(q)) => q.spans.insert(0, livre::Span::texte(j)),
+                Some(livre::Bloc::Image(x)) => x.legende.insert(0, livre::Span::texte(j)),
                 _ => {}
             }
         }
@@ -292,15 +326,18 @@ const LONGUE: usize = 30_000;
 /// Ne garde que les parties qui commencent à `vue.ici`, avec leur texte entier : on feuillette le vrai livre, un morceau à la fois.
 pub fn extraire(l: &mut Livre, vue: &Vue) -> (usize, usize) {
     let n = l.parties.len();
-    let ici = vue.ici.min(n.saturating_sub(1));
+    let mut ici = vue.ici.min(n.saturating_sub(1));
+    // Une planche et ce qu'elle a en face se montrent ensemble.
+    while ici > 0 && l.parties[ici - 1].est_planche() { ici -= 1 }
     let sues = vue.pages.as_ref().filter(|p| p.debuts.len() == n);
     let folios = sues.map(|p| p.folios.clone()).unwrap_or_default();
     let titres = l.titres().enumerate()
         .map(|(i, t)| (t.clone(), folios.get(i).cloned().unwrap_or_default()))
         .collect();
-    let (mut mots, mut fin) = (0, ici);
+    let (mut mots, mut fin, mut planche) = (0, ici, false);
     for p in &mut l.parties[ici..] {
-        if fin > ici && (mots >= EXTRAIT || fin - ici >= 12) { break }
+        if fin > ici && (mots >= EXTRAIT || fin - ici >= 12) && !planche { break }
+        planche = p.est_planche();
         for (i, b) in p.blocs.iter().enumerate() {
             if let livre::Bloc::Para(q) = b { mots += q.spans.iter().map(livre::Span::mots).sum::<usize>() }
             if mots >= LONGUE && i + 1 < p.blocs.len() {
@@ -311,10 +348,20 @@ pub fn extraire(l: &mut Livre, vue: &Vue) -> (usize, usize) {
         }
         fin += 1
     }
+    let page = if ici == 0 { 1 } else { sues.map_or(0, |p| p.debuts[ici]) };
+    // Tant que l'on ne sait pas où l'on est, une planche est à gauche.
+    let gauche = if page == 0 {
+        l.format.page.vis_a_vis && l.parties[ici].est_planche() && fin - ici > 1
+    } else {
+        page > 1 && page % 2 == 0
+    };
+    let figures = l.parties[..ici].iter().flat_map(|p| &p.blocs).filter(|b| matches!(b, livre::Bloc::Image(_))).count();
     l.parties.truncate(fin);
     l.parties.drain(..ici);
     l.extrait = Some(livre::Extrait {
-        page: if ici == 0 { 1 } else { sues.map_or(0, |p| p.debuts[ici]) },
+        page,
+        blanches: usize::from(gauche),
+        figures,
         corps: sues.map_or(0, |p| p.corps),
         finit: fin == n,
         titres

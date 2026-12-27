@@ -20,6 +20,7 @@ import { typeResolu } from './compilation.ts';
 import { champsLibres, direChamp, menuOptions, poserChamp } from './champs.ts';
 import { erreur, t, type Cle } from './textes.ts';
 import { DOMSerializer } from 'prosemirror-model';
+import { montrerImages } from './illustrations.ts';
 import { icone, pic } from './icones.ts';
 import type { Volet } from './volet.ts';
 import { montrerAcote, quitterAcote } from './acote.ts';
@@ -607,6 +608,7 @@ async function instantanes(id: string) {
         const c = await invoke<Bloc[]>('lire_instantane', { doc: id, id: x!.id });
         const d = h('div', { class: 'ProseMirror', style: 'padding:0;max-width:520px' });
         d.append(DOMSerializer.fromSchema(schema).serializeFragment(section('apercu', c).content));
+        montrerImages(d);
         await boite(`${x!.titre || t('sans_nom')} · ${t('apercu')}`, [
           d
         ], [{ cle: 'fermer', valeur: () => null, fort: true }]);

@@ -1,6 +1,6 @@
 //! Impression : le PDF de Catulla, remis à la boîte d'impression du bureau. Le choix des pages est fait ici, sans compter sur l'imprimante.
 use coeur::{
-    compilation::{self, fiches::{self, Tirage}, format::Format, livre, pdf, pdf::PagedDocument, Demande},
+    compilation::{self, fiches::{self, Tirage}, format::Format, pdf, pdf::PagedDocument, Demande},
     erreur::{err, Erreur, Res}
 };
 use gtk::{glib::{self, translate::*}, prelude::*};
@@ -136,8 +136,7 @@ fn envoyer(w: &WebviewWindow, titre: &str, fichier: &Path) -> Res<()> {
     titre: String
 ) -> Res<Option<Value>> {
     let s = a.avec(|p| Ok(compilation::Source::depuis(p, &demande)))?;
-    let l = livre::assembler(&s, &demande, &format.corriger());
-    if l.parties.is_empty() || l.alertes.iter().any(|a| a.code == "livre_vide") { return err("livre_vide", "") }
+    let l = crate::app::proteger(|| compilation::entier(&s, &demande, &format.corriger()))?;
     remettre(&w, &titre, &l.meta.id, &pdf::composer(&l)?)
 }
 /// Fiches à découper, ou plan.

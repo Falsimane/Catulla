@@ -2,7 +2,7 @@
 //! Leurs textes sont les nôtres, dans `exemple/livre.txt` et `exemple/exercice.txt` ; l'écriture est décrite en tête du premier.
 use crate::{
     atomique,
-    compilation::variables::civile,
+    compilation::{parure::dimensions, variables::civile},
     erreur::{err, Res},
     historique::Jour,
     modele::*,
@@ -134,6 +134,16 @@ fn ligne(s: &str, cles: &Cles) -> Vec<Value> {
 fn blocs(l: &[&str], cles: &Cles) -> Vec<Value> {
     l.iter().map(|x| {
         if *x == "***" { return json!({ "type": "separateur" }) }
+        // @image fichier taille Description|Légende
+        if let Some(s) = x.strip_prefix("@image ") {
+            let mut m = s.splitn(3, ' ');
+            let (nom, taille) = (m.next().unwrap(), m.next().expect("taille"));
+            let (desc, legende) = m.next().and_then(|r| r.split_once('|')).expect("description et légende");
+            let (l, h) = dimensions(image(nom)).expect("image lisible");
+            return json!({ "type": "image", "attrs": {
+                "src": cles[nom], "ext": "png", "taille": taille, "desc": typo(desc), "l": l as u32, "h": h as u32
+            }, "content": ligne(&typo(legende), cles) })
+        }
         let (style, s) = [("## ", "soustitre"), ("@cahier ", "s-cahier"), ("@centre ", "centre")].iter()
             .find_map(|(a, n)| x.strip_prefix(a).map(|s| (*n, s)))
             .unwrap_or(("corps", x));
@@ -170,6 +180,10 @@ fn poser<'a>(pr: &mut Projet, l: &[Piece<'a>]) -> Res<Cles<'a>> {
     ]);
     let ancien = |p: &Piece| ["version", "avant"].contains(&p.cle);
     for p in l { if p.genre != "racine" && !ancien(p) { cles.insert(p.cle, Uuid::new_v4()); } }
+    for x in l.iter().flat_map(|p| &p.texte).filter_map(|x| x.strip_prefix("@image ")) {
+        let nom = x.split(' ').next().unwrap();
+        cles.insert(nom, pr.deposer_image(image(nom))?.id);
+    }
     let mut nouveaux = vec![];
     for f in modeles::fiches() {
         let id = Uuid::new_v4();
@@ -188,7 +202,8 @@ fn poser<'a>(pr: &mut Projet, l: &[Piece<'a>]) -> Res<Cles<'a>> {
         met("genre", p.genre.into());
         met("titre", p.titre.clone().into());
         met("contenu", blocs(&p.texte, &cles).into());
-        if racine == "recherche" { met("inclureCompilation", false.into()) }
+        // Rangées hors du manuscrit, les pages de début sont du livre quand même.
+        if racine == "recherche" && p.dit("type") != Some("liminaire") { met("inclureCompilation", false.into()) }
         for (k, x) in &p.reglages {
             match *k {
                 "synopsis" => met("synopsis", typo(x).into()),

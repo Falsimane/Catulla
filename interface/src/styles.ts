@@ -136,15 +136,18 @@ const porte = (x: Texte, id: string) => !!x.marks?.some(m => m.type === 'caracte
   taille = (x: Texte): number => x.text != null
     ? x.text.length
     : x.type === 'note' ? 2 + (x.content ?? []).reduce((a, c) => a + taille(c), 0) : 1;
+/** La légende d'une image est du texte ; elle n'a pas de style de paragraphe. */
+const aTexte = (b: Texte) => b.type === 'paragraphe' || b.type === 'image',
+  styleDe = (b: Texte) => b.type === 'paragraphe' ? b.attrs?.style ?? 'corps' : '';
 const dire = (l: Texte[]): string => l.map(x => x.text ?? (x.type === 'saut_ligne' ? ' ' : '')).join('');
 /** Passage d'un style : `pos` et `fin` se comptent depuis le début du document, comme dans l'éditeur. */
 export interface Passage { rang: number; pos: number; fin: number; texte: string; avant: string; apres: string }
 export function passages(blocs: Bloc[], id: string): Passage[] {
   const v: Passage[] = []; let p = 1;
   (blocs as Texte[]).forEach((b, rang) => {
-    if (b.type !== 'paragraphe') { p += 1; return; }
+    if (!aTexte(b)) { p += 1; return; }
     const l = b.content ?? [], long = l.reduce((a, x) => a + taille(x), 0);
-    if ((b.attrs?.style ?? 'corps') === id)
+    if (styleDe(b) === id)
       v.push({ rang, pos: p + 1, fin: p + 1 + long, texte: dire(l), avant: '', apres: '' });
     let q = p + 1;
     for (let i = 0; i < l.length; i++) {
@@ -178,7 +181,7 @@ export function passagesForme(blocs: Bloc[], f: Forme): Passage[] {
     brut = (x: Texte): string => x.text ?? (x.content ?? []).map(brut).join('');
   let p = 1;
   (blocs as Texte[]).forEach((b, rang) => {
-    if (b.type !== 'paragraphe') { p += 1; return; }
+    if (!aTexte(b)) { p += 1; return; }
     const l = b.content ?? [];
     let q = p + 1;
     for (let i = 0; i < l.length;) {
@@ -201,9 +204,9 @@ export function passagesForme(blocs: Bloc[], f: Forme): Passage[] {
 /** Nombre de passages de chaque style dans un contenu. */
 export function denombrer(blocs: Bloc[], m = new Map<string, number>()): Map<string, number> {
   for (const b of blocs as Texte[]) {
-    if (b.type !== 'paragraphe') continue;
-    const s = b.attrs?.style ?? 'corps';
-    m.set(s, (m.get(s) ?? 0) + 1);
+    if (!aTexte(b)) continue;
+    const s = styleDe(b);
+    if (s) m.set(s, (m.get(s) ?? 0) + 1);
     let avant = '';
     for (const x of b.content ?? []) {
       const i = x.marks?.find(k => k.type === 'caractere')?.attrs?.id ?? '';
@@ -221,11 +224,11 @@ export function restyler(blocs: Bloc[], id: string, vers: string, ou?: (p: Passa
   for (const p of l) entier.set(p.rang, [...(entier.get(p.rang) ?? []), p]);
   let pos = 1;
   return (blocs as Texte[]).map((b, rang) => {
-    if (b.type !== 'paragraphe') { pos += 1; return b; }
+    if (!aTexte(b)) { pos += 1; return b; }
     const c = b.content ?? [], debut = pos + 1;
     pos += c.reduce((a, x) => a + taille(x), 0) + 2;
     if (!parag.has(rang)) return b;
-    if ((b.attrs?.style ?? 'corps') === id) return { ...b, attrs: { ...b.attrs, style: vers || 'corps' } };
+    if (styleDe(b) === id) return { ...b, attrs: { ...b.attrs, style: vers || 'corps' } };
     let q = debut;
     return {
       ...b, content: c.map(x => {

@@ -27,14 +27,24 @@ pub fn langue(l: &str) -> String {
 #[derive(Clone, Copy, PartialEq)] enum Lieu { Epub, Page, Ecran }
 struct Html<'a> { l: &'a Livre, lieu: Lieu, notes: Vec<(usize, String)>, fin: bool, /// Fichier où trouver le texte des notes, si elles sont en fin de livre.
     ici: String, /// Images du format montrées quelque part.
-    images: BTreeSet<String>, /// Documents dont le premier élément reste à marquer.
+    images: BTreeSet<String>, /// Images du texte déjà rencontrées, à l'écran.
+    figures: usize, /// Documents dont le premier élément reste à marquer.
     docs: String }
 fn nom_role(r: Role) -> &'static str {
     match r { Role::Numero => "numero", Role::Titre => "titre", Role::Suite => "suite" }
 }
 impl<'a> Html<'a> {
     fn nouveau(l: &'a Livre, lieu: Lieu, fin: bool) -> Self {
-        Html { l, lieu, notes: vec![], fin, ici: String::new(), images: BTreeSet::new(), docs: String::new() }
+        Html {
+            l,
+            lieu,
+            notes: vec![],
+            fin,
+            ici: String::new(),
+            images: BTreeSet::new(),
+            figures: l.extrait.as_ref().map_or(0, |x| x.figures),
+            docs: String::new()
+        }
     }
     /// À l'écran seulement : ce qu'un clic viendra régler.
     fn prise(&mut self, e: &str, m: usize) -> String {
@@ -172,8 +182,36 @@ impl<'a> Html<'a> {
                 };
                 s += &format!("<p class=\"{c}\" role=\"separator\"{e}>{t}</p>\n")
             }
+            Bloc::Image(f) => s += &self.figure(f),
             Bloc::Table => {}
         } } s
+    }
+    /// Une image du texte et sa légende. À l'écran, la page va elle-même chercher le fichier.
+    fn figure(&mut self, f: &Figure) -> String {
+        let e = self.prise("image", self.figures);
+        self.figures += 1;
+        let u = match (self.lieu, self.l.images.get(&f.cle)) {
+            (Lieu::Ecran, _) => format!(
+                " data-image=\"{}\" data-ext=\"{}\" width=\"{}\" height=\"{}\"",
+                f.cle,
+                f.ext,
+                f.l,
+                f.h
+            ),
+            (_, None) => return String::new(),
+            (Lieu::Epub, Some(i)) => format!(" src=\"images/{}.{}\"", f.cle, i.ext),
+            (Lieu::Page, Some(i)) => format!(
+                " src=\"data:image/{};base64,{}\"",
+                if i.ext == "png" { "png" } else { "jpeg" },
+                base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &i.octets)
+            )
+        };
+        let c = if f.legende.is_empty() {
+            String::new()
+        } else {
+            format!("<figcaption>{}</figcaption>", self.spans(&f.legende))
+        };
+        format!("<figure class=\"image {}\"{e}><img alt=\"{}\"{u}/>{c}</figure>\n", f.taille.nom(), x(&f.decrite()))
     }
     fn deposer(&mut self) -> String {
         self.notes.drain(..).map(|(n, t)| format!(
@@ -296,6 +334,25 @@ fn css_aspect(a: &Aspect, f: &Format) -> String {
         if a.police == Police::Fixe { "font-family:monospace;white-space:pre-wrap;" } else { "" }
     )
 }
+/// Les images du texte. Une image en pleine page prend un écran entier de la liseuse.
+fn css_images(f: &Format, familles: bool) -> String {
+    let (i, a) = (&f.illustrations, Aspect { apres: 0.0, ..aspect::para(f, "legende", None) });
+    let e = i.espace * f.texte.interligne.min(1.6) * aspect::SIMPLE;
+    let mut s = format!(
+        "figure.image{{margin:{e:.3}em 0;text-align:center;page-break-inside:avoid;break-inside:avoid}}figure.image img{{max-width:100%;max-height:90vh;height:auto;object-fit:contain{}}}",
+        if i.filet { ";border:1px solid currentColor;box-sizing:border-box" } else { "" }
+    );
+    for t in [Taille::Petite, Taille::Moyenne, Taille::Grande] {
+        s += &format!("figure.{} img{{width:{:.0}%}}", t.nom(), t.part() * 100.0)
+    }
+    s += "figure.page{margin:0;page-break-before:always;break-before:page;page-break-after:always;break-after:page}figure.page img{width:auto}";
+    s + &format!(
+        "figcaption{{{}{}margin-top:{:.3}em;hyphens:none}}\n",
+        css_aspect(&a, f),
+        if familles { famille(f, a.police) } else { String::new() },
+        a.avant / a.taille
+    )
+}
 /// La feuille de style. `familles` : nommer les polices, ce qui n'a de sens que si le lecteur les a.
 pub fn css(l: &Livre, familles: bool) -> String {
     let f = &l.format;
@@ -309,7 +366,8 @@ pub fn css(l: &Livre, familles: bool) -> String {
         "p{-epub-hyphens:none;hyphens:none}\n"
     };
     if familles { s += &format!("body{{font-family:{}}}\n", noms_css(f, Police::Texte)) }
-    for st in aspect::tous(f) {
+    s += &css_images(f, familles);
+    for st in aspect::tous(f).into_iter().filter(|s| *s != "legende") {
         let a = if st == "separateur" { aspect::coupure(f) } else { aspect::para(f, st, None) };
         s += &format!("p.{st}{{{}}}\n", avec(&a));
         if st == "separateur" {
@@ -504,6 +562,25 @@ pub fn rendre(l: &Livre) -> Res<Vec<u8>> {
         md += &format!("<dc:date>{}</dc:date>", m.date)
     }
     for v in &m.sujets { md += &format!("<dc:subject>{}</dc:subject>", x(v)) }
+    // La série, comme le demande la norme, puis comme la lit Calibre : les liseuses suivent l'une ou l'autre.
+    if !m.serie.is_empty() {
+        md += &format!(
+            "<meta property=\"belongs-to-collection\" id=\"serie\">{0}</meta><meta refines=\"#serie\" property=\"collection-type\">series</meta><meta name=\"calibre:series\" content=\"{0}\"/>",
+            x(&m.serie)
+        );
+        if !m.tome.is_empty() {
+            md += &format!(
+                "<meta refines=\"#serie\" property=\"group-position\">{0}</meta><meta name=\"calibre:series_index\" content=\"{0}\"/>",
+                m.tome
+            )
+        }
+    }
+    if l.figures().next().is_some() {
+        md += "<meta property=\"schema:accessMode\">visual</meta>";
+        if l.figures().all(|f| !f.decrite().is_empty()) {
+            md += "<meta property=\"schema:accessibilityFeature\">alternativeText</meta>"
+        }
+    }
     md += "<meta property=\"schema:accessMode\">textual</meta><meta property=\"schema:accessModeSufficient\">textual</meta><meta property=\"schema:accessibilityFeature\">tableOfContents</meta><meta property=\"schema:accessibilityFeature\">readingOrder</meta><meta property=\"schema:accessibilityHazard\">none</meta>";
     let (mut manif, mut epine) = (
         String::from(
@@ -544,6 +621,14 @@ pub fn rendre(l: &Livre) -> Res<Vec<u8>> {
         );
         Some((format!("images/{k}.{ext}"), o))
     }).collect();
+    let mut figures: Vec<_> = l.images.iter().map(|(k, i)| (format!("images/{k}.{}", i.ext), i)).collect();
+    figures.sort_by(|a, b| a.0.cmp(&b.0));
+    for (k, (n, i)) in figures.iter().enumerate() {
+        manif += &format!(
+            "<item id=\"fig{k}\" href=\"{n}\" media-type=\"image/{}\"/>",
+            if i.ext == "png" { "png" } else { "jpeg" }
+        )
+    }
     let polices = if l.format.numerique.polices { polices::incluses(l).0 } else { vec![] };
     let mut faces = String::new();
     for (i, p) in polices.iter().enumerate() {
@@ -570,6 +655,7 @@ pub fn rendre(l: &Livre) -> Res<Vec<u8>> {
     mettre("OEBPS/style.css", (faces + &feuille_entiere(l, l.format.numerique.polices)).as_bytes())?;
     for p in &polices { mettre(&format!("OEBPS/polices/{}", p.fichier), &p.octets)? }
     for (n, o) in &images { mettre(&format!("OEBPS/{n}"), o)? }
+    for (n, i) in &figures { mettre(&format!("OEBPS/{n}"), &i.octets)? }
     if table.is_none() { mettre("OEBPS/nav.xhtml", nav_x.as_bytes())? }
     if let Some(c) = &l.couverture {
         mettre(&format!("OEBPS/couverture.{}", c.ext), &c.octets)?;

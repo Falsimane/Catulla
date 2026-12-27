@@ -7,8 +7,8 @@ pub fn format_de(m: &Value) -> u32 { m["format"].as_u64().unwrap_or(0) as u32 }
 pub fn migrer(racine: &Path, archives: &Path) -> Res<bool> {
     let m: Value = serde_json::from_slice(&fs::read(racine.join("projet.json"))?)?;
     let f = format_de(&m);
-    if f > FORMAT { return err("format_trop_recent", f) }
-    if f == FORMAT { return Ok(false) }
+    if f > ILLUSTRE { return err("format_trop_recent", f) }
+    if est_courant(f) { return Ok(false) }
     sauvegarde::archiver(racine, &archives.join(format!("avant-migration-{}-v{f}.zip", maintenant())))?;
     if f == 0 { de_0_a_1(racine, &m)? }
     if f <= 1 { de_1_a_2(racine)? }

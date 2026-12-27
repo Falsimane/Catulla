@@ -12,7 +12,7 @@ import {
   suivreCommentaire
 } from './commentaires.ts';
 import {
-  crochets, muettes, correcteur, deplacerParas, effacerParts, frontiere, garde, invisibles,
+  aCheval, crochets, muettes, correcteur, deplacerParas, effacerParts, frontiere, garde, invisibles,
   mettreStyle, pale, plusieurs, toutSelectionner, typographie
 } from './greffons.ts';
 import { soignes, baseDe, compteDe, idsSections, schema, section, texteDe, type Bloc, type Teinte } from './schema.ts';
@@ -25,7 +25,12 @@ import { teindre } from './passe.ts';
 import type { Regles } from './typo.ts';
 import { accorder, menage, placeDe, propager, sectionDe, toucher, vivants, type Vivant } from './etats.ts';
 import { insererNote, VueNote } from './notes.ts';
-import { amener, h as el, type Rendable } from './dom.ts';
+import {
+  deposerFichiers, fichiersImages, imageChoisie, poserIllustration, sousImage, toucheSurImage, versLegende, VueImage,
+  type Illustration
+} from './illustrations.ts';
+import { amener, avis, h as el, type Rendable } from './dom.ts';
+import { t } from './textes.ts';
 export interface Hote {
   cle: string;
   regles(): Regles;
@@ -65,7 +70,13 @@ type NomMarque = Exclude<keyof typeof M, 'lien' | 'langue' | 'commentaire' | 'su
 const entree: Command = (s, dis) => {
   const { $from, empty } = s.selection as TextSelection;
   const st = baseDe($from.parent.attrs.style);
-  if (plusieurs(s)) { dis?.(effacerParts(s)); return true; }
+  if (aCheval(s)) { dis?.(effacerParts(s)); return true; }
+  // Après une légende, le texte reprend sous l'image.
+  if ($from.parent.type === schema.nodes.image) {
+    const p = $from.after(), tr = s.tr.insert(p, schema.nodes.paragraphe.create());
+    dis?.(tr.setSelection(TextSelection.create(tr.doc, p + 1)).scrollIntoView());
+    return true;
+  }
   if (!empty || $from.parent.type !== schema.nodes.paragraphe) return false;
   if (st === 'code') {
     dis?.(s.tr.replaceSelectionWith(schema.nodes.saut_ligne.create()).scrollIntoView());
@@ -77,8 +88,8 @@ const entree: Command = (s, dis) => {
 };
 const separateur: Command = (s, dis) => {
   const { $to } = s.selection;
-  if ($to.depth < 2) return false;
-  const p = $to.after(2), apres = s.doc.resolve(p).nodeAfter;
+  if ($to.depth < 1) return false;
+  const p = $to.depth < 2 ? $to.pos : $to.after(2), apres = s.doc.resolve(p).nodeAfter;
   const tr = s.tr.insert(p, apres ? [
     schema.nodes.separateur.create()
   ] : [schema.nodes.separateur.create(), schema.nodes.paragraphe.create()]);
@@ -173,22 +184,32 @@ export class Editeur {
           muettes,
           typographie(() => h.regles(), () => h.abrev()),
           correcteur(m => h.verifier(m), () => h.ortho(), () => { })
-        ])
+        ]),
+        image: (n, v, p) => new VueImage(n, v, p, () => h.lecture())
       },
+      handleKeyDown: (v, e) => !retenu() && toucheSurImage(v, e),
+      handleDrop: (v, e) => this.recevoir(v, e),
       transformPasted: s => renommerCommentaires(aplanir(s)),
       handleClick: (v, _p, e) => {
         if (e.button === 0 && !e.ctrlKey && !e.shiftKey) cliquerCommentaire(v);
         return false;
       },
       handleTextInput: (_v, _a, _b, x) => {
-        if (retenu() || !plusieurs(this.vue.state)) return false;
+        if (retenu()) return false;
+        if (versLegende(this.vue)) { this.vue.dispatch(this.vue.state.tr.insertText(x)); return true; }
+        if (!aCheval(this.vue.state)) return false;
         const tr = effacerParts(this.vue.state);
         this.vue.dispatch(tr.insertText(x));
         return true;
       },
-      handlePaste: (_v, _e, sl) => {
+      handlePaste: (v, ev, sl) => {
         if (retenu()) return false;
-        if (plusieurs(this.vue.state)) this.vue.dispatch(effacerParts(this.vue.state));
+        const f = fichiersImages(ev.clipboardData);
+        if (f.length && !sl.content.textBetween(0, sl.content.size).trim()) { void deposerFichiers(v, f); return true; }
+        if (!sl.size) return false;
+        sousImage(v);
+        if (v.state.selection.$from.parent.type === schema.nodes.image && collerLegende(v, sl)) return true;
+        if (aCheval(this.vue.state)) this.vue.dispatch(effacerParts(this.vue.state));
         const s = this.vue.state,
           { $from, empty } = s.selection, st = sl.openStart === 1 && sl.content.firstChild?.attrs.style;
         // Collé dans un paragraphe vide, un titre reste un titre.
@@ -207,7 +228,7 @@ export class Editeur {
   private jouer(tr: Transaction) {
     const distant = tr.getMeta('distant');
     if (tr.docChanged && !distant && this.h.occupe()) return;
-    if (tr.getMeta('uiEvent') === 'cut' && plusieurs(this.vue.state))
+    if (tr.getMeta('uiEvent') === 'cut' && aCheval(this.vue.state))
       tr = effacerParts(this.vue.state).setMeta('uiEvent', 'cut');
     if (!distant) teindre(tr, this.h.passe());
     const avant = this.vue.state.doc, e = this.vue.state.apply(tr);
@@ -397,6 +418,7 @@ export class Editeur {
   }
   /** Texte posé au curseur, avec la mise en forme du lieu. Une sélection qui couvre plusieurs documents n'est pas remplacée. */
   inserer(x: string) {
+    versLegende(this.vue);
     const s = this.vue.state;
     this.vue.dispatch((plusieurs(s) ? s.tr.insertText(x, s.selection.to) : s.tr.insertText(x)).scrollIntoView());
   }
@@ -404,7 +426,34 @@ export class Editeur {
   marque(n: NomMarque) { this.faire(toggleMark(M[n])); }
   style(s: string) { this.faire(mettreStyle(s)); }
   separateur() { this.faire(separateur); }
-  note() { insererNote(this.vue.state, this.vue.dispatch, this.vue); }
+  note() {
+    if (this.dansLegende()) avis(t('ig_sans_note')); else insererNote(this.vue.state, this.vue.dispatch, this.vue);
+  }
+  private dansLegende() {
+    return !!imageChoisie(this.vue.state) || this.vue.state.selection.$to.parent.type === schema.nodes.image;
+  }
+  /** Pose une image déjà rangée dans le projet, là où se trouve le curseur. */
+  image(x: Illustration) { this.faire(poserIllustration(x)); }
+  /** Des images glissées depuis le bureau tombent entre les deux paragraphes les plus proches. */
+  private recevoir(v: EditorView, e: DragEvent): boolean {
+    const f = fichiersImages(e.dataTransfer);
+    if (!f.length) return false;
+    e.preventDefault();
+    if (retenu() || !v.editable) return true;
+    const p = v.posAtCoords({ left: e.clientX, top: e.clientY });
+    if (p) {
+      const $p = v.state.doc.resolve(p.pos);
+      if ($p.depth > 1) {
+        // Dans la moitié haute d'un paragraphe, l'image passe devant.
+        const r = (v.nodeDOM($p.before(2)) as HTMLElement | null)?.getBoundingClientRect(),
+          avant = !!r && e.clientY < (r.top + r.bottom) / 2 && $p.node(2).type === schema.nodes.paragraphe;
+        v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, avant ? $p.start(2) : $p.end(2))));
+      }
+    }
+    v.focus();
+    void deposerFichiers(v, f);
+    return true;
+  }
   langue(code: string | null) {
     this.faire((s, d) => {
       const { from, to, empty } = s.selection, m = code ? M.langue.create({ code }) : null;
@@ -508,9 +557,11 @@ export class Editeur {
   couper(titre: boolean): { id: string; avant: Bloc[]; apres: Bloc[]; titre: string } | null {
     const s = this.vue.state, { $from, from, to } = s.selection;
     if ($from.depth < 1 || plusieurs(s)) return null;
-    const id = this.courant(),
-      sec = $from.node(1),
-      p = $from.start(1), de = from - p, nom = titre ? texteDe(s.doc.cut(from, to)).replace(/\s+/g, ' ').trim() : '';
+    // Une image et sa légende restent ensemble : la coupe passe dessous.
+    if (titre && this.dansLegende()) return null;
+    const id = this.courant(), sec = $from.node(1), p = $from.start(1),
+      de = (this.dansLegende() ? $from.depth > 1 ? $from.after(2) : to : from) - p,
+      nom = titre ? texteDe(s.doc.cut(from, to)).replace(/\s+/g, ' ').trim() : '';
     if (titre && !nom) return null;
     const net = (f: Fragment, bout: 'debut' | 'fin') => {
       let l: Node[] = [];
@@ -535,6 +586,24 @@ export class Editeur {
     if (!this.h.annulerAvant(this.v, redoDepth(this.vue.state), 'retablir')) redo(this.vue.state, this.vue.dispatch);
     return true;
   }
+}
+/** Dans une légende, un collage ne garde que son texte, d'un seul tenant. */
+function collerLegende(v: EditorView, s: Slice): boolean {
+  const l: Node[] = [];
+  s.content.descendants(n => {
+    if (n.isTextblock && l.length) l.push(schema.text(' '));
+    if (n.type === schema.nodes.note) return false;
+    if (n.isText || n.type === schema.nodes.saut_ligne) l.push(n);
+    return true;
+  });
+  if (!l.length) return false;
+  v.dispatch(v.state.tr.replaceSelection(new Slice(Fragment.from(l), 0, 0)).scrollIntoView().setMeta(
+    'paste',
+    true
+  ).setMeta(
+    'uiEvent', 'paste'
+  ));
+  return true;
 }
 /** Un collage pris sur plusieurs documents redevient une suite de paragraphes. */
 export function aplanir(s: Slice): Slice {

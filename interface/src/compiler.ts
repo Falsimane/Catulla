@@ -6,7 +6,8 @@ import { boutonsFenetre } from './fenetre.ts';
 import { pic } from './icones.ts';
 import { assurer, dansCorbeille, fiches, lecture, liste, nomDe, S, temoigner } from './etat.ts';
 import {
-  defaut, demande, miseEnPageDe, nomFichier, reprendre, SORTIES, type Apercu, type Bilan, type Format, type Pages
+  defaut, demande, miseEnPageDe, nomFichier, reprendre, SORTIES, type Apercu, type Bilan, type Format,
+  type Montree, type Pages
 } from './compilation.ts';
 import * as O from './ouvertures.ts';
 import * as R from './presentation.ts';
@@ -16,6 +17,8 @@ import type { Dessins } from './miniature.ts';
 import { reglerProjet } from './inspecteur.ts';
 import { collections, documentsDe } from './collections.ts';
 import { importerMedias } from './dialogues.ts';
+import { retailler } from './illustrations.ts';
+import type { TailleImage } from './schema.ts';
 import { erreur, t } from './textes.ts';
 
 const T = t as (c: string, v?: Record<string, string | number>) => string;
@@ -32,6 +35,7 @@ const REMEDES: Record<string, R.Nom | 'contenu'> = {
   css_invalide: 'fichier',
   css_ecarte: 'fichier',
   police_dehors: 'fichier',
+  image_floue: 'image',
   livre_vide: 'contenu',
   medias_ignores: 'contenu'
 };
@@ -65,11 +69,12 @@ export async function compiler(selection: string[]): Promise<void> {
     const l = colls.get(c.contenu.collection ?? '');
     if (l) c.contenu.ids = l; else c.contenu = { ...c.contenu, quoi: 'manuscrit', ids: [], collection: undefined };
   }
+  let images: Montree[] = [], suivre = false;
   let page: R.Page = { nom: 'tout' }, occupe = false, modifie = false, ferme = false, pages: Pages | null = null;
   const base = () => formats.find(f => f.id === c.formats[c.sortie])!, format = () => c.retouches[base().id] ?? base();
 
   // ——— Changer la présentation : une copie propre au projet, que l'on peut défaire, enregistrer ou abandonner ———
-  interface Pas { id: string; f: Format | undefined }
+  interface Pas { id: string; f: Format | undefined; image?: { doc: string; rang: number; taille: TailleImage } }
   let faits: Pas[] = [], defaits: Pas[] = [], dernier = 0, dernierOu = '';
   const poser = (id: string, f: Format | undefined) => {
     const b = formats.find(x => x.id === id);
@@ -86,9 +91,22 @@ export async function compiler(selection: string[]): Promise<void> {
     poser(id, f);
     change(redessine);
   }
+  /** La taille d'une image est dans son texte : elle s'y change, et l'aperçu la suit si elle change de page. */
+  const tailler = (doc: string, rang: number, taille: TailleImage) => agir(async () => {
+    if (!await retailler(doc, rang, taille)) return;
+    images = images.map(x => x.doc === doc && x.rang === rang ? { ...x, taille } : x);
+    suivre = true;
+    change();
+  });
   function defaire(de: Pas[], vers: Pas[]) {
     const x = de.pop();
     if (!x) return;
+    if (x.image) {
+      const { doc, rang, taille } = x.image, la = images.find(y => y.doc === doc && y.rang === rang);
+      if (la) vers.push({ ...x, image: { doc, rang, taille: la.taille } });
+      void tailler(doc, rang, taille);
+      return;
+    }
     vers.push({ id: x.id, f: c.retouches[x.id] });
     poser(x.id, x.f);
     dernier = 0;
@@ -107,12 +125,15 @@ export async function compiler(selection: string[]): Promise<void> {
     choisir: p => aller(R.pageDe(atelier, p)),
     nom: R.nomPrise,
     marges: () => page.nom === 'page' ? format().page : null,
+    lignes: () => page.nom === 'texte' && c.sortie === 'pdf' && !!format().texte.grille,
     tourner: () => montrerDocument()
   });
   let minuterie = 0, enCours = false, encore = false, garder_ = '', premiere = true;
   const rafraichir = (ms = 160) => {
     clearTimeout(minuterie);
-    minuterie = window.setTimeout(() => void peindreApercu(), ms);
+    // Dès maintenant, ce que l'on voit n'est plus à jour.
+    vue.zone.setAttribute('aria-busy', 'true');
+    minuterie = window.setTimeout(() => { minuterie = 0; void peindreApercu(); }, ms);
   };
   const couvertures = new Map<string, Promise<string>>(), couverture = async () => {
     const i = c.couverture, ext = i && fiches.get(i)?.fichier?.ext;
@@ -127,7 +148,6 @@ export async function compiler(selection: string[]): Promise<void> {
   async function peindreApercu() {
     if (enCours) { encore = true; return; }
     enCours = true;
-    vue.zone.setAttribute('aria-busy', 'true');
     try {
       do {
         encore = false;
@@ -141,6 +161,9 @@ export async function compiler(selection: string[]): Promise<void> {
         if (ferme) return;
         if (encore) continue;
         dessinerAlertes(a.bilan);
+        const autres = !O.pareils(a.images, images);
+        images = a.images;
+        if (autres && (page.nom === 'image' || page.nom === 'tout')) peindre();
         etat.textContent = a.genre === 'vide' ? '' : t('co_etat', { n: a.bilan.sections, mots: a.bilan.mots });
         await vue.poser(a, sortie, f, pages, couv);
         if (ferme) return;
@@ -149,12 +172,14 @@ export async function compiler(selection: string[]): Promise<void> {
         if (vise) vue.voir(vise);
         premiere = false;
         garder_ = '';
+        if (suivre && page.nom === 'image') void vue.viser(R.priseDe(atelier, page));
+        suivre = false;
       } while (encore);
     } catch (e) {
       if (!ferme) { vue.dire(erreur(e)); alertes.replaceChildren(); }
     } finally {
       enCours = false;
-      vue.zone.removeAttribute('aria-busy');
+      if (!minuterie && !encore) vue.zone.removeAttribute('aria-busy');
     }
     if (encore) void peindreApercu();
   }
@@ -207,7 +232,9 @@ export async function compiler(selection: string[]): Promise<void> {
   }
   /** Mène au réglage dont parle un avertissement. */
   function voir(o: R.Nom | 'contenu') {
-    if (o !== 'contenu') aller({ nom: o });
+    if (o !== 'contenu') aller(o === 'image' ? R.pageFloue(atelier) : { nom: o });
+    const doc = o === 'image' && R.texteDeLImage(atelier, page);
+    if (doc && !vue.tient(doc)) { suivre = true; vue.voir(doc); }
     (o === 'contenu' ? docus : corps).querySelector<HTMLElement>('input,select,button')?.focus();
   }
 
@@ -226,7 +253,14 @@ export async function compiler(selection: string[]): Promise<void> {
   };
   const atelier: R.Atelier = {
     c, format, regler, change, aller, familles, variables, dessins, comptes, lecture: lecture(),
-    page: () => page, pages: () => pages?.total ?? null, projet: { titre: m.titre, auteur: m.auteur },
+    page: () => page, pages: () => pages?.total ?? null, images: () => images,
+    retailler: (i, taille) => {
+      if (i.rang === null) return;
+      const { doc, rang } = i;
+      faits.push({ id: base().id, f: undefined, image: { doc, rang, taille: i.taille } });
+      [dernier, defaits] = [0, []];
+      void tailler(doc, rang, taille);
+    }, projet: { titre: m.titre, auteur: m.auteur },
     get types() { return types(); },
     async image() {
       let u = '';
@@ -269,10 +303,12 @@ export async function compiler(selection: string[]): Promise<void> {
     peindre();
     if (!autre) return;
     corps.scrollTop = 0;
-    if (vieux !== p.nom && droite.contains(document.activeElement) === false) corps.querySelector<HTMLElement>(
+    const champ = R.champDe(p);
+    if (champ) corps.querySelector<HTMLElement>(`[name=${champ}]`)?.focus();
+    else if (vieux !== p.nom && droite.contains(document.activeElement) === false) corps.querySelector<HTMLElement>(
       'input,select,button'
     )?.focus({ preventScroll: true });
-    void vue.viser(R.priseDe(atelier, p), p.nom !== 'ouvertures');
+    void vue.viser(R.priseDe(atelier, p), p.nom !== 'ouvertures' && (p.nom !== 'livre' || !!p.quoi));
   }
   const nouvelleSorte = () => agir(async () => {
     const nom = await demander(t('se_nouvelle'));

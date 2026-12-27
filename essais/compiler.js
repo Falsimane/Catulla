@@ -65,7 +65,7 @@
     ]
   });
   let ids, annexe, structure;
-  // « compiler:fichiers » et « compiler:ecran » jouent chacune sa part ; sans part, tout.
+  // « compiler:fichiers », « compiler:ecran » et « compiler:pages » jouent chacune sa part ; sans part, tout.
   const P = window.__partie, part = (p, nom, f) => !P || P === p ? partie(nom, f) : null;
   await partie('préparation', async () => {
     await K.modifier(fils(rac().manuscrit), () => ({ inclureCompilation: false }));
@@ -516,7 +516,7 @@
     await calme();
     await fermer();
   });
-  await part('ecran', 'feuilleter', async () => {
+  await part('pages', 'feuilleter', async () => {
     const [a, b1, b2, , d] = ids, ici = () => $('.docu.ici', dlg())?.dataset.id;
     await ouvrir();
     await sortie('epub');
@@ -568,6 +568,46 @@
     egal(titre(), 'Numéro du chapitre', 'CMP-08 un clic dans la page imprimée');
     await fermer();
     void b1;
+  });
+  await part('pages', 'fenêtre étirée', async () => {
+    // La zone du livre change de taille pendant qu'un PDF arrive : c'est toujours le dernier livre qui se montre.
+    await ouvrir();
+    await sortie('pdf');
+    await presenter('livre');
+    await reglage('page', 'puce:texte');
+    const empreinte = () => $$('canvas[data-page]', vue()).map(k => {
+      const { data } = k.getContext('2d').getImageData(0, 0, k.width, k.height);
+      let n = 0;
+      for (let i = 0; i < data.length; i += 16) n = (n * 31 + data[i]) | 0;
+      return n;
+    }).join(), stable = async () => { await calme(); await dors(260); return empreinte(); };
+    const petit = await stable(), rates = [];
+    remplir(champ('corps'), '14', 'change');
+    const grand = await stable();
+    vrai(petit && grand && petit !== grand, 'fenêtre étirée : deux tailles de texte se distinguent');
+    for (let k = 0; k < 14; k++) {
+      const v = k % 2 ? '14' : '11';
+      remplir(champ('corps'), v, 'change');
+      await dors(60 + k * 25);
+      const z = $('.vue', dlg());
+      z.style.marginBottom = '1px';
+      await dors(100);
+      z.style.marginBottom = '';
+      if (await stable() !== (v === '14' ? grand : petit)) rates.push(k);
+    }
+    egal(rates, [], 'fenêtre étirée pendant un rendu : le nouveau livre se montre toujours');
+    // Un clic dans la liste, à n'importe quel moment d'un rendu, mène où l'on a demandé.
+    const [a, , b2, , d] = ids, perdus = [];
+    for (let k = 0; k < 16; k++) {
+      const x = [a, d, b2][k % 3];
+      remplir(champ('corps'), k % 2 ? '14' : '11', 'change');
+      await dors(120 + k * 14);
+      $(`.docu[data-id="${x}"] button`, dlg()).click();
+      await stable();
+      if ($('.docu.ici', dlg())?.dataset.id !== x) perdus.push(k);
+    }
+    egal(perdus, [], 'un clic pendant un rendu n’est jamais perdu');
+    await fermer();
   });
   await part('ecran', 'page, bandes', async () => {
     await ouvrir();

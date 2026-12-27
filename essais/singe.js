@@ -90,11 +90,13 @@
     S.contexte = 'texte';
     return K.actif().ed;
   };
+  /** Une sélection de texte, même quand c'est une image qui est choisie. */
+  const choixTexte = e => Object.getPrototypeOf(e.vue.state.selection.constructor).atStart(e.vue.state.doc).constructor;
   /** Une place au hasard dans le texte affiché. */
   const poserCurseur = async (long = 0) => {
     const e = await texte(), d = e.vue.state.doc, p = [];
     d.descendants((x, q) => { if (x.isTextblock) p.push([q + 1, q + 1 + x.content.size]); return !x.isTextblock; });
-    const [a, b] = un(p), de = a + alea(b - a + 1), T = e.vue.state.selection.constructor;
+    const [a, b] = un(p), de = a + alea(b - a + 1), T = choixTexte(e);
     const fin = long ? Math.min(d.content.size - 2, de + alea(long)) : de;
     e.vue.dispatch(e.vue.state.tr.setSelection(T.between(d.resolve(de), d.resolve(fin))));
     e.vue.focus();
@@ -109,6 +111,13 @@
     S.contexte = 'arbre';
     return true;
   };
+  const points = await new Promise(r => {
+    const c = document.createElement('canvas');
+    c.width = 60;
+    c.height = 40;
+    c.toBlob(r, 'image/png');
+  }), depot = await invoke('deposer_image', new Uint8Array(await points.arrayBuffer())),
+    TAILLES = ['petite', 'moyenne', 'grande', 'page'];
   // Chaque geste dit ce qu'il a le droit de changer : rien, un ajout, un retrait, ou des copies.
   const gestes = {
     taper: [14, 'ajout', async () => {
@@ -122,6 +131,20 @@
       const i = un(l);
       K.noter(i, { synopsis: `${K.fiches.get(i).synopsis} ${neuf()}`.trim() });
     }],
+    image: [5, 'ajout', async () => {
+      const e = await texte(), d = e.vue.state.doc, l = [], { image } = e.vue.state.schema.nodes;
+      d.forEach((s, p) => s.forEach((b, q) => { if (b.isTextblock) l.push(p + 1 + q + b.nodeSize); }));
+      if (!l.length) return;
+      const legende = alea(3) ? [e.vue.state.schema.text(neuf())] : [];
+      e.vue.dispatch(e.vue.state.tr.insert(un(l), image.create({
+        src: depot.id, ext: depot.ext, taille: un(TAILLES), desc: 'x', l: 60, h: 40
+      }, legende)));
+    }],
+    retailler: [3, 'rien', async () => {
+      const e = await texte(), l = [];
+      e.vue.state.doc.descendants((x, q) => { if (x.type.name === 'image') l.push(q); return !x.isTextblock; });
+      if (l.length) e.vue.dispatch(e.vue.state.tr.setNodeAttribute(un(l), 'taille', un(TAILLES)));
+    }],
     alinea: [5, 'rien', async () => {
       const e = await texte(), d = e.vue.state.doc, p = [];
       d.descendants((x, q) => {
@@ -129,14 +152,14 @@
         return !x.isTextblock;
       });
       if (!p.length) return;
-      e.vue.dispatch(e.vue.state.tr.setSelection(e.vue.state.selection.constructor.create(d, un(p))));
+      e.vue.dispatch(e.vue.state.tr.setSelection(choixTexte(e).create(d, un(p))));
       await touche('Return');
     }],
     couper: [5, 'retrait', async () => { await poserCurseur(60); await touche('BackSpace'); }],
     coudre: [4, 'colle', async () => {
       const e = await texte(), l = [];
       e.vue.state.doc.descendants((x, q) => { if (x.isTextblock) l.push(q + 1); return !x.isTextblock; });
-      e.vue.dispatch(e.vue.state.tr.setSelection(e.vue.state.selection.constructor.create(e.vue.state.doc, un(l))));
+      e.vue.dispatch(e.vue.state.tr.setSelection(choixTexte(e).create(e.vue.state.doc, un(l))));
       await touche('BackSpace');
     }],
     gras: [3, 'rien', async () => { await poserCurseur(40); await cmd('gras'); }],
@@ -216,7 +239,7 @@
       });
       if (!l.length) return;
       e.vue.dispatch(e.vue.state.tr.setSelection(
-        e.vue.state.selection.constructor.create(e.vue.state.doc, un(l))
+        choixTexte(e).create(e.vue.state.doc, un(l))
       ));
       await cmd('scinder');
     }],

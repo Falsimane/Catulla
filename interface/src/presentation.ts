@@ -1,7 +1,7 @@
 // À droite de l'écran de compilation : tout ce qui se règle dans une présentation, une page de réglages à la fois.
 // Une page ne garde rien : elle lit la présentation, et chaque geste passe par `regler`, qui en change une copie propre au projet.
 import { champsAllure, styles } from './feuille.ts';
-import { STYLES_PARA } from './schema.ts';
+import { STYLES_PARA, TAILLES_IMAGE, type TailleImage } from './schema.ts';
 import type { Allure } from './styles.ts';
 import { h } from './dom.ts';
 import { pic } from './icones.ts';
@@ -9,8 +9,8 @@ import * as M from './manettes.ts';
 import { alineas, carte, dessiner, ouverture, signe, type Dessins } from './miniature.ts';
 import * as O from './ouvertures.ts';
 import {
-  LIVRE, miseEnPageDe, type Aligne, type Compilation, type Element, type Filet, type Format, type MiseEnPage,
-  type PlaceNotes, type Remplacement, type Trois
+  ILLUSTRATIONS, LIVRE, miseEnPageDe, type Aligne, type Compilation, type Element, type Filet, type Format,
+  type Illustrations, type MiseEnPage, type Montree, type PlaceNotes, type Remplacement, type Trois
 } from './compilation.ts';
 import type { Prise } from './feuilleter.ts';
 import { t, type Cle } from './textes.ts';
@@ -18,8 +18,8 @@ import { t, type Cle } from './textes.ts';
 const T = t as (c: string, v?: Record<string, string | number>) => string;
 export type Nom = 'tout' | 'livre' | 'ouvertures' | 'element' | 'scenes' | 'texte' | 'styles' | 'page' | 'sortes'
   | 'notes'
-  | 'table' | 'fichier' | 'bandes' | 'composer' | 'remplacements';
-/** Une page de réglages. `quoi` : l'élément, la bande ou le type choisi ; `mep` : la mise en page visée. */
+  | 'table' | 'fichier' | 'bandes' | 'composer' | 'remplacements' | 'image';
+/** Une page de réglages. `quoi` : l'élément, la bande, le type ou l'image (`doc/rang`) choisis ; `mep` : la mise en page visée. */
 export interface Page { nom: Nom; quoi?: string; mep?: string }
 export interface Type { id: string; nom: string }
 export interface Atelier {
@@ -40,6 +40,10 @@ export interface Atelier {
   /** Combien de textes de chaque type entrent dans le livre. */
   comptes(): Map<string, number>;
   pages(): number | null;
+  /** Les images que le livre montre, d'après le dernier aperçu. */
+  images(): Montree[];
+  /** Change la taille d'une image dans son texte. */
+  retailler(i: Montree, taille: TailleImage): void;
   projet: { titre: string; auteur: string };
   lecture: boolean
 }
@@ -53,6 +57,23 @@ const pt = '\u202fpt'.trim(), pour = '%', mm = 'mm',
     ['pa_letter', 215.9, 279.4]
   ];
 
+/** Les lignes de la page de titre, et le champ que chacune montre. */
+const TITRE: Record<string, typeof LIVRE[number]> = {
+  'pt-titre': 'titre', 'pt-soustitre': 'sousTitre', 'pt-auteur': 'auteur', 'pt-auteur-haut': 'auteur',
+  'pt-serie': 'serie', 'pt-tome': 'serie'
+};
+/** Le champ où mettre le clavier en arrivant sur une page. */
+export const champDe = (p: Page) => p.nom === 'livre' && TITRE[p.quoi ?? ''] || '';
+const adresseDe = (x: Montree | undefined) => x && x.rang !== null ? `${x.doc}/${x.rang}` : undefined;
+/** L'image dont une page parle, et sa place parmi celles du livre. */
+const imageDe = (a: Atelier, p: Page): [Montree | undefined, number] => {
+  const i = p.quoi ? a.images().findIndex(x => adresseDe(x) === p.quoi) : -1;
+  return [a.images()[i], i];
+};
+/** Le texte où se trouve l'image dont parle cette page. */
+export const texteDeLImage = (a: Atelier, p: Page) => imageDe(a, p)[0]?.doc;
+/** La première image qui manquera de netteté sur le papier. */
+export const pageFloue = (a: Atelier): Page => ({ nom: 'image', quoi: adresseDe(a.images().find(x => !x.fine)) });
 /** Où mène un clic dans la page. */
 export function pageDe(a: Atelier, p: Prise): Page {
   const f = a.format(), mep = p.m ? f.misesEnPage[Number(p.m)]?.id : undefined;
@@ -71,7 +92,9 @@ export function pageDe(a: Atelier, p: Prise): Page {
     case 'page': return { nom: 'page' };
     case 'corps': return { nom: 'texte' };
     case 'appel': return { nom: 'notes' };
-    default: return p.e.startsWith('pt-') ? { nom: 'livre' } : { nom: 'styles', quoi: p.e };
+    case 'image':
+    case 'legende': return { nom: 'image', quoi: adresseDe(a.images()[Number(p.m)]) };
+    default: return p.e.startsWith('pt-') ? { nom: 'livre', quoi: p.e } : { nom: 'styles', quoi: p.e };
   }
 }
 /** Ce que l'aperçu montre, et entoure sauf pour les ouvertures toutes faites, pendant que cette page est ouverte. */
@@ -82,7 +105,9 @@ export function priseDe(a: Atelier, p: Page): Prise | null {
   };
   if (p.nom === 'element')
     return p.quoi === 'espaces' ? null : { e: p.quoi === 'debut' ? 'lettrine' : p.quoi!, m: rang() };
+  if (p.nom === 'livre') return f.pageDeTitre === 'aucune' ? null : { e: p.quoi ?? 'pt-titre', m: '' };
   if (p.nom === 'scenes') return { e: 'separateur', m: '' };
+  if (p.nom === 'image') { const i = imageDe(a, p)[1]; return { e: 'image', m: i < 0 ? '' : String(i) }; }
   if (p.nom === 'bandes' && p.quoi !== 'debut') return { e: p.quoi === 'bas' ? 'pied' : 'tete', m: '' };
   if (p.nom === 'styles' && p.quoi) return { e: p.quoi, m: '' };
   if (p.nom === 'ouvertures') {
@@ -98,6 +123,7 @@ export const nomPrise = (p: Prise): string => T({
   ornement: 'el_ornement',
   filets: 'el_filets',
   lettrine: 'el_debut',
+  image: 'ig_image', ...Object.fromEntries(Object.entries(TITRE).map(([k, v]) => [k, `li_${v}`])),
   separateur: 'pr_scenes', tete: 'bd_haut_nom', pied: 'bd_bas_nom', table: 'pr_table'
 }[p.e] ?? p.e) || p.e;
 const cible = (f: Format, mep?: string) => f.misesEnPage.find(m => m.id === mep) ?? O.chapitreDe(f);
@@ -107,14 +133,16 @@ const joindre = (l: (string | false | null | undefined)[]) => l.filter(Boolean).
 export function rubriques(a: Atelier): Nom[] {
   return [
     'livre', 'ouvertures', 'scenes', ...(pagine(a) ? ['bandes', 'page'] as const : allure(a) ? ['texte'] as const : []),
-    'sortes', 'notes', ...(numerique(a) ? [] : ['table'] as const), 'remplacements',
+    'sortes', ...(allure(a) && a.images().length ? [
+      'image'
+    ] as const : []), 'notes', ...(numerique(a) ? [] : ['table'] as const), 'remplacements',
     ...(numerique(a) ? ['fichier'] as const : [])
   ];
 }
 /** Cette page a-t-elle un sens pour la sortie choisie ? */
 export const existe = (a: Atelier, p: Page): boolean => p.nom === 'tout'
   || p.nom === 'element'
-  || p.nom === 'styles' && allure(a)
+  || (p.nom === 'styles' || p.nom === 'image') && allure(a)
   || p.nom === 'composer' && pagine(a) || p.nom === 'texte' && pagine(a) || rubriques(a).includes(p.nom);
 const nomSigne = (s: O.Signe, texte: string) => s === 'autre' ? texte.trim() || t('co_aucun') : t(`si_${s}`);
 function valeur(a: Atelier, n: Nom): string {
@@ -153,6 +181,7 @@ function valeur(a: Atelier, n: Nom): string {
       const n = a.comptes();
       return a.types.filter(x => n.get(x.id)).map(x => x.nom).join(', ') || t('co_aucune');
     }
+    case 'image': return t('ig_combien', { n: a.images().length });
     case 'notes': return c.options.sansNotes ? t('cp_sans_notes') : t(`no_${f.notes}`);
     case 'table': return k.active ? t(k.fin ? 'ta_a_la_fin' : 'ta_au_debut') : t('co_aucune');
     case 'remplacements': {
@@ -181,9 +210,18 @@ function livre(a: Atelier): Node[] {
     sujets: t('li_sujets_aide'), isbn: '978-…'
   }, f = a.format();
   return [
-    ...LIVRE.map(k => M.texte(t(`li_${k}`), l[k], v => { l[k] = v; a.change(false); }, k, {
-      aide: aides[k], long: k === 'coordonnees' || k === 'description'
-    })),
+    ...LIVRE.flatMap(k => {
+      // Le tome et sa note ne paraissent qu'avec une série, sans refaire le champ que l'on tape.
+      const serie = k !== 'serie' ? [] : [h('div', { class: 'tomes', hidden: !l.serie.trim() },
+        M.pas(t('li_tome'), l.tome, { min: 1, max: 999, pas: 1 }, v => { l.tome = v; a.change(); }, 'tome'),
+        M.oui(t('li_serie_page'), !l.serieCachee, v => { l.serieCachee = !v; a.change(); }, 'seriePage'),
+        M.note(t('li_serie_aide')))];
+      return [M.texte(t(`li_${k}`), l[k], v => {
+        l[k] = v;
+        for (const x of serie) x.hidden = !v.trim();
+        a.change(false);
+      }, k, { aide: aides[k], long: k === 'coordonnees' || k === 'description' }), ...serie];
+    }),
     M.note(t('li_aide')), M.trait(),
     M.choix(t('ft_page_titre'), f.pageDeTitre, (['aucune', 'manuscrit', 'soumission', 'livre'] as const).map(x => [
       x,
@@ -509,6 +547,12 @@ function texte(a: Atelier): Node[] {
     M.oui(t('te_justifie'), x.justifie, v => pose({ justifie: v }), 'justifie'),
     M.oui(t('te_cesure'), x.cesure, v => pose({ cesure: v }), 'cesure'),
     M.note(t(epub ? 'nu_polices_aide' : 'te_aide')),
+    ...(a.c.sortie !== 'pdf' ? [] : [
+      M.trait(), M.oui(t('te_grille'), !!x.grille, v => a.regler(f => {
+        if (v) f.texte.grille = true; else delete f.texte.grille;
+      }), 'grille'),
+      M.note(t('te_grille_aide'))
+    ]),
     M.trait(), M.lien(t('te_styles'), 'te_styles', () => a.aller({ nom: 'styles', quoi: 'citation' }))
   ];
 }
@@ -654,6 +698,42 @@ function sorte(a: Atelier, p: Page): Node[] {
     ] : []),
     ...(ch && !m.aPart && m !== ch && O.groupe(f, ch).includes(m) ? [M.note(t('se_suit_aide'))] : []),
     M.trait(), M.note(t('se_types'))
+  ];
+}
+
+// ——— Images du texte ———
+function image(a: Atelier, p: Page): Node[] {
+  const x: Illustrations = { ...ILLUSTRATIONS, ...a.format().illustrations }, [im] = imageDe(a, p),
+    pose = (y: Partial<Illustrations>) => a.regler(f => {
+      const z = { ...ILLUSTRATIONS, ...f.illustrations, ...y };
+      if (O.pareils(z, ILLUSTRATIONS)) delete f.illustrations; else f.illustrations = z;
+    });
+  return [
+    ...(im && !a.lecture ? [
+      M.sous(t('ig_cette')),
+      h('div', { class: 'seule' }, M.groupe(t('ig_taille'), im.taille, TAILLES_IMAGE.map(k => [k, t(`ig_${k}`)]), v => {
+        a.retailler(im, v as TailleImage);
+      }, 'tailleImage')),
+      ...(!pagine(a) ? [] : [
+        h('p', { class: im.fine ? 'nettete' : 'nettete juste', role: 'status' }, im.fine ? pic('coche', 15) : '⚠', h(
+          'span', {}, t(im.fine ? 'ig_fine' : 'ig_floue')
+        ))
+      ]),
+      M.trait()
+    ] : []),
+    M.sous(t('ig_toutes')),
+    ...(pagine(a) ? [M.oui(t('ig_gris'), x.gris, v => pose({ gris: v }), 'gris')] : []),
+    M.oui(t('ig_filet'), x.filet, v => pose({ filet: v }), 'filet'),
+    M.pas(t('ig_espace'), x.espace, {
+      min: 0, max: 8, pas: .5, unite: t('ig_lignes', { n: x.espace })
+    }, v => pose({ espace: v }), 'espace'),
+    M.trait(), M.sous(t('ig_legendes')),
+    M.oui(t('ig_montrer'), x.legendes, v => pose({ legendes: v }), 'legendes'),
+    ...(!x.legendes ? [] : [
+      M.pas(t('mn_taille'), x.taille, { min: 40, max: 200, pas: 5, unite: pour }, v => pose({ taille: v }), 'taille'),
+      M.graisse(x.gras, x.italique, pose, 'graisse'),
+      M.place(t('mn_place'), x.aligne, v => pose({ aligne: v as Aligne }), 'place')
+    ])
   ];
 }
 
@@ -901,6 +981,7 @@ const PAGES: Record<Nom, (a: Atelier, p: Page) => Node[]> = {
   styles: feuille,
   page,
   sortes: sorte,
+  image,
   notes,
   table: a => champsTable(a, false),
   fichier, bandes, composer, remplacements
@@ -913,6 +994,7 @@ export function titreDe(a: Atelier, p: Page): string {
     const e = t(`el_${p.quoi ?? 'numero'}` as 'el_numero');
     return nom ? `${e}, ${nom}` : p.quoi === 'numero' || p.quoi === 'titre' ? t(`el_${p.quoi}_chapitre`) : e;
   }
+  if (p.nom === 'image') return t(imageDe(a, p)[0] ? 'ig_image' : 'pr_image');
   if (p.nom === 'ouvertures' && nom) return t('ou_de', { n: nom });
   return p.nom === 'sortes' ? a.types.find(x => x.id === p.quoi)?.nom ?? t('pr_sortes') : p.nom === 'texte' && pagine(a)
     ? t('pr_page')

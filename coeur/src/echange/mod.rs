@@ -246,6 +246,16 @@ pub fn exporter(p: &Projet, ids: &[Uuid], cible: &Path) -> Res<usize> {
                     b["attrs"]["style"] = s.into()
                 }
             }
+            // Chaque image va à côté du texte qui la montre, sous un nom qui le rappelle.
+            let mut rang = 0;
+            for b in x.contenu.iter_mut().filter(|b| b["type"] == "image") {
+                let Some((i, _)) = crate::images::images_du_texte(std::slice::from_ref(b)).pop() else { continue };
+                let Ok(o) = p.octets_image(&i) else { continue };
+                rang += 1;
+                let nom = format!("{} - image {rang}.{}", c.file_stem().unwrap_or_default().to_string_lossy(), i.ext);
+                atomique::ecrire(&c.with_file_name(&nom), &o)?;
+                b["attrs"]["fichier"] = nom.into()
+            }
             atomique::ecrire(&c, markdown::ecrire(&x, noms).as_bytes())?;
             *n += 1;
             Ok(())

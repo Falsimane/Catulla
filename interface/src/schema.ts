@@ -16,6 +16,25 @@ export const lienPermis = (h: string | null) => /^((https?:\/\/|mailto:)\S+|catu
 export const docDuLien = (h: string | null | undefined) => /^catulla:([0-9a-f-]{36})$/i.exec(h ?? '')?.[1] ?? '';
 export const TEINTES_SURLIGNE = ['jaune', 'vert', 'bleu', 'rose'] as const;
 export type Teinte = (typeof TEINTES_SURLIGNE)[number];
+/** Largeur d'une image dans son texte : un tiers de la ligne, un peu plus de la moitié, toute la ligne, ou une page à elle seule. */
+export const TAILLES_IMAGE = ['petite', 'moyenne', 'grande', 'page'] as const;
+export type TailleImage = (typeof TAILLES_IMAGE)[number];
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/,
+  exiger = (bon: boolean) => { if (!bon) throw new RangeError('image'); };
+/** Projet ouvert, tenu par `feuille.ts` : une image collée d'un autre projet n'y a pas de fichier, seule sa légende entre. */
+export const projetOuvert = { id: '' };
+/** Attributs d'une image tels qu'on peut les croire ; rien si elle ne désigne aucun fichier du projet. */
+export function attributsImage(a: Record<string, unknown> | undefined) {
+  const n = (x: unknown) => {
+    const v = Math.round(Number(x));
+    return v > 0 && v < 1e5 ? v : 0;
+  }, src = String(a?.src ?? '');
+  if (!UUID.test(src) || !/^(png|jpg|gif|webp)$/.test(String(a?.ext))) return null;
+  return {
+    src, ext: String(a!.ext), taille: TAILLES_IMAGE.find(x => x === a!.taille) ?? 'moyenne',
+    desc: typeof a!.desc === 'string' ? a!.desc.slice(0, 500) : '', l: n(a!.l), h: n(a!.h)
+  };
+}
 const marque = (balise: string, autres: string[] = [], css: MarkSpec['parseDOM'] = []): MarkSpec => ({
   toDOM: () => [balise, 0],
   parseDOM: [balise, ...autres].map(tag => ({ tag }) as { tag: string }).concat(css as never)
@@ -53,6 +72,34 @@ export const schema = new Schema({
       ]
     },
     separateur: { group: 'bloc', toDOM: () => ['hr'], parseDOM: [{ tag: 'hr' }] },
+    // Image entre deux paragraphes. Sa légende est son contenu : elle se cherche, se corrige et se compte comme le reste du texte.
+    image: {
+      group: 'bloc',
+      content: '(text | saut_ligne)*',
+      isolating: true,
+      attrs: {
+        src: { validate: x => exiger(UUID.test(x)) },
+        ext: { validate: x => exiger(/^(png|jpg|gif|webp)$/.test(x)) },
+        taille: { default: 'moyenne', validate: x => exiger((TAILLES_IMAGE as readonly string[]).includes(x)) },
+        desc: { default: '' },
+        l: { default: 0 },
+        h: { default: 0 }
+      },
+      toDOM: n => {
+        const { src, ext, taille, desc, l, h } = n.attrs;
+        return ['figure', {
+          class: 'image', 'data-src': src, 'data-ext': ext, 'data-taille': taille, 'data-desc': desc, 'data-l': l,
+          'data-h': h, 'data-projet': projetOuvert.id
+        }, ['figcaption', 0]];
+      },
+      parseDOM: [
+        {
+          tag: 'figure.image[data-src]',
+          contentElement: 'figcaption',
+          getAttrs: d => d.dataset.projet === projetOuvert.id && attributsImage(d.dataset) || false
+        }
+      ]
+    },
     text: { group: 'inline' },
     saut_ligne: {
       group: 'inline',
@@ -202,6 +249,11 @@ export function assainir(contenu: unknown): { blocs: Bloc[]; pertes: number } {
   });
   const bloc = (x: Bloc): Bloc[] => {
     if (x?.type === 'separateur') return [{ type: 'separateur' }];
+    const a = x?.type === 'image' && attributsImage(x.attrs as Record<string, unknown>);
+    if (a) {
+      const c = ligne(liste(x.content), true).filter(y => y.type !== 'note');
+      return [{ type: 'image', attrs: a, ...(c.length ? { content: c } : {}) }];
+    }
     const l = liste(x?.content),
       dedans = l.some(y => y?.type === 'paragraphe' || Array.isArray(y?.content) && y.type !== 'note');
     if (dedans) { pertes++; return l.flatMap(bloc); }

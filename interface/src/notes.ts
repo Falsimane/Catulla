@@ -106,7 +106,7 @@ export const horsBulle = (e: Event) => {
 addEventListener('pointerdown', horsBulle, true);
 export const insererNote: Command = (s, dis, vue) => {
   const { $to } = s.selection;
-  if (!$to.parent.inlineContent || $to.parent.type === schema.nodes.note) return false;
+  if ($to.parent.type !== schema.nodes.paragraphe) return false;
   const p = $to.pos;
   dis?.(s.tr.insert(p, schema.nodes.note.create()).scrollIntoView());
   if (vue) ouvrirNote(vue, p);

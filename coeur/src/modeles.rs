@@ -251,7 +251,17 @@ pub fn enregistrer(
     let mut man = vec![];
     if let Some(n) = trouver(&mut m.arbre, m.racines.manuscrit) { n.ids(&mut man) }
     if let Some(l) = m.reglages.get_mut("compilation").and_then(|c| c.get_mut("livre")).and_then(Value::as_object_mut) {
-        for k in ["titre", "titreCourt", "sousTitre", "isbn", "description", "date"] { l.remove(k); }
+        for k in [
+            "titre",
+            "titreCourt",
+            "sousTitre",
+            "isbn",
+            "description",
+            "date",
+            "serie",
+            "tome",
+            "serieCachee"
+        ] { l.remove(k); }
     }
     let info = Info { id, nom: nom.into(), description: description.trim().into(), fourni: false, date: maintenant() };
     fs::create_dir_all(dossier)?;
@@ -273,12 +283,11 @@ pub fn enregistrer(
                 d.statut = None
             }
             if let Some(f) = &d.fichier { mettre(format!("medias/{i}.{}", f.ext), &p.media(*i)?)? }
-            if let Some(x) = &d.image {
-                if images.insert(x.id) {
-                    match p.image(*i) {
-                        Ok(o) => mettre(format!("medias/image-{}.{}", x.id, x.ext), &o)?,
-                        Err(_) => d.image = None
-                    }
+            for x in d.images() {
+                if !images.insert(x.id) { continue }
+                match p.octets_image(&x) {
+                    Ok(o) => mettre(format!("medias/image-{}.{}", x.id, x.ext), &o)?,
+                    Err(_) => if d.image.as_ref().is_some_and(|y| y.id == x.id) { d.image = None }
                 }
             }
             mettre(format!("documents/{i}.json"), &serde_json::to_vec(&d)?)?;

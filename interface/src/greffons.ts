@@ -28,14 +28,36 @@ export const toutSelectionner: Command = (st, dis) => {
   return true;
 };
 export const plusieurs = (s: EditorState) => s.selection.$from.index(0) !== s.selection.$to.index(0);
-/** Efface une sélection à cheval sur plusieurs documents : chacun perd sa part, aucun ne disparaît. */
+const image = (n: Node | null | undefined) => n?.type === schema.nodes.image;
+/** Vrai si effacer la sélection d'un trait mêlerait deux documents, ou une légende et le texte qui l'entoure. */
+export const aCheval = (s: EditorState) => {
+  const { $from, $to } = s.selection;
+  return plusieurs(s) || (!$from.sameParent($to) && (image($from.parent) || image($to.parent)));
+};
+/** Efface une sélection à cheval sur plusieurs documents, ou sur une légende : chacun perd sa part, aucun ne disparaît. */
 export function effacerParts(s: EditorState): Transaction {
-  const tr = s.tr, { from, to } = s.selection, l: [number, number][] = [];
+  const tr = s.tr, { $from, $to } = s.selection, l: [number, number][] = [], legendes = !$from.sameParent($to),
+    // Une légende prise tout entière emporte son image ; prise en partie, elle la garde, et la coupe passe à son bord.
+    tete = legendes && image($from.parent), queue = legendes && image($to.parent),
+    from = tete && !$from.parentOffset ? $from.before() : $from.pos,
+    to = queue && $to.pos === $to.end() ? $to.after() : $to.pos,
+    bords = [
+      ...(tete && from === $from.pos ? [$from.end(), $from.after()] : []),
+      ...(queue && to === $to.pos ? [$to.before(), $to.start()] : [])
+    ];
   s.doc.forEach((n, p) => {
-    const a = Math.max(from, p + 1), b = Math.min(to, p + n.nodeSize - 1);
-    if (a < b) l.push([a, b]);
+    const a = Math.max(from, p + 1), b = Math.min(to, p + n.nodeSize - 1), x = [
+      a, ...bords.filter(y => y > a && y < b).sort((y, z) => y - z), b
+    ];
+    for (let i = 1; i < x.length; i++) if (x[i - 1] < x[i]) l.push([x[i - 1], x[i]]);
   });
   for (const [a, b] of l.reverse()) {
+    // Le bord d'une image n'est pas un texte à effacer ; un bloc entier s'efface en entier.
+    if (b - a === 1 && bords.includes(a) && bords.includes(b)) continue;
+    if ((tete || queue) && (tr.doc.resolve(a).depth === 1 || tr.doc.resolve(b).depth === 1)) {
+      tr.delete(a, b);
+      continue;
+    }
     const x = TextSelection.between(tr.doc.resolve(a), tr.doc.resolve(b));
     if (x.$from.index(0) === x.$to.index(0)) tr.setSelection(x as never).deleteSelection();
   }
@@ -43,10 +65,24 @@ export function effacerParts(s: EditorState): Transaction {
 }
 /** Retour arrière en tête de document, Suppr en fin : la frontière tient. */
 export const frontiere = (sens: -1 | 1): Command => (s, dis) => {
-  if (plusieurs(s)) { dis?.(effacerParts(s)); return true; }
+  if (aCheval(s)) { dis?.(effacerParts(s)); return true; }
   const { $from, empty } = s.selection;
   if (!empty || $from.depth < 2) return false;
-  const sec = $from.node(1);
+  const sec = $from.node(1), i = $from.index(1), ici = $from.parent, voisin = sec.maybeChild(i + sens);
+  if (sens < 0 ? $from.parentOffset === 0 : $from.parentOffset === ici.content.size) {
+    // Au bord d'une image, la touche la choisit ; il en faut une seconde pour l'effacer.
+    if (image(ici)) {
+      if (sens < 0) dis?.(s.tr.setSelection(NodeSelection.create(s.doc, $from.before(2))));
+      return true;
+    }
+    if (image(voisin)) {
+      const p = sens < 0 ? $from.before(2) - voisin!.nodeSize : $from.after(2), tr = s.tr,
+        vide = !ici.content.size && i > 0 && i < sec.childCount - 1;
+      if (vide) tr.delete($from.before(2), $from.after(2));
+      dis?.(tr.setSelection(NodeSelection.create(tr.doc, vide && sens > 0 ? $from.before(2) : p)).scrollIntoView());
+      return true;
+    }
+  }
   if (sens < 0 && $from.index(1) === 0 && $from.parentOffset === 0) {
     if ($from.parent.attrs.style !== 'corps') dis?.(s.tr.setNodeMarkup($from.before(), null, { style: 'corps' }));
     return true;
@@ -220,7 +256,7 @@ export const recontroler = (v: EditorView) => { connus.clear(); v.dispatch(v.sta
 const cleInv = new PluginKey<DecorationSet>('invisibles');
 const signes: Record<string, string> = { '\u00a0': '°', '\u202f': '⌄', '\t': '→', ' ': '·' };
 function decoInv(n: Node, p: number): Decoration[] {
-  const v: Decoration[] = [Decoration.node(p, p + n.nodeSize, { class: 'finpar' })];
+  const v: Decoration[] = image(n) ? [] : [Decoration.node(p, p + n.nodeSize, { class: 'finpar' })];
   n.descendants((x, q) => {
     if (x.type === schema.nodes.note) return false;
     if (x.isText)

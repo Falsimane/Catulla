@@ -584,6 +584,63 @@ p[data-style=epigraphe] em{font-style:normal}
 .ProseMirror hr{border:0;text-align:center;margin:1.2em 0}
 .ProseMirror hr::before{content:"* * *";letter-spacing:.4em;color:var(--doux)}
 hr.ProseMirror-selectednode{background:var(--teinte)}
+/* Image posée dans le texte */
+.ProseMirror figure.image{position:relative;margin:1.5em auto;width:60%;text-indent:0}
+.ProseMirror figure.image[data-taille=petite]{width:35%}
+.ProseMirror figure.image:is([data-taille=grande],[data-taille=page]){width:100%}
+.cadreimage{display:flex;justify-content:center;cursor:default;-webkit-user-select:none;user-select:none}
+.cadreimage img {
+  display:block; width:min(100%,calc(74vh*var(--ratio,1.5))); aspect-ratio:var(--ratio,1.5); border-radius:3px;
+  background:var(--creux);
+}
+.cadreimage img.manque {
+  border:1px dashed var(--fort); font:13px/1.4 var(--ui); color:var(--doux); text-align:center; padding:1em;
+  aspect-ratio:auto; min-height:90px;
+}
+.choisie .cadreimage img{outline:2px solid var(--accent);outline-offset:4px}
+figure.image figcaption {
+  position:relative; padding-top:.75em; text-align:center; font-size:.86em; font-style:italic; line-height:1.45;
+  color:var(--doux);
+}
+figure.image figcaption em{font-style:normal}
+.ProseMirror[contenteditable=true] figure.sanslegende figcaption::before {
+  content:attr(data-vide); position:absolute; left:0; right:0; color:var(--pale); opacity:.75; pointer-events:none;
+}
+.ProseMirror:not([contenteditable=true]) figure.sanslegende figcaption{display:none}
+.ProseMirror-hideselection *::selection{background:transparent}
+.ProseMirror-hideselection{caret-color:transparent}
+/* La barre d'une image reste en vue tant que l'image l'est, même plus haute que la fenêtre. */
+.barreimage{position:sticky;top:56px;height:0;z-index:6;display:flex;justify-content:center}
+.barreimage>div {
+  position:absolute; bottom:12px; display:flex; align-items:center; gap:1px; padding:4px; border-radius:11px;
+  background:var(--flottant); border:1px solid var(--trait); box-shadow:0 5px 14px -3px rgba(10,25,20,.28);
+  white-space:nowrap; font:13px/1.4 var(--ui); font-style:normal;
+}
+.barreimage button{height:30px;padding:0 9px;border:0;border-radius:7px;font-size:13px;color:var(--encre)}
+.barreimage .groupe button{height:28px;padding:0 11px;border-radius:6px;color:var(--doux)}
+.barreimage .groupe [aria-pressed=true]{color:var(--encre)}
+.barreimage i{width:1px;height:20px;margin:0 5px;background:var(--trait)}
+.barreimage .rond{width:30px;padding:0;color:var(--doux)}
+.court .barreimage .groupe button{padding:0 7px}
+/* Choisir une image */
+dialog.galerie{width:min(640px,calc(100vw - 40px))}
+.tetegalerie{display:flex;align-items:center;justify-content:space-between;padding-right:14px}
+.galerie h3{margin:0 0 10px;font-size:13px;font-weight:650;color:var(--doux)}
+.imagettes{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:2px}
+.imagette{display:flex;flex-direction:column;gap:5px;padding:0;border:0;border-radius:9px;text-align:left;min-width:0}
+.imagette:hover{background:none}
+.imagette>span:first-child {
+  display:block; height:126px; border-radius:9px; overflow:hidden; border:2px solid transparent;
+  background:var(--creux);
+}
+.imagette canvas{display:block;width:100%;height:100%;object-fit:cover;border-radius:6px}
+.imagette:hover>span:first-child{border-color:var(--trait)}
+.imagette[aria-pressed=true]>span:first-child{border-color:var(--accent);padding:2px}
+.imagette .nom{padding-left:4px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.imagette[aria-pressed=true] .nom{font-weight:650;color:var(--accent)}
+.galerie .bas .ordinateur {
+  display:flex; align-items:center; gap:8px; margin-right:auto; border-color:var(--fort); color:var(--encre);
+}
 .faute{text-decoration:underline wavy var(--alerte) 1px;text-underline-offset:3px}
 .langue{border-bottom:1px dotted var(--accent)}
 .trouvaille{background:color-mix(in srgb,var(--abricot) 28%,transparent);border-radius:3px}
@@ -901,6 +958,7 @@ body.focus .volet .ProseMirror {
 }
 body.focus .ProseMirror .ici,body.focus.net .volet .ProseMirror{color:var(--encre)}
 body.focus section>header{opacity:.6}
+body.focus:not(.net) .ProseMirror figure.image:not(.ici,.choisie) .cadreimage{opacity:.45}
 /* Compilation */
 dialog.compiler {
   width:100vw; height:100vh; max-width:none; max-height:none; border:0; border-radius:0; background:var(--table);
@@ -1069,6 +1127,10 @@ div.reg>span:first-child{flex-shrink:0;max-width:62%}
 .ouvertures button[aria-pressed=true] .dessin::after{box-shadow:inset 0 0 0 2px var(--accent)}
 :is(.dessin,.petite) p{margin:0}
 :is(.dessin,.petite) .grande{float:left;line-height:.8;padding:.06em .06em 0 0}
+.seule{padding:3px 10px 2px 7px}
+.seule .choixde{width:max-content;max-width:100%}
+.nettete{display:flex;gap:7px;margin:0;padding:7px 10px 2px;font-size:12.5px;line-height:1.45;color:var(--doux)}
+.nettete svg{flex:none;margin-top:1px;color:var(--accent)}
 .nbpages{padding:8px 10px;min-height:66px}
 .nbpages b{display:block;font-size:26px;line-height:1.25;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .nbpages small{font-size:12.5px;color:var(--doux)}

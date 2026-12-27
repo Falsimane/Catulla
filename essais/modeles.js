@@ -285,10 +285,14 @@
     await dors(200);
     K.lancer('compiler');
     await attendre(() => $('dialog.compiler'));
-    await dors(500);
+    const zone = () => $('dialog.compiler .vue'), calme = async () => {
+      await dors(60);
+      return attendre(() => !zone().hasAttribute('aria-busy') && zone().shadowRoot.childElementCount > 1, 12000);
+    };
+    await calme();
     $('[data-sortie=txt] input').click();
-    await dors(900);
-    const vue = $('dialog.compiler .vue').shadowRoot;
+    await calme();
+    const vue = zone().shadowRoot;
     vrai(
       vue.textContent.includes('Où est-on')
       && !vue.textContent.includes('Acte II')

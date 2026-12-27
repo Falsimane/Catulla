@@ -34,7 +34,7 @@ fn verrouiller(racine: &Path) -> Res<Option<fs::File>> {
 /// Vrai si ces octets sont un manifeste utilisable : du format courant et complet, ou d'un autre format, que la suite jugera.
 fn bon(o: &[u8]) -> bool {
     let Ok(v) = serde_json::from_slice::<Value>(o) else { return false };
-    v.is_object() && if migration::format_de(&v) == FORMAT {
+    v.is_object() && if est_courant(migration::format_de(&v)) {
         serde_json::from_value::<Manifeste>(v).is_ok()
     } else {
         v["format"].is_u64() || v["docs"].is_array()
@@ -112,8 +112,8 @@ impl Projet {
         let brut = match secouru { Some(o) if lecture_seule => o, _ => fs::read(racine.join("projet.json"))? };
         let v: Value = serde_json::from_slice(&brut)?;
         match migration::format_de(&v) {
-            FORMAT => {}
-            f if f > FORMAT => return err("format_trop_recent", f),
+            f if est_courant(f) => {}
+            f if f > ILLUSTRE => return err("format_trop_recent", f),
             f => return err("migration_requise", f),
         }
         let manifeste: Manifeste = serde_json::from_value(v)?;
@@ -194,7 +194,12 @@ impl Projet {
         if let Some(n) = trouver(&mut self.manifeste.arbre, rech) {
             n.enfants.extend(r.recuperes.iter().copied().map(Noeud::feuille))
         }
-        if (deplace || !r.recuperes.is_empty() || r.secours) && !self.lecture_seule { self.ecrire_manifeste()? }
+        // Un texte illustré arrivé d'un autre ordinateur, avant le manifeste qui l'annonce.
+        let illustre = self.manifeste.format < ILLUSTRE && self.docs.values().any(Document::illustre);
+        if illustre { self.manifeste.format = ILLUSTRE }
+        if (deplace || !r.recuperes.is_empty() || r.secours || illustre) && !self.lecture_seule {
+            self.ecrire_manifeste()?
+        }
         Ok(())
     }
     /// Garde une copie du manifeste tel qu'il est sur le disque, de loin en loin. Un échec n'empêche rien.

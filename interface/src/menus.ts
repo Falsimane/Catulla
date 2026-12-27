@@ -23,7 +23,12 @@ export const MENUS: [Cle, Ligne[]][] = [
     sm('sm_casse', 'majuscules', 'minuscules', 'initiales', '-', 'nettoyer')
   ]],
   ['m_insertion', [
-    'note', 'commenter', sm('sm_lien', 'lien', 'lien_doc', 'lien_retirer'), '-', 'saut_scene', 'caracteres',
+    'note', 'commenter', sm(
+      'sm_lien',
+      'lien',
+      'lien_doc',
+      'lien_retirer'
+    ), '-', 'image_inserer', 'saut_scene', 'caracteres',
     'inserer_date', 'trouver_nom', '-', 'langue', 'langue_fin'
   ]],
   ['m_affichage', [
@@ -79,7 +84,9 @@ export const menuTexte = (lien: boolean, selection: boolean): Ligne[] => [
   'couper', 'copier', 'coller', 'coller_simple', '-', 'gras', 'italique', 'surligner', '-', 'commenter', 'note',
   ...(lien ? ['ouvrir_lien' as const] : []), '-',
   sm(
-    'sm_inserer', 'lien', 'lien_doc', ...(lien ? ['lien_retirer' as const] : []), '-', 'saut_scene', '-', 'langue',
+    'sm_inserer', 'lien', 'lien_doc', ...(lien ? [
+      'lien_retirer' as const
+    ] : []), '-', 'image_inserer', 'saut_scene', '-', 'langue',
     'langue_fin'
   ),
   sm(

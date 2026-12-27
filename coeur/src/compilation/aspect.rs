@@ -1,5 +1,5 @@
 //! Apparence de chaque style, déduite du format. Les rendus DOCX, EPUB et PDF la partagent.
-use super::{format::*, livre::{Role, Titre}, parure::{self, Dessin}};
+use super::{format::*, livre::{Figure, Role, Taille, Titre}, parure::{self, Dessin}};
 use serde_json::Value;
 use std::{collections::HashSet, sync::{Mutex, OnceLock}};
 #[derive(Clone, Copy, Debug, PartialEq)] pub enum Police { Texte, Titres, Fixe, /// Choisie pour un seul élément.
@@ -11,9 +11,11 @@ pub struct Aspect { pub police: Police, pub taille: f32, pub gras: bool, pub ita
     pub ecart: f32, pub couleur: Option<[u8; 3]> }
 /// Un interligne simple vaut 1,15 fois le corps, comme dans un traitement de texte.
 pub const SIMPLE: f32 = 1.15;
-pub const STYLES: [(&str, &str); 21] = [("corps", "Corps"), ("titre", "Titre interne"), ("soustitre", "Sous-titre interne"), ("citation", "Citation"), ("epigraphe", "Épigraphe"), ("vers", "Vers"), ("centre", "Centré"), ("code", "Code"), ("separateur", "Séparateur"), ("metadonnee", "Métadonnées"), ("synopsis", "Synopsis"), ("notes", "Notes de document"), ("appel", "Note"),
+pub const STYLES: [(&str, &str); 24] = [("legende", "Légende"), ("corps", "Corps"), ("titre", "Titre interne"), ("soustitre", "Sous-titre interne"), ("citation", "Citation"), ("epigraphe", "Épigraphe"), ("vers", "Vers"), ("centre", "Centré"), ("code", "Code"), ("separateur", "Séparateur"), ("metadonnee", "Métadonnées"), ("synopsis", "Synopsis"), ("notes", "Notes de document"), ("appel", "Note"),
     ("pt-titre", "Page de titre"),
     ("pt-soustitre", "Page de titre, sous-titre"),
+    ("pt-serie", "Page de titre, série"),
+    ("pt-tome", "Page de titre, tome"),
     ("pt-auteur", "Page de titre, auteur"),
     ("pt-auteur-haut", "Page de titre, auteur en tête"),
     ("pt-bas", "Page de titre, bas"),
@@ -165,6 +167,20 @@ fn d_origine(f: &Format, style: &str, m: Option<&MiseEnPage>) -> Aspect {
         },
         "vers" => Aspect { gauche: marge, aligne: Aligne::Gauche, avant: demi, apres: demi, ..b },
         "centre" => non(b), "separateur" => Aspect { avant: demi, apres: demi, solidaire: true, ..non(b) },
+        "legende" => {
+            let x = &f.illustrations;
+            Aspect {
+                taille: c * x.taille / 100.0,
+                gras: x.gras,
+                italique: x.italique,
+                aligne: x.aligne,
+                interligne: f.texte.interligne.min(1.25),
+                avant: l * 0.35,
+                apres: l * x.espace,
+                groupe: false,
+                ..b
+            }
+        }
         "code" => Aspect {
             police: Police::Fixe,
             taille: c * 0.85,
@@ -190,6 +206,8 @@ fn d_origine(f: &Format, style: &str, m: Option<&MiseEnPage>) -> Aspect {
             ..non(b)
         },
         "pt-soustitre" => Aspect { italique: true, taille: c * 1.2, interligne: 1.0, apres: demi, ..non(b) },
+        "pt-serie" => Aspect { italique: true, taille: c * 1.2, avant: l, interligne: 1.0, ..non(b) },
+        "pt-tome" => Aspect { avant: demi * 0.5, interligne: 1.0, apres: demi, ..non(b) },
         "pt-auteur" => Aspect {
             taille: if f.page_de_titre == PageTitre::Soumission { c } else { c * 1.2 },
             avant: l,
@@ -290,6 +308,25 @@ impl Piece<'_> {
 pub fn justification(f: &Format) -> f32 {
     ((f.page.largeur - f.page.interieur - f.page.exterieur) * 72.0 / 25.4).max(60.0)
 }
+/// Hauteur du texte d'une page, en points.
+pub fn hauteur(f: &Format) -> f32 { ((f.page.hauteur - f.page.haut - f.page.bas) * 72.0 / 25.4).max(60.0) }
+/// Largeur et hauteur d'une image imprimée, en points : sa part de la ligne, sans dépasser ce qu'une page peut tenir avec sa légende.
+pub fn image(f: &Format, x: &Figure) -> (f32, f32) {
+    let large = justification(f);
+    let a = para(f, "legende", None);
+    let signes = super::livre::brut(&x.legende, false).chars().count() as f32;
+    // Une légende est courte : son nombre de lignes s'estime.
+    let legende = if signes == 0.0 {
+        0.0
+    } else {
+        a.avant + (signes * a.taille * 0.5 / large).ceil() * a.taille * a.interligne * SIMPLE
+    };
+    let haut = (hauteur(f) * if x.taille == Taille::Page { 0.98 } else { 0.8 } - legende).max(30.0);
+    let l = (large * x.taille.part()).min(haut * x.l / x.h);
+    (l, l * x.h / x.l)
+}
+/// Points d'image par pouce de papier.
+pub fn nettete(f: &Format, x: &Figure) -> f32 { x.l / (image(f, x).0 / 72.0) }
 /// L'ouverture entière, dans l'ordre où elle se lit. Les rendus la posent telle quelle : ils n'ont rien à décider.
 pub fn ouverture<'a>(f: &Format, m: &MiseEnPage, t: &'a Titre) -> Vec<Piece<'a>> {
     let large = justification(f);

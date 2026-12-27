@@ -103,6 +103,11 @@ impl Projet {
                 _ => { }
             }
         }
+        // Le projet dit d'abord qu'il contient des images : une version plus ancienne le refusera au lieu de les retirer du texte.
+        if self.manifeste.format < ILLUSTRE && d.illustre() {
+            let f = std::mem::replace(&mut self.manifeste.format, ILLUSTRE);
+            if let Err(e) = self.ecrire_manifeste() { self.manifeste.format = f; return Err(e) }
+        }
         let o = serde_json::to_vec(&d)?; let e = empreinte(&o);
         atomique::ecrire(&c, &o)?;
         self.gardes.remove(&d.id);
@@ -168,7 +173,7 @@ impl Projet {
         if let Err(e) = self.ecrire_manifeste() { self.manifeste.arbre = avant; return Err(e) }
         self.faits.clear();
         self.defaits.clear();
-        let images: Vec<_> = ids.iter().filter_map(|i| self.docs.get(i)?.image.clone()).collect();
+        let images: Vec<_> = ids.iter().filter_map(|i| self.docs.get(i)).flat_map(Document::images).collect();
         for id in &ids {
             if let Some(f) = self.docs.get(id).and_then(|d| d.fichier.as_ref()) {
                 if let Ok(c) = self.chemin_media(*id, &f.ext) { let _ = fs::remove_file(c); }
@@ -199,6 +204,8 @@ impl Projet {
                             && !difference(ici, &d)?.is_empty()
                             && self.deposer(id, titre_garde, ici.clone()).is_err() { continue }
                         let _ = self.index.mettre(&d, e);
+                        // S'écrira avec le prochain changement du classeur.
+                        if d.illustre() { self.manifeste.format = ILLUSTRE }
                         self.emp.insert(id, e);
                         self.docs.insert(id, d);
                         v.push(id)

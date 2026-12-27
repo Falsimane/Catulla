@@ -20,6 +20,7 @@ try:
         ok('EPUBCheck, notes en fin de livre', *vf.result()); ok('EPUBCheck, notes en fin de chapitre', *vc.result()); ok('EPUBCheck, autres pages liminaires', *vn.result())
         z = zipfile.ZipFile(f'{avec["numerique"]}/livre.epub'); opf = z.read('OEBPS/livre.opf').decode(); tout = ' '.join(fichiers(z)); nav = z.read('OEBPS/nav.xhtml').decode()
         ok('couverture déclarée', 'properties="cover-image"' in opf and 'couverture.png' in z.namelist()[-1] + ' '.join(z.namelist()) and z.read('OEBPS/couverture.png')[1:4] == b'PNG')
+        ok('série et tome pour les liseuses', all(x in opf for x in ['<meta property="belongs-to-collection" id="serie">Les Gares &amp; les Trains</meta>', '<meta refines="#serie" property="collection-type">series</meta>', '<meta refines="#serie" property="group-position">2</meta>', '<meta name="calibre:series" content="Les Gares &amp; les Trains"/>', '<meta name="calibre:series_index" content="2"/>']))
         ok('métadonnées EPUB', all(x in opf for x in ['urn:isbn:9782070368228', '<dc:title>Les Heures &amp; les Jours</dc:title>', '<dc:creator>Ada Exemple</dc:creator>', '<dc:publisher>Éditions d’Essai</dc:publisher>', '<dc:language>fr</dc:language>', '<dc:date>2026</dc:date>', '<dc:subject>train</dc:subject>']), opf)
         ok('notes EPUB en bulle', tout.count('epub:type="noteref"') == 2 and tout.count('epub:type="footnote"') == 2)
         ok('navigation EPUB sur deux niveaux', re.search(r'PREMIÈRE PARTIE – LA GARE</a><ol>\s*<li><a[^>]*>Chapitre 1 – Départ', nav), nav)

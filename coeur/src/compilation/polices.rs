@@ -77,6 +77,14 @@ pub fn incluses(l: &Livre) -> (Vec<Incluse>, Vec<String>) {
                     if m & 1 << k != 0 { noter(a.police, a.gras || k & GRAS != 0, a.italique || k & ITALIQUE != 0) }
                 }
             }
+            Bloc::Image(q) if !q.legende.is_empty() => {
+                let a = aspect::para(f, "legende", None);
+                let mut m = 0;
+                accents(&q.legende, &mut m);
+                for k in 0..4 {
+                    if m & 1 << k != 0 { noter(a.police, a.gras || k & GRAS != 0, a.italique || k & ITALIQUE != 0) }
+                }
+            }
             _ => {}
         }
     }

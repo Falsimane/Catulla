@@ -55,9 +55,11 @@ fn lu<'a>(a: &'a App) -> RwLockReadGuard<'a, Option<Ortho>> { a.ortho.read().unw
     let tauri::ipc::InvokeBody::Raw(o) = request.body() else { return err("media_illisible", "") };
     a.avec(|p| p.deposer_image(o))
 }
-#[tauri::command(async)] pub fn image(a: S, id: Uuid) -> Res<tauri::ipc::Response> {
-    a.avec(|p| Ok(tauri::ipc::Response::new(p.image(id)?)))
+/// Un portrait ou une image posée dans un texte, par son propre identifiant.
+#[tauri::command(async)] pub fn image(a: S, id: Uuid, ext: String) -> Res<tauri::ipc::Response> {
+    a.avec(|p| Ok(tauri::ipc::Response::new(p.octets_image(&Image { id, ext })?)))
 }
+#[tauri::command(async)] pub fn galerie(a: S) -> Res<Vec<coeur::images::Vignette>> { a.avec(|p| Ok(p.galerie())) }
 /// Copie une image ou un PDF dans le projet ; le document est créé ensuite par `operer`.
 #[tauri::command(async)] pub fn importer_media(a: S, chemin: PathBuf, id: Uuid) -> Res<Value> {
     let ext = chemin.extension().unwrap_or_default().to_string_lossy().to_lowercase();

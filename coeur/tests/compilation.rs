@@ -391,6 +391,43 @@ fn regle(f: &mut Format, id: &str, r: impl FnOnce(&mut MiseEnPage)) {
     supprimer(&c, &g.id).unwrap();
     assert!(lister(&c).iter().all(|f| f.id != g.id));
 }
+#[test] fn serie_et_tome() {
+    let (mut e, v) = Essai::roman();
+    let f = integre("livre");
+    let page = |e: &Essai, l: FicheLivre| {
+        let d = Demande { livre: FicheLivre { auteur: "Ada Exemple".into(), ..l }, ..Default::default() };
+        let l = e.livre(&d, &f);
+        let p = l.parties.iter().find(|p| p.page_de_titre).unwrap();
+        let v: Vec<(String, String)> = p.blocs.iter().filter_map(|b| match b {
+            Bloc::Para(x) if x.style.starts_with("pt-") => Some((x.style.to_string(), x.spans.iter().map(|s| match s {
+                Span::Texte { t, .. } => t.as_str(),
+                _ => ""
+            }).collect())),
+            _ => None
+        }).collect();
+        (l, v)
+    };
+    let fiche = |serie: &str, tome: usize| FicheLivre { serie: serie.into(), tome, ..Default::default() };
+    let dit = |v: &[(String, String)]| v.iter().map(|x| x.1.clone()).collect::<Vec<_>>();
+    // Sans série, rien ne change, même si un numéro traîne.
+    assert_eq!(dit(&page(&e, fiche("", 0)).1), dit(&page(&e, fiche("  ", 4)).1));
+    let (l, p) = page(&e, fiche(" Les Gares ", 2));
+    assert_eq!(dit(&p), ["Ada Exemple", "Le Livre", "Les Gares", "Tome 2"]);
+    assert_eq!((l.meta.serie.as_str(), l.meta.tome.as_str()), ("Les Gares", "2"));
+    assert_eq!(dit(&page(&e, fiche("Les Gares", 0)).1), ["Ada Exemple", "Le Livre", "Les Gares"]);
+    let anglais = page(&e, FicheLivre { langue: "en-GB".into(), ..fiche("Stations", 3) }).1;
+    assert_eq!(dit(&anglais).last().unwrap(), "Book 3");
+    // Cachée, la liseuse la connaît toujours.
+    let (l, p) = page(&e, FicheLivre { serie_cachee: true, ..fiche("Les Gares", 2) });
+    assert_eq!(dit(&p), ["Ada Exemple", "Le Livre"]);
+    assert_eq!(l.meta.serie, "Les Gares");
+    // Les deux variables servent dans le texte.
+    e.p.docs.get_mut(&v[2]).unwrap().contenu = vec![para("Voici {serie}, {tome}.")];
+    let (l, _) = page(&e, fiche("Les Gares", 2));
+    let d = pdf::composer(&l).unwrap();
+    let tout: String = (0..d.pages.len()).map(|i| pdf::texte_de(&d, i)).collect();
+    assert!(tout.contains("Voici Les Gares, 2."), "{tout}");
+}
 #[test] fn folios_romains_et_rendus() {
     let (mut e, _) = Essai::roman();
     let r = e.p.manifeste.racines.recherche;

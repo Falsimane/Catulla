@@ -6,15 +6,18 @@ import { erreur, t } from './textes.ts';
 
 /** Au-delà de ce côté, l'image est réduite : un portrait n'a pas besoin de la taille d'une photo. */
 const COTE = 1200,
-  LOURD = 1.5e6,
-  GENRES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
+  LOURD = 1.5e6;
+export const GENRES: Record<string, string> = {
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml',
+  bmp: 'image/bmp'
+};
 
 const adresses = new Map<string, Promise<string>>();
-/** Adresse d'une image du projet, lue une seule fois. */
-function adresse(doc: string, id: string, ext: string): Promise<string> {
+/** Adresse d'une image du projet, portrait ou image d'un texte, lue une seule fois. */
+export function adresse(id: string, ext: string): Promise<string> {
   let a = adresses.get(id);
   if (!a) {
-    a = invoke<ArrayBuffer>('image', { id: doc }).then(o => URL.createObjectURL(new Blob([o], { type: GENRES[ext] })));
+    a = invoke<ArrayBuffer>('image', { id, ext }).then(o => URL.createObjectURL(new Blob([o], { type: GENRES[ext] })));
     a.catch(() => adresses.delete(id)); adresses.set(id, a);
   }
   return a;
@@ -33,7 +36,7 @@ export function portrait(f: Fiche | undefined, classe = 'portrait'): HTMLImageEl
     draggable: false,
     'data-image': f.image.id
   });
-  adresse(f.id, f.image.id, f.image.ext).then(u => { x.src = u; }, () => { x.classList.add('manque'); });
+  adresse(f.image.id, f.image.ext).then(u => { x.src = u; }, () => { x.classList.add('manque'); });
   return x;
 }
 /** Change le portrait d'un élément déjà affiché, seulement s'il est différent : aucun clignotement au redessin. */
@@ -50,6 +53,16 @@ const transparente = (c: HTMLCanvasElement) => {
   for (let i = 3; i < d.length; i += 4 * 97) if (d[i] < 250) return true;
   return false;
 };
+/** Redessine une image. En PNG si elle a des transparences, ou si c'est un dessin au trait, que le JPEG salirait sans gagner de place. */
+export async function peindre(i: CanvasImageSource, l: number, k: number): Promise<Blob> {
+  const c = h('canvas', { width: l, height: k }), x = c.getContext('2d')!;
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(i, 0, 0, l, k);
+  const png = await enOctets(c, 'image/png');
+  if (transparente(c)) return png;
+  const jpeg = await enOctets(c, 'image/jpeg');
+  return png.size <= jpeg.size * 1.5 ? png : jpeg;
+}
 /** Garde une image raisonnable telle quelle ; réduit les autres. */
 export async function reduire(b: Blob): Promise<Blob> {
   const i = await createImageBitmap(b).catch(() => { throw { code: 'media_illisible' }; }),

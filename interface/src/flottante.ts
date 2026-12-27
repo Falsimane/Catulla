@@ -1,4 +1,5 @@
 // Barre de mise en forme : paraît près des mots sélectionnés, disparaît avec la sélection.
+import { NodeSelection } from 'prosemirror-state';
 import { h, menu, type Entree } from './dom.ts';
 import type { Editeur } from './editeur.ts';
 import { rond } from './fenetre.ts';
@@ -10,6 +11,8 @@ import { t, type Cle } from './textes.ts';
 export interface HoteBarre { ed(): Editeur; texte(): boolean; lancer(c: string): void; entree(c: string): Entree }
 let H: HoteBarre, attente = 0, appui = false, vue = '';
 const cle = () => { const { from, to } = H.ed().vue.state.selection; return `${H.ed().courant()}|${from}|${to}`; };
+/** Une image choisie a sa propre barre. */
+const desMots = () => { const s = H.ed().vue.state.selection; return !s.empty && !(s instanceof NodeSelection); };
 const agir = (c: string) => () => H.lancer(c), libelle = (c: string) => {
   const e = H.entree(c);
   return t(c as Cle).replace('…', '') + (e.touche ? ` (${e.touche})` : '');
@@ -109,14 +112,14 @@ export const cacher = () => { clearTimeout(attente); attente = 0; if (!barre.hid
 export const renvoyer = (): boolean => { if (barre.hidden) return false; vue = cle(); cacher(); return true; };
 export function suivreSelection() {
   if (!H) return;
-  if (!H.texte() || H.ed().vue.state.selection.empty || H.ed().h.lecture()) { vue = ''; cacher(); return; }
+  if (!H.texte() || !desMots() || H.ed().h.lecture()) { vue = ''; cacher(); return; }
   if (!barre.hidden) { placer(); return; }
   if (appui || cle() === vue) return;
   clearTimeout(attente);
   attente = window.setTimeout(() => {
     attente = 0;
     if (H.texte()
-      && !H.ed().vue.state.selection.empty
+      && desMots()
       && H.ed().vue.hasFocus()
       && !document.querySelector('dialog[open],.menu')
       && cle() !== vue) {

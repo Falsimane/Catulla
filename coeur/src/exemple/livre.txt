@@ -1,7 +1,7 @@
 # « Le dernier feu », projet d'exemple. Tous les textes sont les nôtres.
 # === clé genre niveau Titre, puis des réglages « nom: valeur », une ligne vide, et le texte (un paragraphe par ligne).
 # *italique* **gras** [texte](clé) {jaune:texte} {rev:texte} {la:texte} {nef:texte} {?texte|remarque} ^[note de bas de page]
-# ## intertitre, *** séparateur de scène, @cahier et @epigraphe : style du paragraphe.
+# ## intertitre, *** séparateur de scène, @cahier et @epigraphe : style du paragraphe. @image fichier taille Description|Légende.
 
 === manuscrit racine 0 Manuscrit
 
@@ -307,6 +307,7 @@ synopsis: Un bouton, et le manuscrit devient un fichier Word, un PDF ou un livre
 
 Le bouton Compiler, en haut à droite, réunit les scènes, numérote les chapitres et met en page. L'aperçu change à mesure que vous choisissez.
 Ce livre a une page de dédicace, prise dans [Pages de début](debut). Ce qui est dans la Recherche n'entre jamais dans le livre, sauf si on le demande ainsi.
+En face du premier chapitre, [une carte](planche) : c'est une image en **Pleine page**, seule dans son texte. **Image…** en pose une où l'on écrit.
 ## À regarder
 Choisissez « Livre numérique », puis « PDF » : le même texte, deux livres. Cliquez sur un titre de chapitre, au centre : son réglage s'ouvre à droite. Essayez **Ouverture des chapitres**, et feuilletez.
 Quand vous aurez fait le tour, fermez ce projet et créez le vôtre : **Nouveau projet…**, modèle « Roman » ou « Recueil de nouvelles ».
@@ -459,6 +460,11 @@ synopsis: Ce qui précède le premier chapitre. Le bouton Compiler va les cherch
 type: liminaire
 
 @centre *À ceux qui rentrent tard.*
+
+=== planche texte 2 La carte
+type: liminaire
+
+@image carte.png page La côte, le bourg, la chaussée qui mène au phare, et la route de L'Obstinée.|La pointe et son phare
 
 === modeles racine 0 Modèles
 

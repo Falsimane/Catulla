@@ -62,10 +62,11 @@ const estMot = (x: string) => /[\p{L}\p{N}]/u.test(x), mots = (l: string[]) => l
 /** Ce que l'on lit d'un paragraphe : le texte, un saut de ligne, une note entre crochets. */
 export function lire(b: Record<string, unknown>): string {
   if (b.type === 'separateur') return '* * *';
+  const image = b.type === 'image' ? '[Image] ' : '';
   const va = (l: unknown): string => (l as Record<string, unknown>[] ?? []).map(x => x.type === 'text'
     ? String(x.text)
     : x.type === 'saut_ligne' ? '\n' : x.type === 'note' ? ` [${va(x.content)}]` : va(x.content)).join('');
-  return va(b.content);
+  return image + va(b.content);
 }
 /** Comparaison mot à mot de deux paragraphes, et nombre de mots communs. */
 function fin(a: string[], b: string[]): { l: Morceau[]; commun: number } {

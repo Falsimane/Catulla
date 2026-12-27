@@ -3,7 +3,7 @@ use super::{aspect, format::*, variables::{self, Compteurs, Faits}, Demande, Bar
 use crate::modele::*;
 use regex::Regex;
 use serde_json::Value;
-use std::collections::{HashMap, HashSet};
+use std::{collections::{HashMap, HashSet}, sync::Arc};
 use uuid::Uuid;
 
 pub const ITALIQUE: u16 = 1;
@@ -76,7 +76,50 @@ pub enum Bloc {
     Titre(Titre),
     Para(Para),
     Separateur(Signe),
+    Image(Figure),
     Table,
+}
+/// Une part de la ligne, ou une page à elle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)] pub enum Taille { Petite, #[default] Moyenne, Grande, Page }
+impl Taille {
+    fn lire(s: Option<&str>) -> Self {
+        [Taille::Petite, Taille::Grande, Taille::Page].into_iter()
+            .find(|t| s == Some(t.nom()))
+            .unwrap_or_default()
+    }
+    pub fn nom(self) -> &'static str {
+        match self {
+            Taille::Petite => "petite",
+            Taille::Moyenne => "moyenne",
+            Taille::Grande => "grande",
+            Taille::Page => "page"
+        }
+    }
+    /// Part de la ligne qu'elle occupe, comme dans l'éditeur (`style.css`).
+    pub fn part(self) -> f32 { match self { Taille::Petite => 0.35, Taille::Moyenne => 0.6, _ => 1.0 } }
+}
+/// Une image posée entre deux paragraphes. `cle` nomme son fichier ; `l` et `h` sont ses points d'image. `doc`, `titre` et `rang` la retrouvent dans le projet : le combientième du texte, ou rien dans des notes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Figure {
+    pub cle: String,
+    pub taille: Taille,
+    pub legende: Vec<Span>,
+    pub desc: String,
+    pub l: f32,
+    pub h: f32,
+    pub doc: Uuid,
+    pub titre: String,
+    pub rang: Option<usize>, pub ext: String
+}
+impl Figure {
+    /// Pour qui ne voit pas l'image : la description, sinon la légende.
+    pub fn decrite(&self) -> String {
+        if self.desc.is_empty() {
+            brut(&self.legende, false).replace('\n', " ").trim().into()
+        } else {
+            self.desc.clone()
+        }
+    }
 }
 /// `tete` et `queue` : premier et dernier d'une suite de même style. `nu` : sans retrait de première ligne. `lettrine` : hauteur de la première lettre, en lignes.
 #[derive(Clone, Debug, PartialEq)]
@@ -135,6 +178,10 @@ impl Partie {
     pub fn commence(&self, bloc: usize) -> String {
         self.docs.iter().filter(|d| d.1 == bloc).map(|d| d.0.to_string()).collect::<Vec<_>>().join("+")
     }
+    /// Rien que des images en pleine page : ni bandes, ni folio, et toujours en face de ce qui suit.
+    pub fn est_planche(&self) -> bool {
+        !self.blocs.is_empty() && self.blocs.iter().all(|b| matches!(b, Bloc::Image(x) if x.taille == Taille::Page))
+    }
 }
 #[derive(Clone, Debug, Default)]
 pub struct Meta {
@@ -149,19 +196,33 @@ pub struct Meta {
     pub sujets: Vec<String>,
     pub droits: String,
     pub date: String,
-    pub id: String
+    pub id: String,
+    pub serie: String,
+    /// Vide si la série n'a pas de numéros, ou s'il n'y a pas de série.
+    pub tome: String
+}
+impl Meta {
+    /// « Tome 2 », dans la langue du livre.
+    pub fn tome_dit(&self) -> String {
+        let mot = if self.langue.to_lowercase().starts_with("en") { "Book" } else { "Tome" };
+        if self.tome.is_empty() { String::new() } else { format!("{mot} {}", self.tome) }
+    }
 }
 #[derive(Clone, Debug)]
 pub struct Image { pub ext: String, pub octets: Vec<u8> }
 #[derive(Clone)]
 pub struct Livre { pub meta: Meta, pub format: Format, pub parties: Vec<Partie>, pub notes: PlaceNotes, pub couverture: Option<Image>, pub faits: Faits, pub alertes: Vec<Alerte>, pub sections: usize, /// Texte et date des commentaires demandés, dans l'ordre de leurs numéros.
     pub commentaires: Vec<(String, i64)>,
+    /// Les images du texte, par leur clé. Vide tant que `illustration::charger` n'est pas passé : leur place reste, sans dessin.
+    pub images: HashMap<String, Arc<Image>>,
     /// Quand seule une partie du livre se montre : où elle se trouve, et tous les titres.
     pub extrait: Option<Extrait> }
 #[derive(Clone, Default)]
 pub struct Extrait { /// Page où commence l'extrait, puis page où recommence le compte ; zéro : inconnue.
     pub page: usize, pub corps: usize, /// L'extrait va jusqu'à la fin du livre.
-    pub finit: bool, /// Tous les titres du livre, avec leur folio s'il est connu.
+    pub finit: bool, /// Pages blanches à poser devant l'extrait : une page de gauche doit y rester à gauche.
+    pub blanches: usize, /// Combien d'images le livre a montrées avant lui.
+    pub figures: usize, /// Tous les titres du livre, avec leur folio s'il est connu.
     pub titres: Vec<(Titre, String)> }
 impl Livre {
     /// Les titres de la table. Un extrait montre la table entière.
@@ -179,6 +240,14 @@ impl Livre {
         })
     }
     pub fn mep(&self, i: usize) -> Option<&MiseEnPage> { self.format.mises_en_page.get(i) }
+    /// Un avertissement de plus ; le même deux fois se compte.
+    pub fn alerter(&mut self, code: &'static str, detail: &str) { alerter(&mut self.alertes, code, detail) }
+}
+fn alerter(l: &mut Vec<Alerte>, code: &'static str, detail: &str) {
+    match l.iter_mut().find(|a| a.code == code && a.detail == detail) {
+        Some(a) => a.n += 1,
+        None => l.push(Alerte::nouvelle(code, detail))
+    }
 }
 
 pub const PARTIE: &str = "partie";
@@ -401,11 +470,7 @@ impl Ctx<'_> {
         r
     }
     fn alerte(&mut self, code: &'static str, detail: &str) {
-        if let Some(a) = self.alertes.iter_mut().find(|a| a.code == code && a.detail == detail) {
-            a.n += 1
-        } else {
-            self.alertes.push(Alerte::nouvelle(code, detail))
-        }
+        alerter(&mut self.alertes, code, detail)
     }
 }
 /// Style d'un paragraphe ; un style retiré du projet redevient du corps.
@@ -450,7 +515,8 @@ struct Assemble<'a> { f: &'a Format, parties: Vec<Partie>, /// Du texte de secti
     attente: Option<Signe>,
     premier: Option<Debut>,
     /// Mise en page dont la première lettre et les premiers mots attendent leur texte ; `usize::MAX` : la sienne.
-    lettre: Option<usize> }
+    lettre: Option<usize>, /// Planches glissées devant un chapitre déjà ouvert.
+    glissees: usize }
 impl Assemble<'_> {
     fn pousser(&mut self, b: Bloc) {
         if self.parties.is_empty() {
@@ -498,6 +564,46 @@ impl Assemble<'_> {
             lettrine
         }));
         self.texte_avant = true;
+    }
+    /// Une image se pose entre deux textes, comme un paragraphe. Une page à part n'interrompt rien : ce qui attendait le texte suivant l'attend encore.
+    fn image(&mut self, x: Figure) {
+        if x.taille != Taille::Page {
+            if let Some(s) = self.attente.take() {
+                if self.texte_avant { self.pousser(Bloc::Separateur(s)); self.premier = Some(Debut::Coupure) }
+            }
+            self.texte_avant = true
+        }
+        self.pousser(Bloc::Image(x))
+    }
+    /// Des images en pleine page ouvrent une partie à elles. Avant le premier chapitre, elles n'en sont pas la page 1.
+    fn planche(&mut self, zone: Zone, titre: &str, doc: Uuid, l: Vec<Figure>) {
+        let p = Self::partie_planche(zone, &self.parties, titre, doc, l);
+        self.partie(p.zone, p.saut, String::new());
+        if let Some(d) = self.parties.last_mut() { *d = p }
+    }
+    /// Le chapitre vient de s'ouvrir sur son titre, sans un mot encore : la planche passe devant lui.
+    fn glisser(&mut self, titre: &str, doc: Uuid, l: Vec<Figure>) {
+        let i = self.parties.len() - 1;
+        let p = Self::partie_planche(self.parties[i].zone, &self.parties[..i], titre, doc, l);
+        self.parties.insert(i, p);
+        self.glissees += 1
+    }
+    fn partie_planche(zone: Zone, avant: &[Partie], titre: &str, doc: Uuid, l: Vec<Figure>) -> Partie {
+        let premiere = zone == Zone::Corps && !avant.iter().any(|p| p.zone == Zone::Corps);
+        Partie {
+            zone: if premiere { Zone::Liminaire } else { zone },
+            saut: Saut::Page,
+            titre: titre.into(),
+            blocs: l.into_iter().map(Bloc::Image).collect(),
+            page_de_titre: false,
+            docs: vec![(doc, 0)]
+        }
+    }
+    fn a_peine_ouverte(&self) -> bool {
+        self.attente.is_none()
+            && self.parties.last().is_some_and(|p| {
+                !p.blocs.is_empty() && p.blocs.iter().all(|b| matches!(b, Bloc::Titre(_)))
+            })
     }
     fn separer(&mut self, s: Signe) {
         match &self.attente { Some(a) if *a != Signe::Blanc => {} _ => self.attente = Some(s) }
@@ -547,7 +653,9 @@ pub fn assembler(source: &Source, d: &Demande, f: &Format) -> Livre {
         sujets: r.sujets.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
         droits: ou(&r.droits, ""),
         date: ou(&r.date, ""),
-        id: source.id.to_string()
+        id: source.id.to_string(),
+        tome: if r.tome == 0 || r.serie.trim().is_empty() { String::new() } else { r.tome.to_string() },
+        serie: ou(&r.serie, "")
     };
     let (mut mots, mut signes) = (0, 0);
     for s in corps.iter().filter(|s| s.emis) { let (a, b) = compter(&s.doc.corps()); mots += a; signes += b }
@@ -561,11 +669,12 @@ pub fn assembler(source: &Source, d: &Demande, f: &Format) -> Livre {
         texte_avant: false,
         attente: None,
         premier: Some(Debut::Page),
-        lettre: Some(usize::MAX)
+        lettre: Some(usize::MAX),
+        glissees: 0
     };
     let mut comptes = Compteurs::default();
     if !d.options.sans_page_de_titre && f.page_de_titre != PageTitre::Aucune && d.contenu.entier() {
-        page_de_titre(&mut a, &mut c, f.page_de_titre, &meta, &r.coordonnees)
+        page_de_titre(&mut a, &mut c, f.page_de_titre, &meta, &r.coordonnees, !r.serie_cachee)
     }
     for (i, s) in lim.iter().enumerate() { section(&mut a, &mut c, s, Zone::Liminaire, &mut comptes, i == 0); }
     let table = d.options.table.unwrap_or(f.table.active) && d.contenu.entier();
@@ -624,6 +733,7 @@ pub fn assembler(source: &Source, d: &Demande, f: &Format) -> Livre {
         alertes: c.alertes,
         sections,
         commentaires: c.commentaires,
+        images: HashMap::new(),
         extrait: None
     };
     if d.options.guillemets_droits { droits(&mut l) } l
@@ -649,6 +759,7 @@ fn droits(l: &mut Livre) {
                 Bloc::Titre(t) => t.lignes.iter_mut().for_each(|l| mot(&mut l.t)),
                 Bloc::Para(q) => va(&mut q.spans, &r),
                 Bloc::Separateur(Signe::Texte(t)) => mot(t),
+                Bloc::Image(x) => { va(&mut x.legende, &r); mot(&mut x.desc) }
                 Bloc::Separateur(_) | Bloc::Table => {}
             }
         }
@@ -805,12 +916,30 @@ impl<'a> Ctx<'a> {
     }
 }
 
+/// Un texte qui ne contient que des images en pleine page n'est pas un chapitre : ni titre, ni numéro.
+fn que_des_planches(l: &[Value]) -> bool {
+    let vide = |b: &Value| b["type"] != "separateur" && b["content"].as_array().is_none_or(|c| c.is_empty());
+    let planche = |b: &Value| b["type"] == "image" && b["attrs"]["taille"] == "page";
+    l.iter().any(planche) && l.iter().all(|b| planche(b) || b["type"] != "image" && vide(b))
+}
+/// Ce qu'un document donne au livre, dans l'ordre. Un paragraphe sans rien est une ligne vide.
+enum Brique { Coupure, Para(&'static str, Vec<Span>), Image(Figure) }
+impl Brique { fn est_vide(&self) -> bool { matches!(self, Brique::Para(_, v) if v.is_empty()) } }
+/// Des images en pleine page au tout début d'un texte passent devant lui : la carte fait face à l'ouverture.
+fn planches_de_tete(v: &mut Vec<Brique>) -> Vec<Figure> {
+    let page = |b: &Brique| matches!(b, Brique::Image(x) if x.taille == Taille::Page);
+    let n = v.iter().take_while(|b| page(b) || b.est_vide()).count();
+    if !v[..n].iter().any(page) { return vec![] }
+    v.drain(..n).filter_map(|b| if let Brique::Image(x) = b { Some(x) } else { None }).collect()
+}
 fn section(a: &mut Assemble, c: &mut Ctx, s: &Section, zone: Zone, comptes: &mut Compteurs, premiere: bool) {
-    let avant = (a.parties.len(), a.parties.last().map_or(0, |p| p.blocs.len()));
+    let avant = (a.parties.len() - a.glissees, a.parties.last().map_or(0, |p| p.blocs.len()));
     poser_section(a, c, s, zone, comptes, premiere);
-    let neuve = a.parties.len() != avant.0;
-    if let Some(p) = a.parties.last_mut().filter(|_| s.emis) {
-        let k = if neuve { 0 } else { avant.1 };
+    let k = if a.parties.len() - a.glissees != avant.0 { 0 } else { avant.1 };
+    let ici = |p: &Partie| p.docs.iter().any(|d| d.0 == s.doc.id);
+    // Une planche a déjà son document ; ce qui la suit ne l'a que s'il vient du même.
+    let ailleurs = a.parties.iter().rev().take(2).any(ici);
+    if let Some(p) = a.parties.last_mut().filter(|p| s.emis && !ici(p) && (!ailleurs || p.blocs.len() > k)) {
         // Ce qui sépare deux scènes n'est ni à l'une ni à l'autre.
         p.docs.push((s.doc.id, k + usize::from(matches!(p.blocs.get(k), Some(Bloc::Separateur(_))))))
     }
@@ -823,6 +952,25 @@ fn poser_section(a: &mut Assemble, c: &mut Ctx, s: &Section, zone: Zone, comptes
     if id.is_none() && s.emis {
         let n = c.noms.get(&s.type_).cloned().unwrap_or_else(|| s.type_.clone());
         c.alerte("type_sans_mise_en_page", &n)
+    }
+    let coupe = |a: &Assemble| m.saut != Saut::Aucun
+        || (premiere && !a.parties.is_empty())
+        || a.parties.last().is_none_or(|p| p.zone != zone || p.est_planche());
+    if m.texte && !(m.synopsis || m.notes || m.metadonnees) && que_des_planches(&s.doc.contenu) {
+        if !s.emis { return }
+        let l: Vec<Figure> = c.blocs(&s.doc.contenu, s, true).into_iter()
+            .filter_map(|b| if let Brique::Image(x) = b { Some(x) } else { None })
+            .collect();
+        if l.is_empty() { return }
+        let nom = s.doc.titre.trim();
+        if coupe(a) {
+            a.planche(zone, nom, s.doc.id, l)
+        } else if a.a_peine_ouverte() {
+            a.glisser(nom, s.doc.id, l)
+        } else {
+            for x in l { a.image(x) }
+        }
+        return
     }
     let numero = comptes.suivant(m); if !s.emis { return }
     // ——— Titre ———
@@ -847,7 +995,13 @@ fn poser_section(a: &mut Assemble, c: &mut Ctx, s: &Section, zone: Zone, comptes
         }
     }
     // Une section qui n'a rien à montrer n'ouvre pas de page blanche.
-    let contenu = if m.texte { c.suivre(&s.doc.contenu); c.blocs(&s.doc.contenu, s) } else { vec![] }; c.suivis.clear();
+    let mut contenu = if m.texte {
+        c.suivre(&s.doc.contenu);
+        c.blocs(&s.doc.contenu, s, true)
+    } else {
+        vec![]
+    };
+    c.suivis.clear();
     let (syn, notes) = (
         m.synopsis && !s.doc.synopsis.trim().is_empty(),
         m.notes && !texte_blocs(&s.doc.notes).trim().is_empty()
@@ -860,15 +1014,16 @@ fn poser_section(a: &mut Assemble, c: &mut Ctx, s: &Section, zone: Zone, comptes
         ancre: format!("s{}", s.doc.id.simple()),
         blancs: if m.saut == Saut::Aucun { 0 } else { m.blancs }
     };
-    let nouvelle = m.saut != Saut::Aucun
-        || (premiere && !a.parties.is_empty())
-        || a.parties.last().is_some_and(|p| p.zone != zone);
+    let nouvelle = !a.parties.is_empty() && coupe(a);
     if nouvelle || a.parties.is_empty() {
-        a.partie(
-            zone,
-            if m.saut == Saut::Aucun { Saut::Page } else { m.saut },
-            if titre.lignes.is_empty() { s.doc.titre.trim().into() } else { titre.ligne() }
-        )
+        let nom: String = if titre.lignes.is_empty() { s.doc.titre.trim().into() } else { titre.ligne() };
+        let l = planches_de_tete(&mut contenu);
+        if !l.is_empty() { a.planche(zone, &nom, s.doc.id, l) }
+        a.partie(zone, if m.saut == Saut::Aucun { Saut::Page } else { m.saut }, nom);
+    }
+    else if titre.lignes.is_empty() && !m.est_ornee() && a.a_peine_ouverte() {
+        let l = planches_de_tete(&mut contenu);
+        if !l.is_empty() { a.glisser(s.doc.titre.trim(), s.doc.id, l) }
     }
     if !titre.lignes.is_empty() || m.est_ornee() || (nouvelle && titre.blancs > 0) {
         a.attente = None;
@@ -907,20 +1062,35 @@ fn poser_section(a: &mut Assemble, c: &mut Ctx, s: &Section, zone: Zone, comptes
             a.para("synopsis", i, vec![Span::texte(l)])
         }
     }
-    if notes { for b in c.blocs(&s.doc.notes, s) { if let Some((_, v)) = b { a.para("notes", i, v) } } }
+    if notes {
+        for b in c.blocs(&s.doc.notes, s, false) {
+            match b {
+                Brique::Coupure => {}
+                Brique::Para(_, v) => a.para("notes", i, v),
+                Brique::Image(x) => a.image(x)
+            }
+        }
+    }
     let mut debut = true;
-    for b in contenu { match b {
-        None => a.separer(Signe::nouveau(&f.dessin, f.separateur.clone())),
-        Some((_, v)) if v.is_empty() => a.separer(if f.coupure.lignes_vides {
+    // Une ligne vide contre une image ne sépare pas deux scènes : l'image a déjà son blanc.
+    let dans_le_texte = |b: &Brique| matches!(b, Brique::Image(x) if x.taille != Taille::Page);
+    let contre: Vec<bool> = (0..contenu.len()).map(|k| contenu[k].est_vide() && (
+        contenu[..k].iter().rev().find(|b| !b.est_vide()).is_some_and(dans_le_texte)
+            || contenu[k..].iter().find(|b| !b.est_vide()).is_some_and(dans_le_texte)
+    )).collect();
+    for (b, contre) in contenu.into_iter().zip(contre) { match b {
+        Brique::Coupure => a.separer(Signe::nouveau(&f.dessin, f.separateur.clone())),
+        Brique::Para(_, v) if v.is_empty() => if !contre { a.separer(if f.coupure.lignes_vides {
             Signe::nouveau(&f.dessin, f.separateur.clone())
         } else {
             Signe::Blanc
-        }),
-        Some((st, mut v)) => {
+        }) },
+        Brique::Para(st, mut v) => {
             if debut && m.premiers_mots > 0 && st == "corps" { v = premiers_mots(v, m.premiers_mots) }
             debut = false;
             a.para(st, i, v)
         }
+        Brique::Image(x) => a.image(x)
     } }
 }
 impl Ctx<'_> {
@@ -928,19 +1098,58 @@ impl Ctx<'_> {
     fn suivre(&mut self, l: &[Value]) {
         self.suivis.clear();
         if !self.d.options.commentaires || !matches!(self.d.sortie, super::Sortie::Docx | super::Sortie::Odt) { return }
-        for x in l.iter()
+        let montres: Vec<&Value> = l.iter()
+            .filter(|b| b["type"] != "image" || self.f.illustrations.legendes && self.fichier(b).is_some())
             .flat_map(|b| b["content"].as_array().map_or(&[][..], |v| v))
-            .filter(|x| x["text"].is_string()) {
-                for k in x["marks"].as_array().map_or(&[][..], |v| v).iter().filter(|k| k["type"] == "commentaire") {
-                    if let Some(i) = k["attrs"]["id"].as_str() { self.suivis.entry(i.into()).or_default().1 += 1 }
-                }
+            .filter(|x| x["text"].is_string())
+            .collect();
+        for x in montres {
+            for k in x["marks"].as_array().map_or(&[][..], |v| v).iter().filter(|k| k["type"] == "commentaire") {
+                if let Some(i) = k["attrs"]["id"].as_str() { self.suivis.entry(i.into()).or_default().1 += 1 }
             }
+        }
     }
-    /// Paragraphes nettoyés ; `None` est un séparateur de scène, une suite vide une ligne blanche. Rien de vide aux extrémités.
-    fn blocs(&mut self, l: &[Value], s: &Section) -> Vec<Option<(&'static str, Vec<Span>)>> {
+    /// Le fichier d'une image du texte, et sa taille. Rien s'il manque ou ne se lit pas.
+    fn fichier(&self, b: &Value) -> Option<(String, String, f32, f32)> {
+        let cle = Uuid::parse_str(b["attrs"]["src"].as_str()?).ok()?.to_string();
+        let f = self.source.fichier(&cle)?;
+        let (l, h) = f.taille()?;
+        Some((cle, f.ext()?, l, h))
+    }
+    fn figure(&mut self, b: &Value, s: &Section, rang: Option<usize>) -> Option<Figure> {
+        let titre = s.doc.titre.trim().to_string();
+        let Some((cle, ext, l, h)) = self.fichier(b) else { self.alerte("image_absente", &titre); return None };
+        let mut legende = if self.f.illustrations.legendes {
+            self.spans(&b["content"], false, Some(s))
+        } else {
+            vec![]
+        };
+        if brut(&legende, false).trim().is_empty() { legende.retain(|x| matches!(x, Span::Commentaire(..))) }
+        rogner(&mut legende);
+        Some(Figure {
+            cle,
+            taille: Taille::lire(b["attrs"]["taille"].as_str()),
+            legende: souder(legende),
+            desc: b["attrs"]["desc"].as_str().unwrap_or("").trim().into(),
+            l,
+            h,
+            doc: s.doc.id,
+            titre,
+            rang,
+            ext
+        })
+    }
+    /// Paragraphes nettoyés, images et séparateurs de scène. Rien de vide aux extrémités.
+    fn blocs(&mut self, l: &[Value], s: &Section, texte: bool) -> Vec<Brique> {
         let mut v = vec![];
+        let mut images = 0;
         for b in l {
-            if b["type"] == "separateur" { v.push(None); continue }
+            if b["type"] == "separateur" { v.push(Brique::Coupure); continue }
+            if b["type"] == "image" {
+                images += 1;
+                v.extend(self.figure(b, s, texte.then_some(images - 1)).map(Brique::Image));
+                continue
+            }
             let st = style(self.f, b["attrs"]["style"].as_str().unwrap_or("corps"));
             let mut x = self.spans(&b["content"], false, Some(s));
             while x.last().is_some_and(|y| matches!(y, Span::Saut)) { x.pop(); }
@@ -952,33 +1161,34 @@ impl Ctx<'_> {
             })).filter(|e| *e != 0) {
                 for y in &mut x { if let Span::Texte { m, .. } = y { *m |= e } }
             }
-            if aspect::origine(self.f, st) != "code" {
-                let borne = |s: &&mut Span| !matches!(s, Span::Commentaire(..));
-                if let Some(Span::Texte { t, .. }) = x.iter_mut().find(borne) {
-                    *t = t.trim_start_matches(blanc).into()
-                }
-                if let Some(Span::Texte { t, .. }) = x.iter_mut().rev().find(borne) {
-                    *t = t.trim_end_matches(blanc).into()
-                }
-            }
-            let x = souder(x); v.push(Some((st, x)));
+            if aspect::origine(self.f, st) != "code" { rogner(&mut x) }
+            v.push(Brique::Para(st, souder(x)));
         }
-        let vide = |x: &Option<(&str, Vec<Span>)>| matches!(x, Some((_, v)) if v.is_empty());
-        while v.first().is_some_and(vide) { v.remove(0); } while v.last().is_some_and(vide) { v.pop(); } v
+        while v.first().is_some_and(Brique::est_vide) { v.remove(0); }
+        while v.last().is_some_and(Brique::est_vide) { v.pop(); }
+        v
     }
 }
+/// Ni blanc au début, ni blanc à la fin.
+fn rogner(x: &mut [Span]) {
+    let borne = |s: &&mut Span| !matches!(s, Span::Commentaire(..));
+    if let Some(Span::Texte { t, .. }) = x.iter_mut().find(borne) { *t = t.trim_start_matches(blanc).into() }
+    if let Some(Span::Texte { t, .. }) = x.iter_mut().rev().find(borne) { *t = t.trim_end_matches(blanc).into() }
+}
 
-fn page_de_titre(a: &mut Assemble, c: &mut Ctx, g: PageTitre, m: &Meta, coordonnees: &str) {
+fn page_de_titre(a: &mut Assemble, c: &mut Ctx, g: PageTitre, m: &Meta, coordonnees: &str, montrer: bool) {
     a.partie(Zone::Liminaire, Saut::Page, m.titre.clone());
     let p = |a: &mut Assemble,
     st: &'static str,
     t: &str| for l in t.split('\n').map(str::trim).filter(|l| !l.is_empty()) {
         a.pousser(Bloc::Para(Para::seul(st, l)))
     };
+    let serie = |a: &mut Assemble| if montrer { p(a, "pt-serie", &m.serie); p(a, "pt-tome", &m.tome_dit()) };
     match g {
         PageTitre::Manuscrit => {
             p(a, "pt-titre", &m.titre);
             p(a, "pt-soustitre", &m.sous_titre);
+            serie(a);
             p(a, "pt-auteur", &m.auteur);
             p(a, "pt-bas", coordonnees);
             let t = c.remplir("{mots-arrondis} mots · {signes-arrondis} signes espaces comprises", None, None);
@@ -991,12 +1201,14 @@ fn page_de_titre(a: &mut Assemble, c: &mut Ctx, g: PageTitre, m: &Meta, coordonn
             p(a, "pt-compte", &t);
             p(a, "pt-titre", &m.titre);
             p(a, "pt-soustitre", &m.sous_titre);
+            serie(a);
             if !m.auteur.is_empty() { p(a, "pt-auteur", &format!("by {}", m.auteur)) }
         }
         PageTitre::Livre => {
             p(a, "pt-auteur-haut", &m.auteur);
             p(a, "pt-titre", &m.titre);
             p(a, "pt-soustitre", &m.sous_titre);
+            serie(a);
             p(a, "pt-bas", &m.editeur)
         }
         PageTitre::Aucune => {}

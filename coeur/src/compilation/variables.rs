@@ -49,7 +49,7 @@ impl Faits {
         let (prenom, nom) = premier.rsplit_once(' ').unwrap_or(("", &premier));
         let (a, mo, j) = civile(crate::modele::maintenant() / 86_400_000);
         let en = |n: usize| milliers(n).replace('\u{202f}', ",");
-        Faits(BTreeMap::from([("titre", m.titre.clone()), ("titre-court", m.titre_court.clone()), ("sous-titre", m.sous_titre.clone()), ("auteur", m.auteur.clone()), ("nom", nom.into()), ("prenom", prenom.into()), ("editeur", m.editeur.clone()), ("isbn", m.isbn.clone()), ("droits", m.droits.clone()), ("coordonnees", coordonnees.into()),
+        Faits(BTreeMap::from([("titre", m.titre.clone()), ("titre-court", m.titre_court.clone()), ("sous-titre", m.sous_titre.clone()), ("auteur", m.auteur.clone()), ("nom", nom.into()), ("prenom", prenom.into()), ("editeur", m.editeur.clone()), ("isbn", m.isbn.clone()), ("droits", m.droits.clone()), ("serie", m.serie.clone()), ("tome", m.tome.clone()), ("coordonnees", coordonnees.into()),
             ("mots", milliers(mots)),
             ("mots-arrondis", milliers(arrondi(mots))),
             ("mots-arrondis-en", en(arrondi(mots))),

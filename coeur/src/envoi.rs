@@ -224,13 +224,17 @@ fn copier(de: &Projet, vers: &mut Projet, groupes: Vec<Groupe>, dossiers: Vec<(U
         d.champs = d.champs.iter().filter_map(|(k, v)| a.champ(k, v)).collect();
         d.modele_enfants = d.modele_enfants.and_then(|m| ids.get(&m).copied());
         if let Some(f) = &d.fichier { vers.deposer_media(*n, &f.ext, &de.media(*i)?)? }
-        if let Some(x) = d.image.take() {
-            d.image = match images.get(&x.id) {
-                Some(y) => Some(y.clone()),
-                None => match de.image(*i) {
-                    Ok(o) => { let y = vers.deposer_image(&o)?; images.insert(x.id, y.clone()); Some(y) }
-                    Err(_) => None
-                }
+        for x in d.images() {
+            if images.contains_key(&x.id) { continue }
+            if let Ok(o) = de.octets_image(&x) { images.insert(x.id, vers.deposer_image(&o)?); }
+        }
+        d.image = d.image.take().and_then(|x| images.get(&x.id).cloned());
+        for b in d.contenu.iter_mut().chain(d.notes.iter_mut()).filter(|b| b["type"] == "image") {
+            let Some(id) = b["attrs"]["src"].as_str().and_then(|i| Uuid::parse_str(i).ok()) else { continue };
+            // Un fichier perdu reste signalé dans le texte copié comme il l'est dans l'original.
+            if let Some(y) = images.get(&id) {
+                b["attrs"]["src"] = y.id.to_string().into();
+                b["attrs"]["ext"] = y.ext.clone().into()
             }
         }
         let mut c = serde_json::to_value(&d)?.as_object().cloned().unwrap_or_default();

@@ -8,7 +8,7 @@ import {
 } from './etat.ts';
 import { carCourant, styleCourant } from './greffons.ts';
 import { reglerProjet } from './inspecteur.ts';
-import { carPerso, stylesPerso, STYLES_PARA, type Bloc, type StylePara } from './schema.ts';
+import { carPerso, projetOuvert, stylesPerso, STYLES_PARA, type Bloc, type StylePara } from './schema.ts';
 import {
   FORMES, passagesForme, type Forme, declarations, denombrer, depart, estInterne, feuilleCss,
   lireStyles, memeNom, passages, restyler, reunir, type Allure, type Choix, type Passage,
@@ -23,6 +23,7 @@ document.head.append(css);
 export const styles = () => tenus, quandStyles = (f: () => void) => void suivis.push(f);
 /** Suit les réglages du projet : rien à refaire tant que la liste n'a pas changé. */
 export function appliquerStyles() {
+  projetOuvert.id = S.P?.manifeste.id ?? '';
   const v = S.P?.manifeste.reglages.styles;
   if (v === lue) return;
   lue = v;

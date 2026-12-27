@@ -8,7 +8,7 @@ use super::{
     variables::{self, Morceau}
 };
 use crate::erreur::Res;
-use std::{collections::HashMap, io::{Cursor, Write}};
+use std::{borrow::Cow, collections::HashMap, io::{Cursor, Write}};
 use zip::{write::SimpleFileOptions, CompressionMethod, ZipWriter};
 const NS: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships""#;
 fn tw(pt: f32) -> i32 { (pt * 20.0).round() as i32 } fn mm(m: f32) -> i32 { tw(m * 72.0 / 25.4) }
@@ -26,10 +26,13 @@ fn id_style(s: &str) -> (&str, &str) {
         "separateur" => ("Separateur", "Séparateur"),
         "metadonnee" => ("Metadonnees", "Métadonnées"),
         "synopsis" => ("Synopsis", "Synopsis"),
+        "legende" => ("Legende", "caption"),
         "notes" => ("NotesDocument", "Notes de document"),
         "appel" => ("Notedebasdepage", "footnote text"),
         "pt-titre" => ("Titre", "Title"),
         "pt-soustitre" => ("SousTitre", "Subtitle"),
+        "pt-serie" => ("Serie", "Série"),
+        "pt-tome" => ("Tome", "Tome"),
         "pt-auteur" => ("Auteur", "Auteur"),
         "pt-auteur-haut" => ("AuteurEnTete", "Auteur en tête"),
         "pt-bas" => ("BasDeTitre", "Bas de page de titre"),
@@ -53,9 +56,10 @@ fn style_word(f: &Format, s: &str) -> (String, String, String) {
     }
 }
 struct P { ppr: String, corps: String }
-struct W { notes: Vec<(usize, String)>, liens: Vec<String>, fin: bool, /// Nom, extension et octets des images.
-    images: Vec<(String, &'static str, Vec<u8>)> }
-impl W {
+struct W<'a> { notes: Vec<(usize, String)>, liens: Vec<String>, fin: bool, /// Nom, extension et octets des images.
+    images: Vec<(String, &'a str, Cow<'a, [u8]>)>, /// Combien d'images sont posées : chacune a son numéro.
+    poses: usize }
+impl<'a> W<'a> {
     /// Un dessin dans la ligne. Word ne lit pas nos tracés : ils deviennent des images.
     fn dessin(&mut self, f: &Format, d: &Dessin, c: Option<[u8; 3]>) -> String {
         let (nom, o) = match d {
@@ -71,16 +75,53 @@ impl W {
             Some(i) => i,
             None => {
                 let Some((ext, o)) = o else { return String::new() };
-                self.images.push((nom, ext, o));
+                self.images.push((nom, ext, o.into()));
                 self.images.len() - 1
             }
         };
-        let (l, h) = d.taille();
+        self.poser(i, d.taille(), "Ornement", "", false)
+    }
+    /// L'image `i`, dans la ligne, en points.
+    fn poser(&mut self, i: usize, (l, h): (f32, f32), nom: &str, desc: &str, filet: bool) -> String {
+        self.poses += 1;
         let (l, h) = ((l * 12_700.0) as i64, (h * 12_700.0) as i64);
+        let trait_ = if filet {
+            "<a:ln w=\"6350\"><a:solidFill><a:srgbClr val=\"000000\"/></a:solidFill></a:ln>"
+        } else {
+            ""
+        };
         format!(
-            "<w:r><w:drawing><wp:inline xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{l}\" cy=\"{h}\"/><wp:docPr id=\"{0}\" name=\"Ornement {0}\" descr=\"\"/><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:nvPicPr><pic:cNvPr id=\"{0}\" name=\"Ornement {0}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"image{i}\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{l}\" cy=\"{h}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>",
-            i + 1
+            "<w:r><w:drawing><wp:inline xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{l}\" cy=\"{h}\"/><wp:docPr id=\"{0}\" name=\"{nom} {0}\" descr=\"{1}\"/><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:nvPicPr><pic:cNvPr id=\"{0}\" name=\"{nom} {0}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"image{i}\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{l}\" cy=\"{h}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{trait_}</pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>",
+            self.poses,
+            x(desc)
         )
+    }
+    /// Une image du texte, puis sa légende.
+    fn figure(&mut self, l: &'a Livre, q: &Figure, avant: &str) -> Vec<P> {
+        let f = &l.format;
+        let Some(o) = l.images.get(&q.cle) else { return vec![] };
+        let i = self.images.iter().position(|x| x.0 == q.cle).unwrap_or_else(|| {
+            self.images.push((q.cle.clone(), &o.ext, Cow::Borrowed(&o.octets)));
+            self.images.len() - 1
+        });
+        let a = aspect::para(f, "legende", None);
+        let (page, seule) = (q.taille == Taille::Page, q.legende.is_empty());
+        let espace = if page { 0.0 } else { a.apres };
+        let c = self.poser(i, aspect::image(f, q), "Image", &q.decrite(), f.illustrations.filet);
+        let mut v = vec![P {
+            ppr: format!(
+                "<w:pStyle w:val=\"Normal\"/>{}{avant}<w:suppressAutoHyphens/><w:spacing w:before=\"{}\" w:after=\"{}\" w:line=\"240\" w:lineRule=\"auto\"/><w:jc w:val=\"center\"/>",
+                if seule { "" } else { "<w:keepNext/>" },
+                tw(espace),
+                if seule { tw(espace) } else { 0 }
+            ),
+            corps: c
+        }];
+        if !seule {
+            let c = self.spans(&q.legende, false);
+            v.push(P { ppr: "<w:pStyle w:val=\"Legende\"/>".into(), corps: c })
+        }
+        v
     }
     /// Une ouverture : un paragraphe par suite de morceaux alignés pareil. Celui du titre porte le rang et le signet.
     fn ouverture(&mut self, l: &Livre, t: &Titre, st: &str, avant: &str, signet: usize) -> Vec<P> {
@@ -417,7 +458,7 @@ pub fn rendre(l: &Livre) -> Res<Vec<u8>> {
     let f = &l.format;
     let e = &f.entetes;
     let pg = &f.page;
-    let mut w = W { notes: vec![], liens: vec![], fin: l.notes != PlaceNotes::Page, images: vec![] };
+    let mut w = W { notes: vec![], liens: vec![], fin: l.notes != PlaceNotes::Page, images: vec![], poses: 0 };
     let titres = styles_titres(f);
     let paires = pg.vis_a_vis && e.tete_paire.iter().chain(&e.pied_paire).any(|x| !x.is_empty());
     let courant = e.tete.iter()
@@ -440,11 +481,7 @@ pub fn rendre(l: &Livre) -> Res<Vec<u8>> {
     for (i, p) in l.parties.iter().enumerate() {
         let suivante = l.parties.get(i + 1);
         let coupe = suivante.is_none_or(
-            |s| decoupe
-                || s.page_de_titre
-                || p.page_de_titre
-                || (s.zone == Zone::Corps) != (p.zone == Zone::Corps)
-                && (p.zone == Zone::Liminaire)
+            |s| coupe_entre(p, s, decoupe)
         );
         let nouvelle = i > 0 && !doc.is_empty() && paras.is_empty();
         let saut = i > 0 && !nouvelle; let mut attend_saut = saut;
@@ -506,6 +543,15 @@ pub fn rendre(l: &Livre) -> Res<Vec<u8>> {
                         }
                     })
                 }
+                Bloc::Image(q) => {
+                    let page = q.taille == Taille::Page;
+                    let v = w.figure(l, q, if page && !paras.is_empty() { "<w:pageBreakBefore/>" } else { avant });
+                    // Une page entière : ce qui suit reprend sur la page d'après.
+                    if v.is_empty() { continue }
+                    paras.extend(v);
+                    attend_saut = page;
+                    continue
+                }
                 Bloc::Table => {
                     let g = mm(pg.largeur - pg.interieur - pg.exterieur);
                     paras.push(P {
@@ -545,7 +591,7 @@ pub fn rendre(l: &Livre) -> Res<Vec<u8>> {
             } attend_saut = false }
         if coupe {
             let lim = p.zone == Zone::Liminaire;
-            let sans = p.page_de_titre || (lim && e.liminaires == Folios::Sans);
+            let sans = p.page_de_titre || p.est_planche() || (lim && e.liminaires == Folios::Sans);
             let vide: [String; 3] = Default::default();
             let mut refs = String::new();
             let mut r = |tete: bool,
@@ -594,7 +640,13 @@ pub fn rendre(l: &Livre) -> Res<Vec<u8>> {
                 } else {
                     ""
                 },
-                if l.parties[premier].saut == Saut::Belle { "oddPage" } else { "nextPage" },
+                if l.parties[premier].saut == Saut::Belle {
+                    "oddPage"
+                } else if pg.vis_a_vis && l.parties[premier].est_planche() {
+                    "evenPage"
+                } else {
+                    "nextPage"
+                },
                 mm(pg.largeur),
                 mm(pg.hauteur),
                 if pg.largeur > pg.hauteur { " w:orient=\"landscape\"" } else { "" },
@@ -747,10 +799,14 @@ fn bord(marge: f32, b: &Bande) -> i32 {
 }
 /// La partie `k` ouvre-t-elle une section Word ?
 fn coupe_avant(l: &Livre, k: usize, decoupe: bool) -> bool {
-    let (p, s) = (&l.parties[k - 1], &l.parties[k]);
+    coupe_entre(&l.parties[k - 1], &l.parties[k], decoupe)
+}
+fn coupe_entre(p: &Partie, s: &Partie, decoupe: bool) -> bool {
     decoupe
         || s.page_de_titre
         || p.page_de_titre
+        || s.est_planche()
+        || p.est_planche()
         || (s.zone == Zone::Corps) != (p.zone == Zone::Corps)
         && p.zone == Zone::Liminaire
 }

@@ -1,6 +1,7 @@
 // Réglages de compilation d'un projet, sans interface : lecture, demande envoyée au noyau, type de section déduit.
 import * as A from './arbre.ts';
 import type { Fiche, Valeur } from './api.ts';
+import type { TailleImage } from './schema.ts';
 import type { Allure } from './styles.ts';
 export const SORTIES = ['docx', 'odt', 'epub', 'pdf', 'html', 'md', 'txt'] as const;
 export type Sortie = typeof SORTIES[number];
@@ -113,7 +114,9 @@ export interface Format {
     alinea: number;
     apres: number;
     justifie: boolean;
-    cesure: boolean
+    cesure: boolean;
+    /** Lignes face à face, dans le PDF. */
+    grille?: boolean
   };
   policeTitres: string;
   misesEnPage: MiseEnPage[];
@@ -127,12 +130,31 @@ export interface Format {
   dessin?: string;
   coupure?: { taille: number; espace: number; sansRetrait?: boolean; lignesVides: boolean };
   numerique?: { polices: boolean; css: string; ouvre: 'chapitre' | 'debut' | 'couverture' };
+  /** Les images du texte et leurs légendes. Absent : `ILLUSTRATIONS`. */
+  illustrations?: Illustrations;
   /** Images dont le format se sert, en « data: ». */
   images?: Record<string, string>;
   fin: string;
   /** Styles redéfinis par ce format : identifiant d'un style de Catulla, ou nom en minuscules d'un style du projet. */
   styles?: Record<string, Allure>
 }
+/** `espace` : lignes autour d'une image ; `taille` : pour cent de celle du texte ; `gris` : sur le papier seulement. */
+export interface Illustrations {
+  espace: number;
+  filet: boolean;
+  gris: boolean;
+  legendes: boolean;
+  taille: number;
+  gras: boolean;
+  italique: boolean;
+  aligne: Aligne
+}
+/** Les mêmes valeurs que dans le noyau (`format.rs`). */
+export const ILLUSTRATIONS: Illustrations = {
+  espace: 1, filet: false, gris: false, legendes: true, taille: 90, gras: false, italique: true, aligne: 'centre'
+};
+/** Une image que le livre montre : la `rang`-ième du texte `doc`, ou rien si elle vient de notes. `fine` : nette une fois imprimée. */
+export interface Montree { doc: string; rang: number | null; taille: TailleImage; fine: boolean }
 export interface Alerte { code: string; detail: string; n: number }
 export interface Bilan { alertes: Alerte[]; sections: number; mots: string; signes: string }
 export interface Apercu {
@@ -145,12 +167,14 @@ export interface Apercu {
   parties: { titre: string; docs: string[] }[];
   debut: number;
   fin: number;
-  blanches: number
+  blanches: number;
+  /** Toutes les images du livre, dans l'ordre où elles se lisent. */
+  images: Montree[]
 }
 /** Le livre imprimé entier : son nombre de pages, celle où commence chaque partie, le folio de chaque titre. */
 export interface Pages { total: number; debuts: number[]; corps: number; folios: string[] }
 export const LIVRE = [
-  'titre', 'titreCourt', 'sousTitre', 'auteur', 'coordonnees', 'editeur', 'isbn', 'langue',
+  'titre', 'titreCourt', 'sousTitre', 'auteur', 'serie', 'coordonnees', 'editeur', 'isbn', 'langue',
   'description', 'sujets', 'droits', 'date'
 ] as const;
 export interface Compilation {
@@ -170,7 +194,8 @@ export interface Compilation {
   };
   annexes: Record<string, { liminaires?: string; finales?: string }>;
   associations: Record<string, Record<string, string>>;
-  livre: Record<typeof LIVRE[number], string>;
+  /** `tome` : zéro, sans numéro ; `serieCachee` : connue de la liseuse, absente de la page de titre. */
+  livre: Record<typeof LIVRE[number], string> & { tome: number; serieCachee: boolean };
   couverture: string | null;
   options: {
     notes: PlaceNotes | null;
@@ -202,7 +227,10 @@ export const defaut = (): Compilation => ({
   contenu: { quoi: 'manuscrit', ids: [], sousDocuments: true, conteneur: true, aPart: false },
   annexes: {},
   associations: {},
-  livre: Object.fromEntries(LIVRE.map(k => [k, k === 'langue' ? 'fr' : ''])) as Compilation['livre'],
+  livre: {
+    ...Object.fromEntries(LIVRE.map(k => [k, k === 'langue' ? 'fr' : ''])) as Record<typeof LIVRE[number], string>,
+    tome: 1, serieCachee: false
+  },
   couverture: null,
   options: {
     notes: null,
@@ -230,6 +258,8 @@ export function reprendre(v: unknown, existe: (id: string) => boolean): Compilat
   if (c.contenu.quoi !== 'manuscrit' && c.contenu.quoi !== 'collection' && !c.contenu.ids.length)
     c.contenu.quoi = 'manuscrit';
   if (r.couverture && existe(r.couverture)) c.couverture = r.couverture;
+  if (!Number.isInteger(c.livre.tome) || c.livre.tome < 1) c.livre.tome = 1;
+  c.livre.serieCachee = c.livre.serieCachee === true;
   for (const a of Object.values(c.annexes))
     for (const k of ['liminaires', 'finales'] as const) if (a[k] && !existe(a[k])) delete a[k];
   return c;

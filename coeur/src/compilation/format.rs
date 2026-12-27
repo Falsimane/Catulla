@@ -36,7 +36,11 @@ pub struct Texte { pub police: String, /// Points.
     pub corps: f32, /// Multiple de l'interligne simple.
     pub interligne: f32, /// Retrait de première ligne, en millimètres.
     pub alinea: f32, /// Espace après un paragraphe, en points.
-    pub apres: f32, pub justifie: bool, pub cesure: bool }
+    pub apres: f32,
+    pub justifie: bool,
+    pub cesure: bool,
+    /// Lignes face à face, dans le PDF : tout occupe un nombre entier de lignes.
+    #[serde(skip_serializing_if = "est_vide")] pub grille: bool }
 impl Default for Texte {
     fn default() -> Self {
         Texte {
@@ -46,7 +50,8 @@ impl Default for Texte {
             alinea: 10.0,
             apres: 0.0,
             justifie: true,
-            cesure: false
+            cesure: false,
+            grille: false
         }
     }
 }
@@ -162,6 +167,29 @@ pub struct Coupure { pub taille: f32, pub espace: f32, /// Le paragraphe qui sui
     pub lignes_vides: bool }
 impl Default for Coupure {
     fn default() -> Self { Coupure { taille: 100.0, espace: 0.5, sans_retrait: None, lignes_vides: false } }
+}
+
+/// Allure des images posées dans le texte, et de leurs légendes. La taille d'une image est dans le texte, avec elle.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Illustrations { /// En lignes, au-dessus et au-dessous.
+    pub espace: f32, /// Un trait fin tout autour.
+    pub filet: bool, /// En noir et gris, sur le papier seulement.
+    pub gris: bool, pub legendes: bool, /// Légendes, en pour cent du texte.
+    pub taille: f32, pub gras: bool, pub italique: bool, pub aligne: Aligne }
+impl Default for Illustrations {
+    fn default() -> Self {
+        Illustrations {
+            espace: 1.0,
+            filet: false,
+            gris: false,
+            legendes: true,
+            taille: 90.0,
+            gras: false,
+            italique: true,
+            aligne: Aligne::Centre
+        }
+    }
 }
 
 /// Ce que devient un type de section dans le livre.
@@ -311,6 +339,7 @@ pub struct Format {
     pub separateur: String, /// Dessin mis à sa place.
     #[serde(skip_serializing_if = "est_vide")] pub dessin: String,
     #[serde(skip_serializing_if = "est_vide")] pub coupure: Coupure,
+    #[serde(skip_serializing_if = "est_vide")] pub illustrations: Illustrations,
     #[serde(skip_serializing_if = "est_vide")] pub numerique: Numerique,
     /// Images dont le format se sert, en « data: » : il voyage avec elles.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")] pub images: BTreeMap<String, String>,
@@ -404,6 +433,8 @@ impl Format {
         dessin(&mut self.dessin);
         b(&mut self.coupure.taille, 30.0, 500.0, 100.0);
         b(&mut self.coupure.espace, 0.0, 8.0, 0.5);
+        b(&mut self.illustrations.espace, 0.0, 8.0, 1.0);
+        b(&mut self.illustrations.taille, 40.0, 200.0, 90.0);
         self.numerique.css.truncate(self.numerique.css.char_indices().nth(40_000).map_or(usize::MAX, |x| x.0));
         self.table.niveaux = self.table.niveaux.clamp(1, 6);
         self.version = VERSION;
@@ -561,7 +592,8 @@ pub fn integres() -> Vec<Format> {
         alinea: 12.7,
         apres: 0.0,
         justifie: false,
-        cesure: false
+        cesure: false,
+        grille: false
     };
     f.page_de_titre = PageTitre::Soumission;
     f.separateur = "#".into();
@@ -597,7 +629,8 @@ pub fn integres() -> Vec<Format> {
         alinea: 5.0,
         apres: 0.0,
         justifie: true,
-        cesure: true
+        cesure: true,
+        grille: true
     };
     f.page_de_titre = PageTitre::Livre;
     f.separateur = "⁂".into();
@@ -622,7 +655,8 @@ pub fn integres() -> Vec<Format> {
         alinea: 6.0,
         apres: 0.0,
         justifie: true,
-        cesure: true
+        cesure: true,
+        grille: false
     };
     f.page_de_titre = PageTitre::Livre;
     f.separateur = "⁂".into();

@@ -14,12 +14,12 @@ Il fonctionne entièrement hors ligne : ni compte, ni télémétrie, ni intellig
 
 ## Ce qu'il fait
 
-- **Écrire** : typographie française, notes de bas de page, correcteur d'orthographe, styles, mode focus, objectifs, abréviations, noms des personnages proposés à la frappe.
+- **Écrire** : typographie française, notes de bas de page, images avec leur légende, correcteur d'orthographe, styles, mode focus, objectifs, abréviations, noms des personnages proposés à la frappe.
 - **Bâtir** : un plan où chaque scène du livre est une case, reliée aux autres par des flèches, avec ses personnages ; en colonnes si l'on veut, ou en récit d'une page.
 - **Structurer** : classeur, tableau de liège, liste, synopsis, étiquettes, statuts, mots-clés, collections, recherche, plusieurs volets.
 - **Relire et réviser** : versions de chaque document et comparaison, commentaires, passes de révision en couleurs, répétitions, écoute du texte.
 - **Importer** : Scrivener, DOCX, ODT, RTF, Markdown.
-- **Faire le livre** : DOCX, ODT, EPUB, PDF, page HTML, Markdown et texte. Le livre se feuillette avant d'être produit, et un clic sur un titre, un numéro ou un ornement ouvre son réglage ; huit ouvertures de chapitre, lettrines, et quatre polices de livre fournies, dont EB Garamond.
+- **Faire le livre** : DOCX, ODT, EPUB, PDF, page HTML, Markdown et texte. Le livre se feuillette avant d'être produit, et un clic sur un titre, un numéro ou un ornement ouvre son réglage ; huit ouvertures de chapitre, lettrines, lignes face à face, série et tome, et quatre polices de livre fournies, dont EB Garamond.
 
 La liste complète, avec ce qui est testé, partiel ou absent, est dans [docs/PARITE.md](docs/PARITE.md).
 
@@ -30,7 +30,7 @@ Il faut une distribution Debian ou dérivée, sur un ordinateur 64 bits (amd64).
 Téléchargez le paquet `.deb` depuis la page « Releases » du dépôt, puis installez-le depuis le dossier où il se trouve :
 
 ```bash
-sudo apt install ./catulla_1.4.0_amd64.deb
+sudo apt install ./catulla_1.5.0_amd64.deb
 ```
 
 ## Apprendre
@@ -59,7 +59,7 @@ Chaque document est un fichier à part, que l'export Markdown ou texte rend lisi
 
 - Les fichiers DOCX sont vérifiés avec LibreOffice, pas avec Microsoft Word.
 - L'import Scrivener est essayé sur un projet fabriqué pour les essais, pas encore sur un vrai manuscrit.
-- Il n'y a ni listes à puces, ni tableaux, ni images dans le texte, ni gestion de citations.
+- Il n'y a ni listes à puces, ni tableaux, ni gestion de citations. Les images d'un DOCX ou d'un projet Scrivener importé sont rangées dans la Recherche, avec un lien à leur place : à reposer soi-même dans le texte.
 
 ## Pour les développeurs
 

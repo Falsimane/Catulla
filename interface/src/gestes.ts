@@ -8,7 +8,7 @@ import {
   poser, S, sansTexte, uuid
 } from './etat.ts';
 import { aplanir, type Editeur } from './editeur.ts';
-import { effacerParts, plusieurs } from './greffons.ts';
+import { aCheval, effacerParts } from './greffons.ts';
 import { renommerCommentaires } from './commentaires.ts';
 import { debutDe } from './phrases.ts';
 import { garderPrefs, prefs } from './preferences.ts';
@@ -147,7 +147,7 @@ export async function envoyerSelection(ed: Editeur, vers: string, couper: boolea
         { id: vers, champs: { contenu: plein(d.contenu) ? [...d.contenu, ...blocs] : blocs } }
       ];
     if (couper) {
-      const apres = (plusieurs(s) ? effacerParts(s) : s.tr.deleteSelection()).doc;
+      const apres = (aCheval(s) ? effacerParts(s) : s.tr.deleteSelection()).doc;
       apres.forEach((n, _p, i) => {
         if (n !== s.doc.child(i)) modifs.push({ id: n.attrs.id, champs: { contenu: n.content.toJSON() as Bloc[] } });
       });

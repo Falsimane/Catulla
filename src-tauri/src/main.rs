@@ -58,6 +58,7 @@ fn main() {
         documents::lire_image,
         documents::deposer_image,
         documents::image,
+        documents::galerie,
         documents::importer_media,
         documents::chercher,
         documents::presences,

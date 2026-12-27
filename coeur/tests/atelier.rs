@@ -549,7 +549,8 @@ fn partie(o: &[u8], n: &str) -> Option<String> {
     let mut e = Essai::nouveau();
     let png = [b"\x89PNG\r\n\x1a\n".as_slice(), &[0; 40]].concat();
     assert_eq!(e.p.deposer_image(b"<svg onload=x>").unwrap_err().code, "media_illisible");
-    let (i, seule) = (e.p.deposer_image(&png).unwrap(), e.p.deposer_image(&png).unwrap());
+    let autre = [b"\x89PNG\r\n\x1a\n".as_slice(), &[1; 40]].concat();
+    let (i, seule) = (e.p.deposer_image(&png).unwrap(), e.p.deposer_image(&autre).unwrap());
     let (man, corb) = (e.man(), e.p.manifeste.racines.corbeille);
     let a = e.doc(Genre::Texte, "Marthe", man, &[]);
     e.poser(a, json!({ "image": i }));

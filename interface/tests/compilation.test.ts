@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  defaut, demande, miseEnPageDe, nomFichier, reprendre, SORTIES, typeResolu, type Format
+  defaut, demande, LIVRE, miseEnPageDe, nomFichier, reprendre, SORTIES, typeResolu, type Format
 } from '../src/compilation.ts';
 import { CONTENUS, FORMES, MODELES, SIGNES } from '../src/ouvertures.ts';
 import type { Fiche } from '../src/api.ts';
@@ -122,5 +122,13 @@ test('aucune chaîne manquante dans l’écran de compilation', () => {
     'type_sans_mise_en_page', 'variable_inconnue', 'titre_vide', 'medias_ignores', 'sans_auteur', 'livre_vide',
     'couverture_absente', 'remplacement_invalide', 'css_invalide', 'css_ecarte', 'police_dehors'
   ]);
-  tous('li_', Object.keys(defaut().livre));
+  tous('li_', LIVRE);
+});
+test('SER-01 : un réglage de série abîmé retrouve sa valeur', () => {
+  const la = () => true, livre = (v: object) => reprendre({ livre: v }, la).livre;
+  assert.equal(livre({ serie: 'Les Gares', tome: 3 }).tome, 3);
+  for (const tome of [-1, 0, 2.5, '4', null]) assert.equal(livre({ tome }).tome, 1);
+  assert.equal(livre({ serieCachee: 'oui' }).serieCachee, false);
+  // Un projet d'avant n'a rien de tout cela.
+  assert.deepEqual([livre({}).serie, livre({}).tome, livre({}).serieCachee], ['', 1, false]);
 });

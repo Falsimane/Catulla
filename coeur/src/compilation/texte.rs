@@ -35,6 +35,9 @@ pub fn texte(l: &Livre) -> String {
                     vide(&mut s, if style.starts_with("pt-") && !*tete { 0 } else { 1 });
                     s += &plat(spans)
                 }
+                // Une image n'entre pas dans un texte : il en reste sa légende.
+                Bloc::Image(x) if x.legende.is_empty() => {}
+                Bloc::Image(x) => { vide(&mut s, 1); s += &plat(&x.legende) }
                 Bloc::Separateur(t) => { vide(&mut s, 1); s += if t.texte().is_empty() { "\u{a0}" } else { t.texte() } }
                 Bloc::Table => {
                     vide(&mut s, 2);
@@ -78,6 +81,8 @@ pub fn markdown(l: &Livre) -> String {
     let mut y = format!("---\ntitle: {}\n", q(&l.meta.titre));
     if !l.meta.sous_titre.is_empty() { y += &format!("subtitle: {}\n", q(&l.meta.sous_titre)) }
     if !l.meta.auteur.is_empty() { y += &format!("author: {}\n", q(&l.meta.auteur)) }
+    if !l.meta.serie.is_empty() { y += &format!("belongs-to-collection: {}\n", q(&l.meta.serie)) }
+    if !l.meta.tome.is_empty() { y += &format!("group-position: {}\n", l.meta.tome) }
     y += &format!("lang: {}\n---", l.meta.langue);
     v.push(y);
     for p in &l.parties {
@@ -100,6 +105,13 @@ pub fn markdown(l: &Livre) -> String {
                 } else {
                     v.push(x)
                 }
+            }
+            Bloc::Image(x) => {
+                let x = blocs(
+                    &[json!({"type": "paragraphe", "attrs": {"style": "centre"}, "content": json(&x.legende)})],
+                    &mut notes
+                );
+                if !x.is_empty() { v.push(x) }
             }
             // Toute coupure de scène devient une ligne de séparation : une ligne blanche ne se verrait pas.
             Bloc::Separateur(_) => v.push("* * *".into()),

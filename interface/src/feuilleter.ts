@@ -2,6 +2,7 @@
 // Le noyau rend un extrait à la fois (`Vue`) ; ici, on le range en écrans : deux pages côte à côte, un téléphone, ou un texte qui défile.
 import { h } from './dom.ts';
 import { pic } from './icones.ts';
+import { adresse } from './images.ts';
 import { groupe } from './manettes.ts';
 import type { Apercu, Format, Pages, Sortie } from './compilation.ts';
 import { t } from './textes.ts';
@@ -19,6 +20,8 @@ export interface Hote {
   nom(p: Prise): string;
   /** Les marges à tracer sur les pages, quand on les règle. */
   marges(): Format['page'] | null;
+  /** Faut-il montrer où tombent les lignes ? */
+  lignes(): boolean;
   /** On vient de changer d'endroit. */
   tourner(): void
 }
@@ -33,7 +36,9 @@ interface But {
 }
 /** Une adresse posée par le noyau dans une page : l'élément, et les documents qui commencent là. */
 interface Adresse extends Prise { cle: string; docs: string[]; r: number[] }
-const GOUT = 18;
+const GOUT = 18,
+  /** Interligne simple, en corps : le même que dans le noyau (`aspect.rs`). */
+  SIMPLE = 1.15;
 /** Ce qui se désigne mais ne s'entoure pas : tout le texte y passerait. */
 const MUETS = new Set(['corps']);
 
@@ -53,10 +58,15 @@ export function feuilleter(H: Hote) {
     pied = h('div', { class: 'pied' }, aide, h('span', { class: 'nav' }, recule, ou, avance), ecranDe);
   let a: Apercu | null = null,
     sortie: Sortie = 'epub', f: Format | null = null, pages: Pages | null = null, couverture = '',
-    ici = 0, ecran = 0, but: But = {}, appareil: 'liseuse' | 'telephone' = 'liseuse', jeton = 0, pdf: Pdf | null = null,
+    ici = 0,
+    ecran = 0,
+    but: But = {}, appareil: 'liseuse' | 'telephone' = 'liseuse', jeton = 0, tour = 0,
+    // Le document demandé tant qu'on n'y est pas, et si un livre imprimé est en train d'arriver : c'est lui qui y mènera.
+    enAttente = '', arrive = false, pdf: Pdf | null = null,
     feuilles: number[][] = [],
     plateau: HTMLElement | null = null,
-    cadres = h('div', { class: 'cadres' }), marque: Prise | null = null, cherche: Prise | null = null,
+    cadres = h('div', { class: 'cadres' }),
+    marque: Prise | null = null, cherche: Prise | null = null, aRetrouver: Prise | null = null, enPose = 0,
     prises: Endroit[] = [], demande = '';
   const adresses = new Map<number, Promise<Adresse[]>>(), reperes = new Map<string, number>();
   const pagine = () => sortie === 'epub',
@@ -80,9 +90,13 @@ export function feuilleter(H: Hote) {
   // ——— Ce qui se désigne ———
   function boites(e: Element): Boite[] {
     const z = plateau!.getBoundingClientRect(), r = document.createRange();
+    // L'image seule : sa légende, posée dessous, se règle avec elle.
+    const image = e.matches('figure') && e.querySelector('img');
+    if (image) e = image;
     r.selectNodeContents(e);
     let l = [...r.getClientRects()].filter(x => x.width > 0 && x.height > 0);
-    if (!l.length || !e.textContent?.trim() || e.querySelector('svg,img')) l = [e.getBoundingClientRect()];
+    if (!l.length || !e.textContent?.trim() || e.matches('img') || e.querySelector('svg,img'))
+      l = [e.getBoundingClientRect()];
     // Un paragraphe coupé entre deux pages fait deux cadres.
     const par: DOMRect[][] = [];
     for (const x of l) {
@@ -130,7 +144,7 @@ export function feuilleter(H: Hote) {
   };
   /** Entoure ce qui se règle à droite, et trace les marges quand on les règle. */
   function marquer() {
-    cadres.replaceChildren(...marges());
+    cadres.replaceChildren(...marges(), ...lignes());
     if (!marque || MUETS.has(marque.e)) return;
     trouver(marque).forEach((b, i) => {
       const e = i ? [] : [
@@ -160,6 +174,17 @@ export function feuilleter(H: Hote) {
           cote(gauche ? p.interieur : p.exterieur, `left:${x + l - d / 2}px;top:${y + ht * .55}px`)
         ])
       ];
+    });
+  }
+  /** Les lignes communes à toutes les pages. À l'écran seulement : le noyau les compte (`Grille`, pdf.rs), rien ne s'imprime. */
+  function lignes(): Node[] {
+    if (a?.genre !== 'pages' || !f || !plateau || !H.lignes()) return [];
+    const { page: p, texte: x } = f, mm = 25.4 / 72, pas = x.corps * x.interligne * SIMPLE * mm;
+    return [...plateau.querySelectorAll<HTMLElement>('[data-page]')].flatMap(k => {
+      const e = k.offsetWidth / p.largeur, l: Node[] = [];
+      for (let y = p.haut + x.corps * mm * .82; y < p.hauteur - p.bas; y += pas)
+        l.push(h('i', { class: 'portee', style: `left:${k.offsetLeft}px;width:${k.offsetWidth}px;top:${y * e}px` }));
+      return l;
     });
   }
   let survole = '';
@@ -216,10 +241,16 @@ export function feuilleter(H: Hote) {
   }
   function tourner(s: 1 | -1) {
     if (!a || a.genre === 'vide') return;
-    demande = '';
+    demande = enAttente = '';
     if (a.genre === 'pages') {
       const k = ecran + s;
-      if (k >= 0 && k < feuilles.length) { ecran = k; void poserPages(); return; }
+      if (k >= 0 && k < feuilles.length) {
+        ecran = k;
+        // Le livre qui arrive s'ouvrira là où l'on vient d'aller.
+        if (arrive) but = tenir();
+        void poserPages();
+        return;
+      }
       if (s > 0 && a.fin < a.parties.length) demander(a.fin, {});
       else if (s < 0 && a.debut > 0) {
         const p = vraie(a.blanches + 1) - 1;
@@ -339,6 +370,7 @@ export function feuilleter(H: Hote) {
 .nom.dessus{right:auto;left:0;top:auto;bottom:calc(100% + 6px);transform:none}
 .cadres b{position:absolute;padding:2px 7px;border-radius:5px;transform:translate(-50%,-50%)}
 .marge{position:absolute;border:0 dashed #1f5e4e;opacity:.7}
+.portee{position:absolute;border-top:1px solid #1f5e4e;opacity:.33}
 .marge[style*=width]{border-top-width:1px}.marge[style*=height]{border-left-width:1px}
 :host(.prend){cursor:pointer}`;
   // Sans police dans le livre, une liseuse met la sienne, à empattements.
@@ -350,6 +382,9 @@ export function feuilleter(H: Hote) {
     [...livre.querySelectorAll<HTMLElement>(':scope>article')].forEach((x, i) => {
       x.dataset.rang = String(a!.debut + i);
     });
+    // Le noyau donne leurs dimensions : la page ne bouge pas quand elles arrivent.
+    for (const x of livre.querySelectorAll<HTMLImageElement>('img[data-image]'))
+      adresse(x.dataset.image!, x.dataset.ext!).then(u => { x.src = u; }, () => { });
     if (couverture)
       livre.prepend(h('article', {
         class: 'couv',
@@ -437,14 +472,16 @@ a{color:inherit}`;
   function ranger(n: number, deux: boolean) {
     const b = a!.blanches, l: number[][] = [], vis = !!f?.page.visAVis;
     if (!deux) for (let p = b + 1; p <= n; p++) l.push([p]);
-    else for (let p = vis ? b + (b + 1) % 2 : b + 1; p <= n; p += 2) l.push([p > b ? p : 0, p + 1 <= n ? p + 1 : 0]);
-    if (deux && vis && !b) { l.length = 0; for (let p = 0; p <= n; p += 2) l.push([p, p + 1 <= n ? p + 1 : 0]); }
+    // Une page paire est à gauche : la première de l'extrait commence donc à droite, sauf après une page blanche.
+    else for (let p = vis ? b && 2 : b + 1; p <= n; p += 2) l.push([p, p + 1 <= n ? p + 1 : 0]);
     feuilles = l.filter(x => x.some(Boolean));
   }
   /** Les adresses d'une page, sans la dessiner. */
   /** Un livre remplacé pendant qu'on le lisait ne répond plus : ce n'est pas une erreur, le suivant se dessine déjà. */
   function remplace(d: Pdf, e: unknown): null { if (d === pdf) throw e; return null; }
   function lire(d: Pdf, n: number): Promise<Adresse[]> {
+    // Les adresses gardées sont celles du livre montré : un livre remplacé n'y met rien, il ne répondrait jamais.
+    if (d !== pdf) return Promise.resolve([]);
     const la = adresses.get(n), x = la ?? d.getPage(n).then(p => p.getAnnotations()).then(l => l.flatMap(x => {
       const u = /^catulla:([^/]+)\/([^/]*)\/(\d+)(?:\/(.+))?$/.exec((x.unsafeUrl ?? x.url ?? '') as string);
       return u ? [{ e: u[1], m: u[2], cle: u[0], docs: u[4]?.split('+') ?? [], r: x.rect as number[] }] : [];
@@ -496,11 +533,12 @@ a{color:inherit}`;
   }
   let taille = { l: 0, h: 0, deux: false };
   async function poserPages() {
-    const d = pdf, n = ++jeton;
+    // Un compte à part : montrer une autre page n'arrête pas un livre en train d'arriver.
+    const d = pdf, n = ++tour;
     if (!d || !f) return;
     const l = feuilles[ecran] ?? [],
       r = await Promise.all(l.map(p => p ? peindrePage(d, p, taille.l) : null)).catch(e => remplace(d, e));
-    if (!r || n !== jeton || d !== pdf) return;
+    if (!r || n !== tour || d !== pdf) return;
     const vis = f.page.visAVis, ecart = vis ? 2 : GOUT, large = l.length * taille.l + (l.length - 1) * ecart;
     prises = r.flatMap((x, i) => (x?.prises ?? []).map(q => ({ ...q, x: q.x + i * (taille.l + ecart) })));
     plateau = h('div', { class: 'plateau', style: `width:${large}px;height:${taille.h}px` }, ...r.map((x, i) => {
@@ -517,7 +555,9 @@ a{color:inherit}`;
     // La page suivante se prépare pendant qu'on regarde celle-ci.
     for (const q of feuilles[ecran + 1] ?? []) if (q && d === pdf) void peindrePage(d, q, taille.l).catch(() => { });
   }
+  const tient = (id: string) => !!a && a.parties.slice(a.debut, a.fin).some(p => p.docs.includes(id));
   async function poserPdf(n: number) {
+    arrive = true;
     const l = await import(new URL('pdf.js', document.baseURI).href) as Lecteur,
       d = await l.lire(new Uint8Array(a!.pages));
     if (n !== jeton) { void d.destroy(); return; }
@@ -526,14 +566,18 @@ a{color:inherit}`;
     for (const x of [peintes, adresses, reperes]) x.clear();
     void vieux?.destroy();
     disposer();
-    if (but.doc) {
+    if (but.doc || tient(enAttente)) {
       await reperer(d);
       if (n !== jeton) return;
+    }
+    if (tient(enAttente)) { but = { doc: enAttente }; enAttente = ''; }
+    if (but.doc) {
       const [de, a_] = etendue(but.doc), k = de + Math.round((but.part ?? 0) * (a_ - de));
       ecran = Math.max(0, feuilles.findIndex(x => x.includes(k)));
     } else if (but.page) ecran = Math.max(0, feuilles.findIndex(x => x.some(p => vraie(p) === but.page)));
     else ecran = Math.min(but.ecran ?? 0, feuilles.length - 1);
     but = {};
+    arrive = false;
     await poserPages();
     if (!reperes.size) void reperer(d).then(() => { if (d === pdf) H.tourner(); }).catch(() => { });
   }
@@ -570,6 +614,38 @@ a{color:inherit}`;
   });
   veille.observe(zone);
 
+  /** Rend faux si d'autres pages sont arrivées pendant qu'on cherchait. */
+  async function mener(p: Prise): Promise<boolean> {
+    if (!a || !plateau || trouver(p).length) return true;
+    if (a.genre === 'html') {
+      const e = racine.querySelector(`article:not(.couv) [data-e="${CSS.escape(p.e)}"]${p.m
+        ? `[data-m="${CSS.escape(p.m)}"]`
+        : ''}`),
+        x = e?.closest<HTMLElement>('article');
+      if (!x) return true;
+      montrer(Number(x.dataset.rang));
+      for (let k = 1; !trouver(p).length && k < ecrans(); k++) { ecran = k; decaler(); }
+    } else if (pdf) {
+      const d = pdf;
+      for (let k = 0; k < feuilles.length; k++) for (const q of feuilles[k]) if (q) {
+        const r = await lire(d, q);
+        if (cherche !== p) return true;
+        if (d !== pdf) return false;
+        if (r.some(x => x.e === p.e && (!p.m || x.m === p.m))) { ecran = k; await poserPages(); return true; }
+      }
+    }
+    return true;
+  }
+  /** Ce que l'on cherche pendant que le livre se refait se cherche encore une fois dans le nouveau. */
+  async function viser(p: Prise | null, entourer = true) {
+    marque = entourer ? p : null;
+    cherche = aRetrouver = p;
+    marquer();
+    // La page de titre ouvre le livre : l'extrait montré peut commencer bien plus loin.
+    if (p?.e.startsWith('pt-') && a?.debut) { demander(0, {}); return; }
+    if (p && await mener(p) && !enPose && aRetrouver === p) aRetrouver = null;
+  }
+
   return {
     zone,
     pied,
@@ -584,6 +660,8 @@ a{color:inherit}`;
       if (meme && !Object.keys(but).length) but = tenir();
       if (s !== sortie && !meme) ecran = 0;
       a = x;
+      arrive = false;
+      if (x.genre !== 'pages' || !x.parties.some(p => p.docs.includes(enAttente))) enAttente = '';
       sortie = s;
       f = format;
       pages = p && p.debuts.length === x.parties.length ? p : null;
@@ -604,42 +682,29 @@ a{color:inherit}`;
       else if (x.genre === 'texte') {
         ici = Math.max(x.debut, Math.min(ici, x.fin - 1));
         poserTexte(meme);
-      } else if (x.genre === 'html') poserHtml(); else await poserPdf(n);
+      } else if (x.genre === 'html') poserHtml(); else {
+        enPose++;
+        await poserPdf(n).finally(() => { enPose--; });
+        const p = aRetrouver;
+        aRetrouver = null;
+        if (p && !enPose) await viser(p, marque === p);
+      }
     },
     dire,
     /** Le compte des pages vient d'arriver ; l'extrait, lui, n'a pas changé. */
     compter(p: Pages | null) { pages = p && a && p.debuts.length === a.parties.length ? p : null; if (a) situer(); },
     /** Entoure cet élément. S'il n'est pas sous les yeux, mène au premier endroit de l'extrait où il se trouve. */
-    async viser(p: Prise | null, entourer = true) {
-      marque = entourer ? p : null;
-      const vise = p, encore = () => cherche === vise;
-      cherche = p;
-      marquer();
-      if (!p || !a || !plateau || trouver(p).length) return;
-      if (a.genre === 'html') {
-        const e = racine.querySelector(`article:not(.couv) [data-e="${CSS.escape(p.e)}"]${p.m
-          ? `[data-m="${CSS.escape(p.m)}"]`
-          : ''}`),
-          x = e?.closest<HTMLElement>('article');
-        if (!x) return;
-        montrer(Number(x.dataset.rang));
-        for (let k = 1; !trouver(p).length && k < ecrans(); k++) { ecran = k; decaler(); }
-      } else if (pdf) {
-        const d = pdf;
-        for (let k = 0; k < feuilles.length; k++) for (const q of feuilles[k]) if (q) {
-          const r = await lire(d, q);
-          if (d !== pdf || !encore()) return;
-          if (r.some(x => x.e === p.e && (!p.m || x.m === p.m))) { ecran = k; await poserPages(); return; }
-        }
-      }
-    },
+    viser,
     marquer,
-    document: document_,
+    document: () => enAttente || document_(),
+    /** L'extrait montré contient-il ce document en entier ? */
+    tient,
     /** Mène à l'endroit où commence un document ; faux s'il n'est pas dans le livre. */
     voir(id: string): boolean {
       const i = a?.parties.findIndex(p => p.docs.includes(id)) ?? -1;
       if (!a || i < 0) return false;
       demande = id;
+      if (a.genre === 'pages') enAttente = id;
       if (i < a.debut || i >= a.fin) demander(i, { doc: id }); else if (a.genre === 'html') {
         montrer(i);
         placer(id);
@@ -648,9 +713,11 @@ a{color:inherit}`;
       else if (a.genre === 'pages' && pdf) {
         const d = pdf;
         void reperer(d).then(() => {
+          if (d !== pdf || arrive || enAttente !== id) return;
+          enAttente = '';
           const k = feuilles.findIndex(x => x.includes(reperes.get(id) ?? -1));
-          if (d === pdf && k >= 0 && demande === id) { ecran = k; void poserPages(); }
-        });
+          if (k >= 0) { ecran = k; void poserPages(); }
+        }, () => { enAttente = ''; });
       } else montrer(i, { doc: id });
       return true;
     },

@@ -209,7 +209,9 @@ fn riche(d: &Path) -> (Projet, [Uuid; 4]) {
     for k in ["etiquettes", "motsCles", "champs", "collections", "styles", "revisions", "signets", "noms"] {
         assert!(!r[k].as_array().unwrap().is_empty(), "{k}");
     }
-    for m in ["commentaire", "surligne", "revision", "caractere", "langue", "note", "separateur", "italique", "gras"] {
+    for m in [
+        "commentaire", "surligne", "revision", "caractere", "langue", "note", "separateur", "italique", "gras", "image"
+    ] {
         assert!(tout.contains(&format!("\"type\":\"{m}\"")), "{m}");
     }
     assert_eq!(p.docs.values().filter(|d| d.image.is_some()).count(), 3);
@@ -237,6 +239,9 @@ fn riche(d: &Path) -> (Projet, [Uuid; 4]) {
                 assert!(t.contains("négligence") && t.contains("feu interrompu quatre"), "{}", f.nom)
             }
             assert!(!t.contains("Au café du port") && !t.contains("Qui parle ici"));
+            let debut = q.liminaires.is_some();
+            assert_eq!(t.contains("À ceux qui rentrent tard"), debut, "{}", f.nom);
+            assert_eq!(t.contains("La pointe et son phare"), debut, "{}", f.nom);
         }
     }
 }

@@ -1,6 +1,7 @@
 // Gestes au hasard dans l'écran de compilation. PARTIE=GRAINE:GESTES ; une graine rejoue la même suite.
 (async () => {
-  const { K, A, S, $, $$, dors, attendre, vrai, fin, partie, pret, invoke, note, cliche } = outils();
+  const { K, A, S, $, $$, dors, attendre, vrai, fin, partie, pret, invoke, note, cliche } = outils(),
+    { planter, rac, para } = outils();
   await pret();
   const [graine, gestes] = (window.__partie || '1:160').split(':').map(Number);
   let g = graine * 7919 + 13;
@@ -11,11 +12,24 @@
     await K.lancer('projet_exemple');
     await attendre(() => K.etat().P?.chemin.endsWith('Le dernier feu.catulla') && $('#arbre'), 9000);
     await dors(500);
+    // Le hasard règle aussi des images : la carte de l'exemple, et deux autres dans un chapitre.
+    const points = await new Promise(r => {
+      const c = document.createElement('canvas');
+      c.width = 300;
+      c.height = 200;
+      c.toBlob(r, 'image/png');
+    }), { id: src, ext } = await invoke('deposer_image', new Uint8Array(await points.arrayBuffer())),
+      image = (taille, t) => ({
+        type: 'image', attrs: { src, ext, taille, desc: '', l: 300, h: 200 }, content: [{ type: 'text', text: t }]
+      });
+    await planter(rac().manuscrit, [
+      ['Illustré', { contenu: [image('page', 'Une'), para('Un texte.'), image('petite', 'Deux'), para('Fin.')] }]
+    ]);
     const dlg = () => $('dialog.compiler'), vue = () => $('.vue', dlg()),
       calme = () => attendre(() => dlg() && !vue().hasAttribute('aria-busy'), 15000),
       lus = async () => JSON.stringify(await Promise.all(A.aplatir(S.arbre).map(x => invoke('lire', {
         id: x.id
-      }).catch(() => 0)))),
+      }).then(d => d.contenu).catch(() => 0)))).replace(/"taille":"\w+"/g, ''),
       textes = await lus();
     // Une boîte de fichiers du bureau ne s'ouvre jamais ici : elle répond « annuler ».
     await invoke('essai_dialogue', { reponse: null });
@@ -129,7 +143,9 @@
     for (const [i, f] of vus.slice(0, 8).entries())
       for (const s of ['epub', 'pdf', 'docx', 'odt', 'html', 'md', 'txt']) {
         await invoke('compiler', {
-          demande: { sortie: s, livre: { titre: 'Hasard' } }, format: f, chemin: `${window.__sortie}/hasard-${i}.${s}`
+          demande: { sortie: s, livre: { titre: 'Hasard', serie: 'Au <hasard>', tome: i } },
+          format: f,
+          chemin: `${window.__sortie}/hasard-${i}.${s}`
         }).catch(e => rates.push([f.nom, s, e.code ?? e, e.detail]));
       }
     vrai(

@@ -82,6 +82,16 @@ Le style se choisit en bas à gauche de la fenêtre, ou au clavier : [[corps]], 
 
 [[styles_projet]] change l'allure des styles fournis, et en crée d'autres : « Lettre », « Journal », « Nom de bateau ». Changer un style change tous les passages qui l'utilisent. [[style_chercher]] retrouve chaque passage d'un style, ou tout ce qui est en italique.
 
+## Une image dans le texte
+
+[[image_inserer]] pose une carte, un dessin, une lettre reproduite entre deux paragraphes. Prenez-la parmi les images du projet ou sur l'ordinateur : elle est copiée dans le projet, votre fichier ne bouge pas. On peut aussi la coller.
+
+Écrivez la **légende** juste dessous, ou laissez-la vide. Un clic sur l'image montre ses tailles : **Petite**, **Moyenne**, **Grande**, ou **Pleine page**, seule sur la sienne. **Description…** dit ce qu'elle montre à qui l'écoute sur une liseuse ; elle ne s'imprime pas.
+
+Pour une carte en face du premier chapitre, posez-la en pleine page tout au début de ce chapitre, ou seule dans un texte juste avant : ce texte n'a alors ni titre ni numéro dans le livre.
+
+Un livre qui contient une image ne s'ouvre plus avec une version de Catulla antérieure à la 1.5.0.
+
 ## Changer de scène dans un même texte
 
 [[saut_scene]] pose un séparateur. Le livre l'imprime comme son format le veut : trois étoiles, un blanc.
@@ -350,6 +360,14 @@ Qui connaît le langage CSS peut ajouter sa feuille de style. Une faute est sign
 
 **Page et texte** règle le papier, les marges et le texte, et dit combien de pages fera le livre entier. **Haut et bas des pages** choisit ce qui s'écrit sur la page de gauche et sur celle de droite : titre, auteur, chapitre, numéro.
 
+**Lignes face à face**, page Texte, fait tomber les lignes de deux pages voisines à la même hauteur, comme dans un livre d'éditeur. De fins traits verts les montrent à l'écran ; ils ne s'impriment pas. La présentation « Livre imprimé » le fait d'elle-même.
+
+## Les images du livre
+
+Cliquez sur une image, au centre : sa taille, puis ce qui vaut pour toutes, filet, espace et légendes. Pour un PDF, une ligne dit si elle est **assez fine pour être imprimée à cette taille** ; sinon, choisissez-la plus petite, ou remplacez-la par un fichier plus grand. **Imprimer en noir et gris** laisse vos fichiers en couleurs.
+
+Markdown et Texte ne prennent pas les images : un avertissement le rappelle.
+
 ## Garder votre présentation
 
 Vos réglages restent dans le livre. **Enregistrer…**, en bas à droite, en fait une présentation à votre nom, que vos autres livres verront aussi ; la flèche à côté revient à celle d'origine. Le bouton **⋯** sert à dupliquer, exporter ou supprimer.
@@ -367,6 +385,10 @@ La colonne de gauche liste les textes : décochez ce qui doit rester dehors ; un
 Un dossier de niveau un est une partie s'il contient des chapitres, un chapitre sinon ; un texte rangé dedans est une scène, et son titre ne s'imprime pas. Pour faire exception, changez sa sorte, en face de son nom, ou le « type de section » dans sa fiche.
 
 **Avant le texte** et **Après le texte** prennent un dossier rangé hors du manuscrit : dédicace, remerciements. Titre, auteur et ISBN se remplissent sur la page **Titre et auteur**.
+
+## Un livre dans une série
+
+Sur la même page, donnez le nom de la **Série** et le numéro du **Tome** : la page de titre les écrit, et les liseuses rangent les tomes ensemble, dans l'ordre. Écrivez le nom de la même façon dans chaque tome. **Sur la page de titre**, éteint, ne les montre qu'aux liseuses.
 
 # Imprimer {imprimer}
 

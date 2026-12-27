@@ -8,7 +8,7 @@ use super::{
     variables::{self, Morceau}
 };
 use crate::erreur::Res;
-use std::{collections::{BTreeSet, HashMap}, io::{Cursor, Write}};
+use std::{borrow::Cow, collections::{BTreeSet, HashMap}, io::{Cursor, Write}};
 use zip::{write::SimpleFileOptions, CompressionMethod, ZipWriter};
 const NS: &str = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" office:version="1.3""#;
 const OOO: &str = r#"xmlns:ooo="http://openoffice.org/2004/office""#;
@@ -27,10 +27,13 @@ fn nom_style(s: &str) -> &str {
         "separateur" => "Séparateur",
         "metadonnee" => "Métadonnées",
         "synopsis" => "Synopsis",
+        "legende" => "Caption",
         "notes" => "Notes de document",
         "appel" => "Footnote",
         "pt-titre" => "Title",
         "pt-soustitre" => "Subtitle",
+        "pt-serie" => "Série",
+        "pt-tome" => "Tome",
         "pt-auteur" => "Auteur",
         "pt-auteur-haut" => "Auteur en tête",
         "pt-bas" => "Bas de page de titre",
@@ -116,13 +119,13 @@ struct W<'a> {
     /// Allures des lignes d'ouverture.
     allures: Vec<String>,
     /// Nom, extension et octets des images.
-    images: Vec<(String, &'static str, Vec<u8>)>,
+    images: Vec<(String, &'a str, Cow<'a, [u8]>)>,
     cadres: usize,
     fin: bool,
     auteur: &'a str,
     commentaires: &'a [(String, i64)]
 }
-impl W<'_> {
+impl<'a> W<'a> {
     fn dessin(&mut self, f: &Format, d: &Dessin, c: Option<[u8; 3]>) -> String {
         let (nom, o) = match d {
             Dessin::Trace { nom, largeur, .. } => {
@@ -137,7 +140,7 @@ impl W<'_> {
             Some(i) => i,
             None => {
                 let Some((ext, o)) = o else { return String::new() };
-                self.images.push((nom, ext, o));
+                self.images.push((nom, ext, o.into()));
                 self.images.len() - 1
             }
         };
@@ -150,6 +153,37 @@ impl W<'_> {
             pt(h),
             self.images[i].1
         )
+    }
+    /// Une image du texte, puis sa légende.
+    fn figure(&mut self, l: &'a Livre, q: &Figure, page: &str, saut: &str) -> String {
+        let f = &l.format;
+        let Some(o) = l.images.get(&q.cle) else { return String::new() };
+        let i = self.images.iter().position(|x| x.0 == q.cle).unwrap_or_else(|| {
+            self.images.push((q.cle.clone(), &o.ext, Cow::Borrowed(&o.octets)));
+            self.images.len() - 1
+        });
+        let a = aspect::para(f, "legende", None);
+        let seule = q.legende.is_empty();
+        let espace = if q.taille == Taille::Page { 0.0 } else { a.apres };
+        let st = self.auto("Standard", page, &format!(
+            "{saut} fo:text-align=\"center\" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:keep-with-next=\"{}\"",
+            pt(espace),
+            pt(if seule { espace } else { 0.0 }),
+            if seule { "auto" } else { "always" }
+        ));
+        self.cadres += 1;
+        let (large, haut) = aspect::image(f, q);
+        let mut s = format!(
+            "<text:p text:style-name=\"{st}\"><draw:frame draw:style-name=\"{}\" draw:name=\"Image {}\" text:anchor-type=\"as-char\" svg:width=\"{}\" svg:height=\"{}\"><draw:image xlink:href=\"Pictures/image{i}.{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/><svg:desc>{}</svg:desc></draw:frame></text:p>",
+            if f.illustrations.filet { "Cadre_20_filet" } else { "Cadre" },
+            self.cadres,
+            pt(large),
+            pt(haut),
+            o.ext,
+            x(&q.decrite())
+        );
+        if !seule { s += &format!("<text:p text:style-name=\"Caption\">{}</text:p>", self.spans(&q.legende, false)) }
+        s
     }
     fn allure(&mut self, props: String, c: &str) -> String {
         let i = self.allures.iter()
@@ -342,11 +376,13 @@ fn polices(f: &Format) -> String {
 struct Page { /// Page de titre, ou liminaire sans numéro.
     nue: bool, lim: bool, /// Début de chapitre sans en-tête.
     ouverture: bool, /// Toujours à droite.
-    belle: bool }
+    belle: bool, /// Toujours à gauche : une planche, en face de ce qui suit.
+    gauche: bool }
 impl Page {
-    fn suite(self) -> Page { Page { ouverture: false, belle: false, ..self } }
+    fn suite(self) -> Page { Page { ouverture: false, belle: false, gauche: false, ..self } }
     fn nom(self) -> String {
         let b = match (self.nue, self.lim) { (true, _) => "Sans folio", (_, true) => "Liminaires", _ => "Standard" };
+        if self.gauche { return format!("{b}, à gauche") }
         match (self.ouverture, self.belle) {
             (false, false) => b.into(),
             (true, false) => format!("{b}, ouverture"),
@@ -360,7 +396,7 @@ fn pages(l: &Livre, vues: &[Page]) -> (String, String) {
     let (e, g) = (&f.entetes, &f.page);
     let vide: [String; 3] = Default::default();
     let paires = g.vis_a_vis && e.tete_paire.iter().chain(&e.pied_paire).any(|x| !x.is_empty());
-    let mut toutes: Vec<Page> = vec![Page { nue: false, lim: false, ouverture: false, belle: false }];
+    let mut toutes: Vec<Page> = vec![Page { nue: false, lim: false, ouverture: false, belle: false, gauche: false }];
     for v in vues { for p in [*v, v.suite()] { if !toutes.contains(&p) { toutes.push(p) } } }
     // Le titre courant est un champ : il suit les titres de ce rang ou au-dessus.
     let rang = l.parties.iter().filter(|p| p.saut != Saut::Aucun).filter_map(|p| p.blocs.iter().find_map(
@@ -419,6 +455,8 @@ fn pages(l: &Livre, vues: &[Page]) -> (String, String) {
         plans += &format!("<style:page-layout style:name=\"pm{i}\"{}><style:page-layout-properties fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"{}\" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\" style:num-format=\"{}\" style:writing-mode=\"lr-tb\" style:footnote-max-height=\"0mm\"><style:footnote-sep style:width=\"0.18mm\" style:distance-before-sep=\"2mm\" style:distance-after-sep=\"2mm\" style:line-style=\"solid\" style:adjustment=\"left\" style:rel-width=\"25%\" style:color=\"#000000\"/></style:page-layout-properties>{}{}</style:page-layout>",
             if p.belle {
                 " style:page-usage=\"right\""
+            } else if p.gauche {
+                " style:page-usage=\"left\""
             } else if g.vis_a_vis {
                 " style:page-usage=\"mirrored\""
             } else {
@@ -580,7 +618,7 @@ pub fn rendre(l: &Livre) -> Res<Vec<u8>> {
     let (mut doc, mut vues, mut avant, mut corps_vu, mut sections) = (String::new(), vec![], None::<Page>, false, 0);
     for (i, p) in l.parties.iter().enumerate() {
         let lim = p.zone == Zone::Liminaire;
-        let nue = p.page_de_titre || lim && e.liminaires == Folios::Sans;
+        let nue = p.page_de_titre || p.est_planche() || lim && e.liminaires == Folios::Sans;
         let g = Page {
             nue,
             lim: lim && !nue,
@@ -588,11 +626,12 @@ pub fn rendre(l: &Livre) -> Res<Vec<u8>> {
                 e.debut_sans_tete && e.tete.iter().chain(&e.tete_paire).any(|x| !x.is_empty())
                     || e.debut_sans_pied && e.pied.iter().chain(&e.pied_paire).any(|x| !x.is_empty())
             ),
-            belle: p.saut == Saut::Belle
+            belle: p.saut == Saut::Belle,
+            gauche: f.page.vis_a_vis && p.est_planche()
         };
         // Un simple saut de page tant que la page maîtresse reste la même.
         let reprise = !lim && !corps_vu && e.liminaires != Folios::Suite && i > 0; if !lim { corps_vu = true }
-        let (mut page, mut saut) = if i > 0 && avant == Some(g) && !g.ouverture && !g.belle && !reprise {
+        let (mut page, mut saut) = if i > 0 && avant == Some(g) && !g.ouverture && !g.belle && !g.gauche && !reprise {
             (String::new(), " fo:break-before=\"page\"".to_string())
         } else {
             if !vues.contains(&g) { vues.push(g) }
@@ -605,6 +644,15 @@ pub fn rendre(l: &Livre) -> Res<Vec<u8>> {
         avant = Some(g.suite());
         let mut c = String::new();
         for b in &p.blocs { let (pg, sa) = (std::mem::take(&mut page), std::mem::take(&mut saut)); match b {
+            Bloc::Image(q) => {
+                const PAGE: &str = " fo:break-before=\"page\"";
+                let entiere = q.taille == Taille::Page;
+                let x = w.figure(l, q, &pg, if entiere && !c.is_empty() { PAGE } else { &sa });
+                if x.is_empty() { (page, saut) = (pg, sa); continue }
+                c += &x;
+                // Une page entière : ce qui suit reprend sur la page d'après.
+                if entiere { saut = PAGE.into() }
+            }
             Bloc::Titre(t) => {
                 let st = titres.get(t.mep).map_or("Standard", |s| s.0.as_str()); let (mut pg, mut sa) = (pg, sa);
                 // Le blanc de tête est un paragraphe vide de hauteur exacte, comme dans le DOCX.
@@ -723,6 +771,13 @@ pub fn rendre(l: &Livre) -> Res<Vec<u8>> {
             "<style:style style:name=\"T{}\" style:family=\"text\"><style:text-properties{t}/></style:style>",
             i + 1
         )
+    }
+    if l.figures().next().is_some() {
+        for (n, b) in [("Cadre", "none"), ("Cadre_20_filet", "0.5pt solid #000000")] {
+            a += &format!(
+                "<style:style style:name=\"{n}\" style:family=\"graphic\"><style:graphic-properties style:vertical-pos=\"top\" style:vertical-rel=\"baseline\" fo:border=\"{b}\" fo:padding=\"0mm\" fo:margin=\"0mm\"/></style:style>"
+            )
+        }
     }
     if sections > 0 {
         a += "<style:style style:name=\"Chapitre\" style:family=\"section\"><style:section-properties style:editable=\"false\"><style:columns fo:column-count=\"1\" fo:column-gap=\"0mm\"/><text:notes-configuration text:note-class=\"endnote\"/></style:section-properties></style:style>"

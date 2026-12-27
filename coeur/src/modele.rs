@@ -3,7 +3,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::time::{SystemTime, UNIX_EPOCH};
 use uuid::Uuid;
+/// Format d'un projet neuf. Il ne passe à `ILLUSTRE` que le jour où une image entre dans un texte : tant qu'il n'y en a pas, une version plus ancienne l'ouvre.
 pub const FORMAT: u32 = 5;
+pub const ILLUSTRE: u32 = 6;
+pub fn est_courant(f: u32) -> bool { (FORMAT..=ILLUSTRE).contains(&f) }
 pub fn maintenant() -> i64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0) }
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
 #[serde(rename_all = "lowercase")]
@@ -89,7 +92,7 @@ pub fn commentaires(b: &[Value]) -> Vec<(String, String)> {
     let mut r = vec![]; b.iter().for_each(|x| va(x, &mut r)); r
 }
 pub fn texte_blocs(b: &[Value]) -> String { extraire(b, true) }
-fn extraire(b: &[Value], notes: bool) -> String {
+pub(crate) fn extraire(b: &[Value], notes: bool) -> String {
     fn va(v: &Value, notes: bool, s: &mut String) {
         if let Some(t) = v["text"].as_str() { s.push_str(t) }
         let note = v["type"] == "note"; if note && !notes { return }
