@@ -237,7 +237,7 @@ fn abimer_partie(o: &[u8], partie: &str, h: &mut Hasard) -> Vec<u8> {
     let mut w = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
     for i in 0..z.len() {
         let mut f = z.by_index(i).unwrap();
-        let (nom, mut c) = (f.name().to_string(), vec![]);
+        let (nom, mut c) = (f.name().unwrap().to_string(), vec![]);
         std::io::Read::read_to_end(&mut f, &mut c).unwrap();
         w.start_file(
             &nom,
@@ -461,7 +461,7 @@ fn textes_pieges_compiles() {
             let mut temoins = 0;
             for i in 0..z.len() {
                 let mut e = z.by_index(i).unwrap();
-                let nom = e.name().to_string();
+                let nom = e.name().unwrap().to_string();
                 if ![".xml", ".rels", ".xhtml", ".opf", ".ncx"].iter().any(|x| nom.ends_with(x)) { continue }
                 let mut t = String::new();
                 std::io::Read::read_to_string(&mut e, &mut t).unwrap();
