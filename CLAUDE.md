@@ -209,6 +209,8 @@ Limites connues de la compilation :
 
 ## Prototype de la phase 0
 
+Son code est parti le 28 décembre 2026 ; il reste dans l'historique de Git.
+
 Contenu : 300 000 mots en 300 documents, vue continue de 50 000 mots, correcteur actif, X11 (par XWayland) et Wayland.
 
 Mesures du 2026-12-24, correcteur Hunspell actif (95e centile, 200 frappes, 100 changements, 50 recherches) :
@@ -247,4 +249,4 @@ Toujours `. outils/env.sh` d'abord (rien n'est installé dans le système).
 - version : `src-tauri/Cargo.toml` et `src-tauri/tauri.conf.json`, les deux
 - paquet : `paquet/construire.sh`, puis `essais/paquet.sh ancien.deb nouveau.deb` (conversion d'un projet de la version précédente). Il se compile à part, dans `target/paquet` : le programme d'essai reste en place. La construction s'arrête si un chemin de l'ordinateur ou un outil d'essai se trouve dans le programme.
 - captures du README et du manuel : `essais/captures.sh` (projet d'exemple, `docs/images/` et `interface/manuel/`)
-- prototype (`prototype/`, jetable) : `prototype/mesurer.sh`
+- projet témoin (300 000 mots, `essais/temoin/`, hors du dépôt) : `node essais/temoin.mjs` le fabrique s'il manque ; vitesse, endurance, paquet et `compilation.py` en prennent une copie

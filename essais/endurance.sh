@@ -2,7 +2,7 @@
 # Longue séance sur une copie du projet témoin. usage : essais/endurance.sh [SECONDES]   Mémoire relevée à chaque centaine de documents ouverts.
 cd "$(dirname "$0")/.." || exit 1
 W=$(mktemp -d -p "$PWD/essais"); [ -d "$W" ] || exit 1; trap 'rm -rf "$W"' EXIT
-cp -r prototype/projet-temoin "$W/T.catulla"; S=${1:-60}
+cp -r essais/temoin "$W/T.catulla"; S=${1:-60}
 PARTIE=$S DUREE=$((S + 60)) essais/lancer.sh essais/endurance.js "$W/T.catulla" > "$W/s.txt" 2>&1 & J=$!
 vu=
 while kill -0 $J 2>/dev/null; do

@@ -1,6 +1,5 @@
 [workspace]
 members = ["coeur", "src-tauri"]
-exclude = ["prototype"]
 resolver = "2"
 [profile.release]
 strip = true

@@ -74,7 +74,6 @@ Catulla repose sur Tauri 2, WebKitGTK, ProseMirror et Rust.
 | `paquet/` | la fabrication du `.deb` |
 | `outils/` | les contrôles et la mise en page du code |
 | `maquette/` | les scripts qui dessinent les écrans de référence |
-| `prototype/` | le prototype de départ, gardé pour mémoire |
 
 Il faut Rust 1.85, Node 22.6 ou plus récent, npm et les fichiers de développement de WebKitGTK 4.1 et de GTK 3 (`libwebkit2gtk-4.1-dev` et `libgtk-3-dev` sous Debian).
 

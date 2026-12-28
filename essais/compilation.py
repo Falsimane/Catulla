@@ -85,7 +85,7 @@ try:
         def coupes(o): vus = set(mots(open(f'{o}/livre.txt').read())); return [(a, b) for a, b in re.findall(r'(\w{2,})[-\u2010\u00ad]?\n(\w{2,})', sh('pdftotext', '-raw', f'{o}/livre.pdf', '-').stdout) if (a + b).casefold() in vus and not {a.casefold(), b.casefold()} <= vus]
         T = tempfile.mkdtemp(dir=f'{R}/essais')
         try:
-            q = f'{T}/q.json'; open(q, 'w').write('{}'); shutil.copytree(f'{R}/prototype/projet-temoin', f'{T}/T.catulla'); subprocess.run([B, f'{T}/T.catulla', 'synopsis', q, f'{T}/conversion', 'txt'], env={**os.environ, 'ECRIRE': '1'}, capture_output=True); j = {f: pool.submit(sh, B, f'{T}/T.catulla', f, q, f'{T}/{f}') for f in F}
+            q = f'{T}/q.json'; open(q, 'w').write('{}'); shutil.copytree(f'{R}/essais/temoin', f'{T}/T.catulla'); subprocess.run([B, f'{T}/T.catulla', 'synopsis', q, f'{T}/conversion', 'txt'], env={**os.environ, 'ECRIRE': '1'}, capture_output=True); j = {f: pool.submit(sh, B, f'{T}/T.catulla', f, q, f'{T}/{f}') for f in F}
             for f, x in j.items(): x = x.result(); n = {int(m.replace('\u202f', '').replace('\u00a0', '').replace(' ', '')) for m in re.findall(r', ([\d\s]+) mots', x.stdout)}; p = [f'{T}/{f}/livre.{e}' for e in ['docx', 'odt', 'epub', 'pdf', 'html', 'md', 'txt']]; ok(f'projet témoin par « {f} » : sept fichiers, {n} mots', x.returncode == 0 and all(os.path.exists(y) and os.path.getsize(y) > 2000 for y in p) and len(n) == 1 and (f == 'synopsis' or min(n) > 290000), x.stdout + x.stderr)
             c = coupes(f'{T}/livre'); ok(f'césure dans le livre broché : {len(c)} coupes ({", ".join(a + "-" + b for a, b in c[:8])})', len(c) > 200); c = coupes(f'{T}/manuscrit-fr'); ok('aucune césure dans le manuscrit', not c, c[:5])
         finally: shutil.rmtree(T)
