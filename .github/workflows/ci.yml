@@ -44,6 +44,9 @@ jobs:
       - name: Contrôles du projet (types, tests, mise en page)
         run: outils/verifier.sh
 
+      - name: Compiler le frontend (dist/ requis par tauri::generate_context!)
+        run: npm run build
+
       # Clippy informatif : les warnings de style ne bloquent pas (style maison assume).
       # Seuls les lints deny par defaut (correction) font echouer le build.
       # reversed_empty_ranges autorise : 1..=0 est une plage vide intentionnelle (pdf.rs).
