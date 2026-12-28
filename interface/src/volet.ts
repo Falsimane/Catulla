@@ -168,10 +168,7 @@ export class Volet {
       h.menuTexte(this, e.clientX, e.clientY, this.ed.vue.posAtCoords({ left: e.clientX, top: e.clientY })?.pos);
     });
     this.zone.addEventListener('mousedown', e => {
-      if (e.target === this.zone && this.ed.ids.length) {
-        e.preventDefault();
-        this.ed.vue.focus();
-      }
+      if (e.target === this.zone && this.ed.ids.length) this.ed.balayage.depuisMarge(e);
     });
     for (const [c, b] of Object.entries(this.boutons)) {
       const k = h.entree(c).touche;

@@ -86,6 +86,50 @@ fn envoyer(w: &gtk::Widget, presse: bool, t: &str, m: u32) {
         g::gdk_event_free(ev);
     }
 }
+/// Vraie souris GTK, en points de la page. `quoi` : « appui », « va » ou « lache » ; `tenu` : bouton gauche enfoncé pendant le trajet.
+#[tauri::command] pub fn essai_souris(w: WebviewWindow, quoi: String, x: f64, y: f64, tenu: bool) {
+    let _ = w.with_webview(move |v| {
+        use gdk::ffi as g;
+        let w: gtk::Widget = v.inner().upcast();
+        unsafe {
+            let genre = match quoi.as_str() {
+                "appui" => g::GDK_BUTTON_PRESS,
+                "lache" => g::GDK_BUTTON_RELEASE,
+                _ => g::GDK_MOTION_NOTIFY
+            };
+            let ev = g::gdk_event_new(genre);
+            if ev.is_null() { return; }
+            let (fen, temps) = (w.window().unwrap(), (glib::monotonic_time() / 1000) as u32);
+            let (_, ox, oy) = fen.origin();
+            let (rx, ry) = (x + ox as f64, y + oy as f64);
+            let etat = if tenu { g::GDK_BUTTON1_MASK } else { 0 };
+            let souris = g::gdk_seat_get_pointer(g::gdk_display_get_default_seat(g::gdk_display_get_default()));
+            if genre == g::GDK_MOTION_NOTIFY {
+                let m = ev as *mut g::GdkEventMotion;
+                (*m).window = fen.to_glib_full();
+                (*m).time = temps;
+                (*m).x = x;
+                (*m).y = y;
+                (*m).x_root = rx;
+                (*m).y_root = ry;
+                (*m).state = etat;
+            } else {
+                let b = ev as *mut g::GdkEventButton;
+                (*b).window = fen.to_glib_full();
+                (*b).time = temps;
+                (*b).x = x;
+                (*b).y = y;
+                (*b).x_root = rx;
+                (*b).y_root = ry;
+                (*b).state = etat;
+                (*b).button = 1;
+            }
+            g::gdk_event_set_device(ev, souris);
+            gtk::ffi::gtk_main_do_event(ev);
+            g::gdk_event_free(ev);
+        }
+    });
+}
 /// Réponse donnée à la place de l'utilisateur par la boîte de fichiers du bureau, que l'essai ne peut pas manier. `vus` : noms proposés.
 #[derive(Default)] pub struct Boite { pub active: bool, pub reponse: Option<std::path::PathBuf>, /// Réponses des boîtes suivantes, dans l'ordre.
     pub suite: Vec<std::path::PathBuf>, pub vus: Vec<String> }

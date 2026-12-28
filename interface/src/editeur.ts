@@ -1,4 +1,5 @@
 import { patience, retenu } from './attente.ts';
+import { Balayage } from './balayage.ts';
 import { EditorState, TextSelection, type Command, type Transaction, type Plugin } from 'prosemirror-state';
 import { EditorView, type NodeView } from 'prosemirror-view';
 import { closeHistory, history, redo, redoDepth, undo, undoDepth } from 'prosemirror-history';
@@ -172,7 +173,9 @@ export class Editeur {
   frappe: ((tr: Transaction) => void) | null = null;
   sections = new Map<string, VueSection>();
   private demande = 0;
+  balayage: Balayage;
   constructor(readonly zone: HTMLElement, readonly h: Hote) {
+    this.balayage = new Balayage(zone, () => this.vue);
     this.vue = new EditorView(zone, {
       state: this.vide(),
       editable: () => this.ids.length > 0 && !h.lecture(),
@@ -187,6 +190,8 @@ export class Editeur {
         ]),
         image: (n, v, p) => new VueImage(n, v, p, () => h.lecture())
       },
+      handleDOMEvents: { mousedown: (_v, e) => { this.balayage.debuter(e); return false; } },
+      handleScrollToSelection: () => this.balayage.tenu,
       handleKeyDown: (v, e) => !retenu() && toucheSurImage(v, e),
       handleDrop: (v, e) => this.recevoir(v, e),
       transformPasted: s => renommerCommentaires(aplanir(s)),
@@ -257,7 +262,8 @@ export class Editeur {
     if (tr.docChanged || tr.selectionSet) {
       suivreCommentaire(this.vue, tr.docChanged && !distant);
       this.h.bouge();
-      if (this.h.machine() && !distant) this.centrer();
+      // La page ne bouge pas sous la souris : la ligne revient au milieu à la première touche.
+      if (this.h.machine() && !distant && !tr.getMeta('pointer')) this.centrer();
     }
   }
   private greffons(): Plugin[] {

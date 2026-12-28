@@ -30,7 +30,7 @@ Il faut une distribution Debian ou dérivée, sur un ordinateur 64 bits (amd64).
 Téléchargez le paquet `.deb` depuis la page « Releases » du dépôt, puis installez-le depuis le dossier où il se trouve :
 
 ```bash
-sudo apt install ./catulla_1.5.0_amd64.deb
+sudo apt install ./catulla_1.5.1_amd64.deb
 ```
 
 ## Apprendre
@@ -75,7 +75,7 @@ Catulla repose sur Tauri 2, WebKitGTK, ProseMirror et Rust.
 | `outils/` | les contrôles et la mise en page du code |
 | `maquette/` | les scripts qui dessinent les écrans de référence |
 
-Il faut Rust 1.85, Node 22.6 ou plus récent, npm et les fichiers de développement de WebKitGTK 4.1 et de GTK 3 (`libwebkit2gtk-4.1-dev` et `libgtk-3-dev` sous Debian).
+Il faut Rust 1.89 ou plus récent, Node 22.6 ou plus récent, npm et les fichiers de développement de WebKitGTK 4.1 et de GTK 3 (`libwebkit2gtk-4.1-dev` et `libgtk-3-dev` sous Debian).
 
 ```bash
 npm ci

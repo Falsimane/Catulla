@@ -1,3 +1,5 @@
 #!/bin/sh
 O=$(dirname "$(dirname "$(readlink -f "$0")")")
+# Rust récent posé dans outils/rust ; sinon celui de Debian.
+[ -x "$O/rust/bin/rustdoc" ] && exec "$O/rust/bin/rustdoc" "$@"
 LD_LIBRARY_PATH="$O/sys/usr/lib/x86_64-linux-gnu:$O/sys/usr/lib" exec "$O/sys/usr/bin/rustdoc" "$@"

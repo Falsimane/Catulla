@@ -1,7 +1,7 @@
 // Gestes au hasard, longtemps : après chacun, tous les mots du projet sont relus sur le disque. Aucun ne doit manquer, ni l'affichage mentir.
 // usage : PARTIE=GRAINE[:GESTES[:plan]] essais/lancer.sh essais/singe.js   Une graine rejoue la même suite de gestes. « plan » : surtout le plan.
 (async () => {
-  const { K, A, S, planter, rac, para, dors, touche, fin, pret, invoke, vrai, note, $, $$ } = outils();
+  const { K, A, S, planter, rac, para, dors, pointeur, touche, fin, pret, invoke, vrai, note, $, $$ } = outils();
   await pret();
   const [g, n] = (window.__partie || '1').split(':').map(Number),
     N = n || 250, surtout = /:plan$/.test(window.__partie);
@@ -161,6 +161,20 @@
       e.vue.state.doc.descendants((x, q) => { if (x.isTextblock) l.push(q + 1); return !x.isTextblock; });
       e.vue.dispatch(e.vue.state.tr.setSelection(choixTexte(e).create(e.vue.state.doc, un(l))));
       await touche('BackSpace');
+    }],
+    // Balayer à la souris, parfois hors du texte ou de la fenêtre, et parfois sans lâcher où l'on croit.
+    balayer: [6, 'rien', async () => {
+      const e = await texte(), r = e.zone.getBoundingClientRect(), hasard = () => [
+        r.left - 60 + alea(r.width + 120), r.top - 70 + alea(r.height + 140)
+      ];
+      e.vue.dispatch(e.vue.state.tr.setSelection(choixTexte(e).near(e.vue.state.doc.resolve(1))));
+      let p = [r.left + r.width * (30 + alea(40)) / 100, r.top + r.height * (10 + alea(80)) / 100];
+      await pointeur('va', ...p, false);
+      await pointeur('appui', ...p);
+      for (let k = 1 + alea(5); k > 0; k--) await pointeur('va', ...(p = hasard()));
+      if (alea(4) === 0) await dors(120);
+      await pointeur('lache', ...p, true);
+      if (e.balayage.tenu) throw Error('la souris tient encore le texte');
     }],
     gras: [3, 'rien', async () => { await poserCurseur(40); await cmd('gras'); }],
     style: [3, 'rien', async () => { await poserCurseur(40); await cmd(un(['citation', 'titre', 'corps', 'vers'])); }],
