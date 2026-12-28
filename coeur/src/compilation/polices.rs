@@ -47,7 +47,7 @@ pub fn mesures(f: &Format) -> (f32, f32) {
 }
 /// Une police dont l'auteur interdit l'inclusion ne part pas dans un livre.
 fn permise(p: &Font) -> bool {
-    use ttf_parser::Permissions::*;
+    use ttf_parser_024::Permissions::*;
     !matches!(p.ttf().permissions(), Some(Restricted | PreviewAndPrint))
 }
 /// Les polices du livre, seulement dans les graisses dont il se sert. Puis le nom de celles qui restent dehors.
