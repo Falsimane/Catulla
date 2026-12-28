@@ -76,7 +76,7 @@ fn envoyer(w: &gtk::Widget, presse: bool, t: &str, m: u32) {
             val,
             &mut keys,
             &mut n
-        ) != 0 && n > 0 {
+        ) != 0 && n > 0 && !keys.is_null() {
             (*k).hardware_keycode = (*keys).keycode as u16;
             (*k).group = (*keys).group as u8;
             glib::ffi::g_free(keys as _)
