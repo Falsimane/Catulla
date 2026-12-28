@@ -10,7 +10,8 @@ permissions:
 jobs:
   paquet:
     name: Construire et publier le paquet .deb
-    runs-on: ubuntu-latest
+    # Pas « latest » : un paquet construit sur un système plus récent que Debian 13 ne s'y ouvrirait pas.
+    runs-on: ubuntu-24.04
     steps:
       - name: Récupérer le dépôt
         uses: actions/checkout@v7

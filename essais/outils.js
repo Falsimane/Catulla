@@ -37,6 +37,11 @@ window.outils = () => {
     button: 0,
     ...o
   }));
+  /** Vraie souris, vue par le moteur comme celle de l'utilisateur : appui, va, lache. */
+  const pointeur = async (quoi, x, y, tenu = quoi === 'va') => {
+    await invoke('essai_souris', { quoi, x, y, tenu });
+    await dors(16);
+  };
   const glisser = async (de, vers, fx, fy) => {
     const a = de.getBoundingClientRect(), b = vers.getBoundingClientRect();
     souris(de, 'pointerdown', a.left + 8, a.top + 8);
@@ -116,6 +121,7 @@ window.outils = () => {
     taper,
     souris,
     glisser,
+    pointeur,
     clic,
     para,
     uuid,

@@ -143,6 +143,7 @@ fn main() {
         essais::essai_croix,
         essais::essai_script,
         essais::essai_touche,
+        essais::essai_souris,
         essais::essai_cliche,
         essais::essai_note,
         essais::essai_dialogue,
