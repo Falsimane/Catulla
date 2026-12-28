@@ -33,7 +33,7 @@ jobs:
       - name: Dépendances système (WebKitGTK, GTK)
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev hunspell-fr
 
       - name: Dépendances de l'interface
         run: npm ci
