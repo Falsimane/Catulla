@@ -1,8 +1,26 @@
 [advisories]
 version = 2
+# Exceptions TEMPORAIRES et tracees : a retirer des que les mises a jour sont mergees.
+# Expiration automatique le 2027-01-31 : passe cette date, les avis redeviennent bloquants.
+ignore = [
+    { id = "RUSTSEC-2026-0192", expiry = "2027-01-31", reason = "ttf-parser 0.24.1 sert a FontDb et aux droits d'inclusion ; le projet Typst 0.13.1 l'epingle sans remplacement compatible" },
+    { id = "RUSTSEC-2026-0194", expiry = "2027-01-31", reason = "quick-xml 0.36.2/0.38.4 reste dans les dependances epinglees de Typst et Tauri ; Catulla utilise 0.41" },
+    { id = "RUSTSEC-2026-0195", expiry = "2027-01-31", reason = "quick-xml 0.36.2/0.38.4 reste dans les dependances epinglees de Typst et Tauri ; Catulla utilise 0.41" },
+    { id = "RUSTSEC-2024-0429", expiry = "2027-01-31", reason = "glib 0.18.5 est requis par la pile GTK 0.18 de Tauri et WebKitGTK ; ses dependants epingles n'acceptent pas une version corrigee" },
+    { id = "RUSTSEC-2026-0367", expiry = "2027-01-31", reason = "zip 9 en cours (PR #2) ; usage limite a ZipArchive en lecture, sans extract()" },
+    { id = "RUSTSEC-2026-0368", expiry = "2027-01-31", reason = "zip 9 en cours (PR #2) ; aucune extraction sur disque via extract()" },
+    { id = "RUSTSEC-2026-0369", expiry = "2027-01-31", reason = "zip 9 en cours (PR #2) ; aucune extraction sur disque via extract()" },
+    { id = "RUSTSEC-2026-0429", expiry = "2027-01-31", reason = "zip 9 en cours (PR #2) ; correctif present des 9.0.0" },
+    { id = "RUSTSEC-2026-0545", expiry = "2027-01-31", reason = "zip 9 en cours (PR #2) ; feature aes-crypto non activee" },
+    { id = "RUSTSEC-2026-0548", expiry = "2027-01-31", reason = "zip 9 en cours (PR #2) ; ZipStreamReader non utilise" },
+    { id = "RUSTSEC-2026-0459", expiry = "2027-01-31", reason = "rusqlite 0.41 planifie pour SQLite 3.54 ; vecteur d'attaque local limite" },
+]
 
 [licenses]
 version = 2
+# Crates du workspace non publiées (publish = false) : licence propriétaire, hors contrôle.
+# Les dépendances externes restent toutes vérifiées.
+private = { ignore = true }
 allow = [
     "MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception",
     "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib",
@@ -10,8 +28,6 @@ allow = [
 ]
 
 [bans]
-version = 2
 multiple-versions = "warn"
 
 [sources]
-version = 2
