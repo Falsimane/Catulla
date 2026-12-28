@@ -76,7 +76,7 @@ fn zip(o: &[u8], nom: &str) -> Vec<u8> {
     v
 }
 fn noms(o: &[u8]) -> Vec<String> {
-    zip::ZipArchive::new(Cursor::new(o)).unwrap().file_names().map(str::to_string).collect()
+    zip::ZipArchive::new(Cursor::new(o)).unwrap().file_names().map(|n| n.unwrap().into_owned()).collect()
 }
 fn texte(o: Vec<u8>) -> String { String::from_utf8(o).unwrap() }
 
