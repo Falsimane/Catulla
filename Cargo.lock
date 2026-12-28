@@ -516,7 +516,7 @@ dependencies = [
  "rayon",
  "regex",
  "resvg",
- "roxmltree 0.20.0",
+ "roxmltree 0.21.3",
  "rusqlite",
  "rustix",
  "serde",
