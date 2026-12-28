@@ -1,0 +1,36 @@
+name: Branches PR à jour
+
+# À chaque push sur main, met à jour les PR ouvertes pour qu'elles ne soient
+# plus « en retard » et bloquées par le ruleset. Les PR Dependabot sont exclues :
+# Dependabot rebase les siennes automatiquement, et les modifier à la main
+# casserait ce mécanisme. Les conflits restent à résoudre manuellement.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-branches
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mettre à jour les PR ouvertes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr list --state open --json number,author,isDraft \
+            --jq '.[] | select(.author.login != "dependabot[bot]" and .isDraft == false) | .number' |
+          while read -r pr; do
+            echo "Mise à jour de la PR #$pr"
+            if ! gh pr update-branch "$pr"; then
+              echo "::warning::PR #$pr non mise à jour (conflit probable), intervention manuelle requise"
+            fi
+          done
