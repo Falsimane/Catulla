@@ -6,6 +6,8 @@ set -e; cd "$(dirname "$0")/.."; . outils/env.sh; npm run -s types; npm run -s b
 export CARGO_TARGET_DIR=$PWD/target/paquet
 CARGO_ENCODED_RUSTFLAGS=$(printf -- '--remap-path-prefix=%s=/maison\037--remap-path-prefix=%s=/catulla' "$HOME" "$PWD"); export CARGO_ENCODED_RUSTFLAGS
 C="-ffile-prefix-map=$HOME=/maison -ffile-prefix-map=$PWD=/catulla"; case $HOME$PWD in *" "*) ;; *) export CFLAGS="$C" CXXFLAGS="$C" ;; esac
+# Toutes les bibliothèques d'abord, celles des essais comprises : la liste des licences les demande, la construction ne les télécharge pas.
+cargo fetch --locked --target x86_64-unknown-linux-gnu
 P=$CARGO_TARGET_DIR/release/catulla; cargo build --release -j 6 -p catulla
 if grep -qa essai_touche "$P"; then echo "outils d'essai présents dans le programme : arrêt"; exit 1; fi
 if grep -qaF -e "$PWD" -e "$HOME/" "$P"; then echo "chemin personnel présent dans le programme : arrêt"; exit 1; fi
