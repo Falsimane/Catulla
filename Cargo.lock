@@ -523,6 +523,7 @@ dependencies = [
  "serde_json",
  "spellbook",
  "tempfile",
+ "ttf-parser 0.24.1",
  "ttf-parser 0.25.1",
  "typst",
  "typst-kit",
