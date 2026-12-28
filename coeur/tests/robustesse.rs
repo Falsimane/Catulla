@@ -168,7 +168,7 @@ fn retoucher(c: &Path, f: impl FnOnce(&mut Value)) {
     let (a, b) = (doc(&mut p, r.manuscrit, "Fermé", "Un."), doc(&mut p, r.manuscrit, "Ouvert", "Deux."));
     drop(p);
     let c = racine.join("documents").join(format!("{a}.json"));
-    fs::set_permissions(&c, fs::Permissions::from_mode(0)).unwrap();
+    fs::set_permissions(&c, fs::Permissions::from_mode(0o0)).unwrap();
     if fs::read(&c).is_ok() { return } // Le superutilisateur lit tout : rien à essayer.
     let e = Projet::ouvrir(&racine, false, lieux(d.path())).err().expect(
         "en écriture, on ne remplace pas ce qu'on n'a pas lu"

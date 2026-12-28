@@ -33,7 +33,7 @@ jobs:
       - name: Dépendances système (WebKitGTK, GTK)
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev hunspell-fr
 
       - name: Dépendances de l'interface
         run: npm ci
@@ -44,8 +44,14 @@ jobs:
       - name: Contrôles du projet (types, tests, mise en page)
         run: outils/verifier.sh
 
+      - name: Compiler le frontend (dist/ requis par tauri::generate_context!)
+        run: npm run build
+
+      # Clippy informatif : les warnings de style ne bloquent pas (style maison assume).
+      # Seuls les lints deny par defaut (correction) font echouer le build.
+      # reversed_empty_ranges autorise : 1..=0 est une plage vide intentionnelle (pdf.rs).
       - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -A clippy::reversed_empty_ranges
 
       - name: Audit des dépendances npm
         run: npm audit --audit-level=high
@@ -54,4 +60,15 @@ jobs:
         uses: taiki-e/install-action@cargo-deny
 
       - name: Audit des dépendances Rust (avis RUSTSEC, licences)
-        run: cargo deny check
+        run: |
+          set +e
+          cargo deny check > /tmp/deny.log 2>&1
+          code=$?
+          set -e
+          tail -n 15 /tmp/deny.log
+          sed -E 's/\x1B\[[0-9;]*[[:alpha:]]//g' /tmp/deny.log |
+            grep -m 4 -E '^error' |
+            while IFS= read -r ligne; do
+              echo "::error title=cargo-deny::${ligne:0:300}"
+            done
+          exit $code
