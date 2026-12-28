@@ -10,8 +10,6 @@ allow = [
 ]
 
 [bans]
-version = 2
 multiple-versions = "warn"
 
 [sources]
-version = 2
