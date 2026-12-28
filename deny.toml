@@ -1,5 +1,16 @@
 [advisories]
 version = 2
+# Exceptions TEMPORAIRES et tracees : a retirer des que les mises a jour sont mergees.
+# Expiration automatique le 2027-01-31 : passe cette date, les avis redeviennent bloquants.
+ignore = [
+    { id = "RUSTSEC-2026-0367", expiry = "2027-01-31", reason = "zip 9 en cours (PR #2) ; usage limite a ZipArchive en lecture, sans extract()" },
+    { id = "RUSTSEC-2026-0368", expiry = "2027-01-31", reason = "zip 9 en cours (PR #2) ; aucune extraction sur disque via extract()" },
+    { id = "RUSTSEC-2026-0369", expiry = "2027-01-31", reason = "zip 9 en cours (PR #2) ; aucune extraction sur disque via extract()" },
+    { id = "RUSTSEC-2026-0429", expiry = "2027-01-31", reason = "zip 9 en cours (PR #2) ; correctif present des 9.0.0" },
+    { id = "RUSTSEC-2026-0545", expiry = "2027-01-31", reason = "zip 9 en cours (PR #2) ; feature aes-crypto non activee" },
+    { id = "RUSTSEC-2026-0548", expiry = "2027-01-31", reason = "zip 9 en cours (PR #2) ; ZipStreamReader non utilise" },
+    { id = "RUSTSEC-2026-0459", expiry = "2027-01-31", reason = "rusqlite 0.41 planifie pour SQLite 3.54 ; vecteur d'attaque local limite" },
+]
 
 [licenses]
 version = 2
