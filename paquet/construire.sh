@@ -2,11 +2,16 @@
 # Construit paquet/catulla_VERSION_amd64.deb, sans les outils d'essai.
 set -e; cd "$(dirname "$0")/.."; . outils/env.sh; npm run -s types; npm run -s build; touch src-tauri/build.rs
 # Compilé à part (target/paquet) : le programme d'essai reste en place. Aucun chemin de cet ordinateur ne doit entrer dans le paquet.
-export CARGO_TARGET_DIR=$PWD/target/paquet CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$PWD=/catulla"
-case $PWD in *" "*) ;; *) export CFLAGS="-ffile-prefix-map=$PWD=/catulla" CXXFLAGS="-ffile-prefix-map=$PWD=/catulla" ;; esac
+# Les bibliothèques de Rust sont souvent rangées dans le dossier personnel, hors du projet : il est masqué aussi, et la dernière règle l'emporte.
+export CARGO_TARGET_DIR=$PWD/target/paquet
+CARGO_ENCODED_RUSTFLAGS=$(printf -- '--remap-path-prefix=%s=/maison\037--remap-path-prefix=%s=/catulla' "$HOME" "$PWD"); export CARGO_ENCODED_RUSTFLAGS
+C="-ffile-prefix-map=$HOME=/maison -ffile-prefix-map=$PWD=/catulla"; case $HOME$PWD in *" "*) ;; *) export CFLAGS="$C" CXXFLAGS="$C" ;; esac
 P=$CARGO_TARGET_DIR/release/catulla; cargo build --release -j 6 -p catulla
 if grep -qa essai_touche "$P"; then echo "outils d'essai présents dans le programme : arrêt"; exit 1; fi
 if grep -qaF -e "$PWD" -e "$HOME/" "$P"; then echo "chemin personnel présent dans le programme : arrêt"; exit 1; fi
+# Construit sur un système plus récent que Debian 13, le programme ne s'y ouvrirait pas.
+G=$(grep -aoE 'GLIBC_2\.[0-9]+' "$P" | cut -d. -f2 | sort -n | tail -1)
+if [ "${G:-99}" -gt 41 ]; then echo "le programme demande glibc 2.$G, Debian 13 a la 2.41 : arrêt"; exit 1; fi
 V=$(sed -n 's/^version *= *"\(.*\)"/\1/p' src-tauri/Cargo.toml | head -1); R=$(mktemp -d); trap 'rm -rf "$R"' EXIT; chmod 755 "$R"
 install -Dm755 -s "$P" "$R/usr/bin/catulla"; install -Dm644 paquet/catulla.desktop "$R/usr/share/applications/catulla.desktop"
 for t in 16 24 32; do install -Dm644 src-tauri/icons/petite-$t.png "$R/usr/share/icons/hicolor/${t}x$t/apps/catulla.png"; done
