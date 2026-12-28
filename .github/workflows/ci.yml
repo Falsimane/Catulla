@@ -60,4 +60,11 @@ jobs:
         uses: taiki-e/install-action@cargo-deny
 
       - name: Audit des dépendances Rust (avis RUSTSEC, licences)
-        run: cargo deny check
+        run: |
+          set +e
+          cargo deny check > /tmp/deny.log 2>&1
+          code=$?
+          set -e
+          tail -n 15 /tmp/deny.log
+          grep -m 4 -E '^error' /tmp/deny.log | while IFS= read -r ligne; do echo "::error title=cargo-deny::${ligne:0:300}"; done
+          exit $code
