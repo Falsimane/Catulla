@@ -244,7 +244,7 @@ const nTrouves = h('small', { role: 'status' }),
   bPartout = h('button', { type: 'button', class: 'bord', ...muet, onclick: () => chercherPartout() }, t('tr_partout')),
   bRemplacer = h('button', {
     type: 'button', class: 'tr-plus', title: `${t('remplacer')} (Ctrl+H)`, 'aria-expanded': 'false', ...muet,
-    onclick: () => { deplier(elPar.hidden); (elPar.hidden ? q1 : q2).focus(); }
+    onclick: () => { deplier(Boolean(elPar.hidden)); (elPar.hidden ? q1 : q2).focus(); }
   }, h('span', {}, t('remplacer')), pic('bas', 15)),
   elPar = h('label', { class: 'tr-champ tr-par', hidden: true }, pic('ecrire', 16), q2),
   elAgir = h('div', { class: 'tr-agir', hidden: true }, bUn, bTous),

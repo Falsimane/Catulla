@@ -52,7 +52,7 @@ export class Affichage {
     'aria-label': t('affichage'),
     'aria-expanded': 'false',
     onmousedown: (e: Event) => e.preventDefault(),
-    onclick: () => this.ouvrir(this.cadre.hidden)
+    onclick: () => this.ouvrir(Boolean(this.cadre.hidden))
   }, pic('reglages', 16), h('span', {}, t('affichage')));
   private compte = h('small', { role: 'status' });
   el = h('div', { class: 'reglages' }, this.bouton, this.cadre);

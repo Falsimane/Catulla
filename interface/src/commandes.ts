@@ -90,7 +90,7 @@ export let enFocus = false, avantFocus = false;
 const annexe = () => document.body.classList.contains('annexe');
 function focus(oui = !enFocus) {
   if (oui && !enFocus) {
-    avantFocus = cote.hidden;
+    avantFocus = Boolean(cote.hidden);
     document.body.classList.remove('annexe');
   } else if (!oui && enFocus && cote.hidden !== avantFocus) {
     cote.hidden = avantFocus;
