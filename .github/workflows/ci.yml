@@ -66,5 +66,9 @@ jobs:
           code=$?
           set -e
           tail -n 15 /tmp/deny.log
-          grep -m 4 -E '^error' /tmp/deny.log | while IFS= read -r ligne; do echo "::error title=cargo-deny::${ligne:0:300}"; done
+          sed -E 's/\x1B\[[0-9;]*[[:alpha:]]//g' /tmp/deny.log |
+            grep -m 4 -E '^error' |
+            while IFS= read -r ligne; do
+              echo "::error title=cargo-deny::${ligne:0:300}"
+            done
           exit $code
