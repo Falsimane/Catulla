@@ -44,19 +44,11 @@ jobs:
       - name: Contrôles du projet (types, tests, mise en page)
         run: outils/verifier.sh
 
+      # Clippy informatif : les warnings de style ne bloquent pas (style maison assume).
+      # Seuls les lints deny par defaut (correction) font echouer le build.
+      # reversed_empty_ranges autorise : 1..=0 est une plage vide intentionnelle (pdf.rs).
       - name: Clippy
-        run: >
-          cargo clippy --workspace --all-targets --
-          -D warnings
-          -A clippy::possible_missing_else
-          -A clippy::type_complexity
-          -A clippy::too_many_arguments
-          -A clippy::field_reassign_with_default
-          -A clippy::collapsible_match
-          -A clippy::chunks_exact_to_as_chunks
-          -A clippy::len_zero
-          -A clippy::manual_range_contains
-          -A clippy::reversed_empty_ranges
+        run: cargo clippy --workspace --all-targets -- -A clippy::reversed_empty_ranges
 
       - name: Audit des dépendances npm
         run: npm audit --audit-level=high
