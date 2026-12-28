@@ -24,9 +24,11 @@ pub fn xml(s: &str) -> Res<El> {
     let ouvrir = |b: &quick_xml::events::BytesStart| El {
         nom: String::from_utf8_lossy(b.name().as_ref()).into(),
         enfants: vec![],
-        att: b.attributes().flatten().map(|a| (String::from_utf8_lossy(a.key.as_ref()).into(), a.unescape_value()
-                .map(|v| v.into_owned())
-                .unwrap_or_default())).collect()
+        att: b.attributes()
+            .flatten()
+            .map(|a| (String::from_utf8_lossy(a.key.as_ref()).into(), a.normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                    .map(|v| v.into_owned())
+                    .unwrap_or_default())).collect()
     };
     let texte = |p: &mut Vec<El>,
     t: String| {
