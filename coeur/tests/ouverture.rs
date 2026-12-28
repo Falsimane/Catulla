@@ -47,7 +47,7 @@ impl Essai {
             let mut x = z.by_index(i).unwrap();
             let mut v = vec![];
             x.read_to_end(&mut v).unwrap();
-            (x.name().to_string(), v)
+            (x.name().unwrap().into_owned(), v)
         }).collect()
     }
 }
