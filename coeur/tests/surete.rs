@@ -251,6 +251,11 @@ fn chemin(b: &Banc, id: uuid::Uuid) -> PathBuf { b.p.join("documents").join(form
 /// Vrai volume saturé : tmpfs de 1 Mio dans un espace de noms sans privilège.
 #[test] fn disque_plein() {
     if std::env::var("CATULLA_TMPFS").is_err() {
+        // User namespaces parfois interdits (CI, noyaux récents) : ignorer plutôt qu'échouer.
+        if !Command::new("unshare").args(["-rm", "true"]).status().map(|s| s.success()).unwrap_or(false) {
+            eprintln!("disque_plein ignoré : unshare -rm indisponible sur cette machine");
+            return;
+        }
         let t = tempfile::tempdir().unwrap();
         let s = format!(
             "mount -t tmpfs -o size=1m tmpfs {0} && CATULLA_TMPFS={0} exec {1} --exact disque_plein",
