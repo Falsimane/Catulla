@@ -1,6 +1,6 @@
 #!/bin/bash
 # Mesures sur une copie du projet témoin de 300 000 mots. LANCE=essais/wayland.sh pour Wayland. Rien d'autre ne doit tourner.
-cd "$(dirname "$0")/.."; W=$(mktemp -d -p essais); trap 'rm -rf "$W"' EXIT; trap exit TERM INT; export GARDE=$PWD/$W/g DUREE=100; L=${LANCE:-essais/lancer.sh}; P=$PWD/$W/T.catulla; cp -r prototype/projet-temoin $P
+cd "$(dirname "$0")/.."; W=$(mktemp -d -p essais); trap 'rm -rf "$W"' EXIT; trap exit TERM INT; export GARDE=$PWD/$W/g DUREE=100; L=${LANCE:-essais/lancer.sh}; P=$PWD/$W/T.catulla; cp -r essais/temoin $P
 # Sans argument : tout. « continu » ou « seul » : une moitié, pour les sessions lentes à démarrer.
 # « reecrire » : la frappe avec une passe de révision et la relecture.
 [ "${1:-}" = reecrire ] && { $L essais/perf-reecrire.js $P; exit; }

@@ -40,9 +40,7 @@ node_modules/
 # ——— Résultats de compilation ———
 target/
 /dist/
-/prototype/dist/
 /src-tauri/gen/
-/prototype/src-tauri/gen/
 __pycache__/
 *.pyc
 
@@ -62,8 +60,7 @@ __pycache__/
 /essais/sortie-*/
 /essais/corpus/
 /essais/tmp.*/
-/prototype/resultats/
-/prototype/projet-temoin/
+/essais/temoin/
 
 # ——— Écrans fabriqués de la maquette (gardés ici et dans le canevas en ligne) ———
 /maquette/project/*.dc.html

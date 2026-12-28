@@ -1,6 +1,7 @@
-// Projet témoin : 300 documents de 1 000 mots, vocabulaire tiré du dictionnaire Hunspell.
+// Projet témoin des essais de vitesse, d'endurance et de paquet : 300 documents de 1 000 mots, vocabulaire tiré du dictionnaire Hunspell.
+// Écrit exprès au tout premier format : chaque essai le convertit. usage : node essais/temoin.mjs [DOSSIER]
 import fs from 'node:fs';import crypto from 'node:crypto';
-const D='projet-temoin';fs.rmSync(D,{recursive:true,force:true});fs.mkdirSync(D+'/docs',{recursive:true});
+const D=process.argv[2]??new URL('temoin',import.meta.url).pathname;if(fs.existsSync(D)){console.error('déjà là : '+D);process.exit(1)}fs.mkdirSync(D+'/docs',{recursive:true});
 let s=42;const r=()=>(s=(s*1664525+1013904223)>>>0)/2**32,pick=a=>a[r()*a.length|0];
 const dic=['fr','fr_FR'].map(x=>`/usr/share/hunspell/${x}.dic`).find(fs.existsSync);
 const voc=fs.readFileSync(dic,'utf8').split('\n').slice(1).map(l=>l.split(/[\/\t ]/)[0]).filter(w=>/^[a-zàâéèêëîïôùûüçœ]{3,11}$/.test(w));

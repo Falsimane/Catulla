@@ -1,8 +1,0 @@
-<!doctype html><html lang="fr"><meta charset="utf-8"><title>Prototype</title><style>
-*{box-sizing:border-box}body{margin:0;height:100vh;display:grid;grid-template-columns:260px 1fr;font:14px sans-serif;background:#f6f4ef;color:#222}
-#cote{overflow:auto;border-right:1px solid #d5d0c4;padding:8px}#cote div{padding:3px 6px;cursor:pointer}#cote .actif{background:#d9e3dc}
-#res{max-height:40%;overflow:auto}#zone{overflow:auto}#pied{position:fixed;bottom:0;right:0;padding:4px 10px;background:#eae6da}
-.ProseMirror{max-width:680px;margin:0 auto;padding:40px 30px 200px;outline:none;font:18px/1.6 serif;white-space:pre-wrap;word-wrap:break-word}
-.ProseMirror p{margin:0;text-indent:1.5em}.ProseMirror p[data-style=titre]{font-size:1.5em;text-indent:0;margin:1em 0}
-section+section{border-top:1px dashed #aaa;margin-top:2em}body.cv section{content-visibility:auto;contain-intrinsic-size:auto 2600px}.faute{text-decoration:underline wavy #c33 1px}</style>
-<body><div id="cote"><input id="q" placeholder="Rechercher"><div id="res"></div><div id="arbre"></div></div><div id="zone"></div><div id="pied"></div><script>const dire=m=>{document.getElementById("pied").textContent=m;window.__TAURI__?.core.invoke("journal",{m})};onerror=(m,s,l,c,e)=>dire("ERREUR "+m+" "+(e?.stack||""));onunhandledrejection=e=>dire("REJET "+e.reason+" "+(e.reason?.stack||""));</script><script src="main.js"></script></body></html>
