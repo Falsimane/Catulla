@@ -60,7 +60,8 @@ fn touche(w: &gtk::Widget, presse: bool, c: char) {
         let win = w.window().unwrap(); let p: *mut g::GdkWindow = win.to_glib_full();
         (*k).window = p; (*k).time = (glib::monotonic_time() / 1000) as u32; (*k).keyval = val;
         let disp = g::gdk_display_get_default(); let (mut keys, mut n) = (std::ptr::null_mut(), 0);
-        if g::gdk_keymap_get_entries_for_keyval(g::gdk_keymap_get_for_display(disp), val, &mut keys, &mut n) != 0 && n > 0 { (*k).hardware_keycode = (*keys).keycode as u16; (*k).group = (*keys).group as u8; glib::ffi::g_free(keys as _); }
+        let found = g::gdk_keymap_get_entries_for_keyval(g::gdk_keymap_get_for_display(disp), val, &mut keys, &mut n);
+        if found != 0 && n > 0 && !keys.is_null() { (*k).hardware_keycode = (*keys).keycode as u16; (*k).group = (*keys).group as u8; glib::ffi::g_free(keys as _); }
         g::gdk_event_set_device(ev, g::gdk_seat_get_keyboard(g::gdk_display_get_default_seat(disp)));
         gtk::ffi::gtk_main_do_event(ev); g::gdk_event_free(ev);
     }
