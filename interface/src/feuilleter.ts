@@ -516,9 +516,16 @@ a{color:inherit}`;
     }).promise.catch(() => { });
     const par = new Map<string, Endroit>();
     for (const x of await lire(d, n)) {
-      const [x1, y1, x2, y2] = v.convertToViewportRectangle(x.r) as number[],
-        g = Math.min(x1, x2), t0 = Math.min(y1, y2),
-        dr = Math.max(x1, x2), bas = Math.max(y1, y2), la = par.get(x.cle);
+      const [x1, y1, x2, y2] = x.r,
+        points = [
+          v.convertToViewportPoint(x1, y1),
+          v.convertToViewportPoint(x1, y2),
+          v.convertToViewportPoint(x2, y1),
+          v.convertToViewportPoint(x2, y2)
+        ],
+        g = Math.min(...points.map(p => p[0])), t0 = Math.min(...points.map(p => p[1])),
+        dr = Math.max(...points.map(p => p[0])), bas = Math.max(...points.map(p => p[1])),
+        la = par.get(x.cle);
       if (!la) par.set(x.cle, { e: x.e, m: x.m, cle: x.cle, x: g, y: t0, l: dr - g, h: bas - t0 }); else {
         const r = Math.max(la.x + la.l, dr), b = Math.max(la.y + la.h, bas);
         la.x = Math.min(la.x, g);
