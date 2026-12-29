@@ -1,6 +1,6 @@
 // Essais des outils d'atelier : styles du projet, modèles, historique d'écriture, séparateurs, filtre, mode focus.
 (async () => {
-  const { K, A, S, invoke, $, $$, dors, note, vrai, egal, attendre, touche, taper, para, planter, remplir, bouton, cliche, boite, fort, fin, partie, pret, rac, rang, fiche, fils, CT, AL, MA } = outils();
+  const { presentee, presenter, accueillir, K, A, S, invoke, $, $$, dors, note, vrai, egal, attendre, touche, taper, para, planter, remplir, bouton, cliche, boite, fort, fin, partie, pret, rac, rang, fiche, fils, CT, AL, MA } = outils();
   await pret();
   const reg = () => S.P.manifeste.reglages,
     change = x => x.dispatchEvent(new Event('change', { bubbles: true })), choisir = (x, v) => {
@@ -306,7 +306,7 @@
     await sortieC('epub');
     const cit = () => [...vue().querySelectorAll('p')].find(p => p.textContent === 'Citée au milieu.'),
       marge = () => parseFloat(getComputedStyle(cit()).marginLeft) / parseFloat(getComputedStyle(cit()).fontSize),
-      m0 = marge(), presente = () => $('[name=format]', dlg()), sainF = presente().value;
+      m0 = marge(), sainF = presentee();
     $('[data-rubrique=texte]', dlg()).click();
     await dors(100);
     $('[data-cle=te_styles]', dlg()).click();
@@ -326,14 +326,14 @@
     remplir($$('dialog')[1].querySelector('input'), 'Citations larges');
     $$('dialog')[1].querySelector('.fort').click();
     await attendre(async () => (await invoke('formats')).formats.some(x => x.nom === 'Citations larges'));
-    for (let k = 0; k < 4 && !presente(); k++) { $('[data-cle=co_retour]', dlg()).click(); await dors(60); }
+    await accueillir();
     await calme();
-    const f = presente().value;
+    const f = presentee();
     vrai(f !== sainF, 'CMP-31 présentation à soi, la fournie reste intacte');
-    choisir(presente(), sainF);
+    await presenter(sainF);
     await calme();
     vrai(Math.abs(marge() - m0) < .2, 'CMP-31 citation en retrait dans cette présentation seulement', marge());
-    choisir(presente(), f);
+    await presenter(f);
     await calme();
     vrai(Math.abs(marge() - 9) < .2, 'CMP-31 retrouvée avec elle');
     await fermerC();

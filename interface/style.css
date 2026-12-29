@@ -998,7 +998,6 @@ dialog.compiler::backdrop{background:none}
 .titrecol h3{margin:0;font-size:14.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .titrecol.sous{justify-content:flex-start;gap:4px;padding-left:0}
 .titrecol .rond{width:30px;height:30px}
-.duo{display:flex;align-items:center;gap:2px;min-width:0}
 .compil :is(.titrecol,.piedcol,.reg) select {
   height:30px; padding:0 24px 0 7px; border-color:transparent; background-color:transparent; font-weight:550;
   font-size:13.5px; min-width:0; max-width:188px;
@@ -1115,6 +1114,43 @@ div.reg>span:first-child{flex-shrink:0;max-width:62%}
 .orne{display:inline-block;line-height:1;vertical-align:middle;max-width:100%}
 .orne svg{display:inline-block;max-width:100%}
 .orne img{max-height:2em;max-width:100%}
+.compiler .bandeau .dequoi{padding:0 6px 0 10px;font-size:13.5px;color:var(--doux);align-self:center}
+@media(max-width:1279px){.compiler .bandeau .dequoi{display:none}}
+/* Les présentations : la carte de celle qui sert, puis la galerie */
+.presentee {
+  width:100%; display:flex; gap:14px; align-items:center; margin:0 0 6px; padding:10px 12px; border:0;
+  border-radius:10px; background:var(--survol); text-align:left;
+}
+.presentee:hover{background:var(--teinte)}
+.presentee>span:last-child{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
+.presentee b{font-size:16px;font-weight:700}
+.presentee small{font-size:12.5px;line-height:1.35;color:var(--doux);white-space:normal}
+.changer {
+  margin-top:5px; padding:4px 12px; border-radius:7px; background:var(--choisi); font-size:13px; font-weight:600;
+  color:var(--accent);
+}
+.maquettine {
+  display:block; position:relative; flex:none; overflow:hidden; border-radius:2px; background:#fff; color:#161616;
+  box-shadow:0 0 0 1px var(--trait),0 2px 7px rgba(0,0,0,.14);
+}
+.grandeur{display:block;position:absolute;inset:0 auto auto 0;font-size:10px;transform-origin:0 0;hyphens:auto}
+.grandeur p{margin:0}
+.grandeur .texte{display:block;height:100%;overflow:hidden}
+.grandeur .grande{float:left;line-height:.8;padding:.06em .06em 0 0}
+.grandeur .surlisiere {
+  position:absolute; inset-inline:0; display:flex; justify-content:space-between; padding:0 3em; font-size:.8em;
+}
+.grandeur .surlisiere span{flex:1}
+.grandeur .surlisiere span:nth-child(2){text-align:center}
+.grandeur .surlisiere span:last-child{text-align:right}
+.vignettes.presentations{grid-template-columns:repeat(3,1fr);gap:4px;padding:0 2px 10px}
+.vignettes.presentations button{align-items:center;gap:6px;padding:9px 4px 7px;border-radius:9px;color:var(--encre)}
+.vignettes.presentations button:hover{background:var(--survol)}
+.vignettes.presentations .dessin {
+  width:auto; height:auto; overflow:visible; border-radius:0; background:none; box-shadow:none;
+}
+.vignettes.presentations .nom{padding:0;text-align:center;white-space:normal;line-height:1.2;overflow-wrap:anywhere}
+.vignettes.presentations button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--accent);color:var(--accent)}
 .vignettes.ouvertures{gap:9px 10px}
 .vignettes.ouvertures .dessin {
   display:block; height:102px; padding:0 14px; background:#fff; color:#161616;

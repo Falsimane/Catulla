@@ -2,7 +2,7 @@
 import { invoke } from './api.ts';
 import { fiches } from './etat.ts';
 import { rond } from './fenetre.ts';
-import { h } from './dom.ts';
+import { h, pinceau } from './dom.ts';
 import { erreur, t } from './textes.ts';
 interface Page {
   getViewport(o: { scale: number }): { width: number; height: number };
@@ -137,7 +137,7 @@ export class Media {
     p.el.style.height = v.height + 'px';
     const r = p.page.render({
       canvas: c,
-      canvasContext: c.getContext('2d'),
+      canvasContext: pinceau(c),
       viewport: p.page.getViewport({ scale: e * d })
     });
     p.tache = r;

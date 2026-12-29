@@ -1,6 +1,6 @@
 // Un roman entier, du projet neuf au livre compilé. Lancé par essais/roman.sh, en trois fois : ecrire, reviser (tué en pleine frappe), finir.
 (async () => {
-  const { K, A, S, planter, rac, dors, touche, taper, fin, partie, invoke, boite, remplir, vrai, egal, attendre, note, $, $$, fils, fiche, fort, CT } = outils();
+  const { presentee, presenter, accueillir, K, A, S, planter, rac, dors, touche, taper, fin, partie, invoke, boite, remplir, vrai, egal, attendre, note, $, $$, fils, fiche, fort, CT } = outils();
   const D = window.__dossier, E = window.__partie, CHAP = 24, SCENES = 3, PARAS = 11, ed = () => K.actif().ed;
   // Le texte se calcule : chaque étape sait donc, sans le lire nulle part, ce que le livre doit contenir.
   const noms = [
@@ -233,8 +233,8 @@
         await calme();
         $(`[data-sortie=${s}] input`, dlg()).click();
         await calme();
-        const f = $('[name=format]', dlg());
-        if (f.value !== 'manuscrit-fr') { remplir(f, 'manuscrit-fr', 'change'); await calme(); }
+        await accueillir();
+        if (presentee() !== 'manuscrit-fr') { await presenter('manuscrit-fr'); await calme(); }
         $('[data-rubrique=notes]', dlg()).click();
         await dors(60);
         const p = $('.compil [name=notes]', dlg());

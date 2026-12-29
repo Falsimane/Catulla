@@ -458,6 +458,42 @@ fn regle(f: &mut Format, id: &str, r: impl FnOnce(&mut MiseEnPage)) {
         }
     }
 }
+/// Une ligne a la même hauteur en PDF, dans Word et dans LibreOffice, quelle que soit la police ; un manuscrit garde son interligne double.
+#[test] fn hauteur_des_lignes() {
+    let mut e = Essai::nouveau();
+    let m = e.man();
+    e.doc(Genre::Texte, "Un", m, &[para("Le phare.")]);
+    let styles = |s: Sortie,
+    f: &Format,
+    nom: &str| {
+        let d = Demande { sortie: s, ..nus() };
+        let o = compiler(&Source::depuis(&e.p, &d), &d, f).unwrap().0;
+        let mut z = zip::ZipArchive::new(std::io::Cursor::new(o)).unwrap();
+        let mut x = String::new();
+        std::io::Read::read_to_string(&mut z.by_name(nom).unwrap(), &mut x).unwrap();
+        x
+    };
+    let mut vus = 0;
+    for mut f in integres() {
+        for p in ["Liberation Serif", "EB Garamond", "Noto Serif", "TeX Gyre Pagella"] {
+            f.texte.police = p.into();
+            let Some(propre) = polices::hauteur(&f) else { continue };
+            let a = aspect::para(&f, "corps", None);
+            let h = a.taille * a.interligne * aspect::SIMPLE;
+            let (w, l) = (styles(Sortie::Docx, &f, "word/styles.xml"), styles(Sortie::Odt, &f, "styles.xml"));
+            let (en_points, en_part) = (
+                format!("w:line=\"{}\" w:lineRule=\"atLeast\"", (h * 20.0).round()),
+                format!("w:line=\"{}\" w:lineRule=\"auto\"", (a.interligne * 240.0).round())
+            );
+            let ordinaire = (propre - aspect::SIMPLE).abs() <= 0.03 || a.interligne <= 1.0;
+            assert_eq!(w.contains(&en_points), !ordinaire, "{} {p}, Word", f.id);
+            assert_eq!(l.contains("line-height-at-least"), !ordinaire, "{} {p}, ODT", f.id);
+            assert!(!ordinaire || w.contains(&en_part), "{} {p}", f.id);
+            vus += 1
+        }
+    }
+    assert!(vus > 0, "aucune police pour essayer")
+}
 /// Chaque option de nettoyage, essayée seule, ne touche que sa cible.
 #[test] fn nettoyages() {
     let m = |t: &str,

@@ -205,3 +205,25 @@ test('comparer deux réglages', () => {
   assert.ok(!O.pareils({ a: 1 }, { a: 2 }));
   assert.ok(O.pareils({ b: [1, { x: 2 }], a: 'y' }, { a: 'y', b: [1, { x: 2, z: '' }] }));
 });
+
+test('la page de « Sobre » remplace l’ancienne feuille A4, jamais un papier choisi', () => {
+  const vieux = (plus = {}, texte = {}): Format => ({
+    ...format(), id: 'numerique', nom: 'Livre numérique', separateur: '#',
+    page: { largeur: 210, hauteur: 297, haut: 25, bas: 25, interieur: 25, exterieur: 25, visAVis: false, ...plus },
+    texte: { ...format().texte, police: 'Liberation Serif', corps: 12, ...texte }
+  }), neuf: Format = {
+    ...format(), id: 'numerique', nom: 'Sobre',
+    page: { largeur: 129, hauteur: 198, haut: 16, bas: 19, interieur: 15, exterieur: 15, visAVis: false },
+    texte: { ...format().texte, police: 'Noto Serif', corps: 12 }
+  }, passe = (f: Format) => {
+    const c = defaut();
+    c.retouches.numerique = structuredClone(f);
+    O.verser(c, [neuf], []);
+    return c.retouches.numerique;
+  };
+  const x = passe(vieux());
+  assert.deepEqual([x.nom, x.page, x.texte.police, x.separateur], ['Sobre', neuf.page, 'Noto Serif', '#']);
+  assert.deepEqual(passe(x), x, 'une seule fois');
+  for (const f of [vieux({ haut: 30 }), vieux({ largeur: 148, hauteur: 210 }), vieux({}, { police: 'EB Garamond' })])
+    assert.deepEqual(passe(f), f);
+});

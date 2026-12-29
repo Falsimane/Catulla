@@ -107,6 +107,12 @@ pub fn para(f: &Format, style: &str, m: Option<&MiseEnPage>) -> Aspect {
         None => d_origine(f, style, m)
     }
 }
+/// Hauteur d'une ligne de texte courant en points, quand un pourcentage tromperait : Word et LibreOffice le prennent sur la hauteur propre à la police, 18 % de trop en Noto Serif. Rien pour une police de hauteur ordinaire : un manuscrit garde son « interligne double ».
+pub fn plancher(a: &Aspect, f: &Format) -> Option<f32> {
+    let propre = super::polices::hauteur(f)?;
+    (a.police == Police::Texte && a.interligne > 1.0 && (propre - SIMPLE).abs() > 0.03)
+        .then_some(a.taille * a.interligne * SIMPLE)
+}
 pub fn ligne(f: &Format) -> f32 { f.texte.corps * f.texte.interligne * SIMPLE }
 fn base(f: &Format) -> Aspect {
     let t = &f.texte;
@@ -438,7 +444,8 @@ pub fn polices(f: &Format, p: Police) -> Vec<String> {
         ("minion", "Crimson Pro"),
         ("palatino", "TeX Gyre Pagella"),
         ("antiqua", "TeX Gyre Pagella"),
-        ("baskerv", "Baskervville")
+        ("baskerv", "Baskervville"),
+        ("noto serif", "TeX Gyre Pagella")
     ].iter().find(|(m, _)| bas.contains(m)).map(|(_, p)| *p);
     let suite: &[&str] = if fixe {
         &["Courier New", "Liberation Mono", "Courier Prime", "TeX Gyre Cursor", "DejaVu Sans Mono"]

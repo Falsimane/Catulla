@@ -1,6 +1,6 @@
 // Captures du README et du manuel, sur le projet d'exemple. Voir essais/captures.sh.
 (async () => {
-  const { K, S, A, fiche, $, cliche, dors, attendre, vrai, fin, pret, invoke } = outils();
+  const { presenter, K, S, A, fiche, $, cliche, dors, attendre, vrai, fin, pret, invoke } = outils();
   const theme = async x => {
     K.prefs.theme = x;
     document.documentElement.dataset.theme = x;
@@ -44,8 +44,7 @@
   await pret_();
   $('[data-sortie=pdf] input').click();
   await pret_();
-  $('[name=format]', c).value = 'livre';
-  $('[name=format]', c).dispatchEvent(new Event('change', { bubbles: true }));
+  await presenter('orne');
   await pret_();
   $('[data-rubrique=ouvertures]', c).click();
   await dors(200);
