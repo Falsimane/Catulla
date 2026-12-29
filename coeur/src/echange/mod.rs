@@ -198,7 +198,9 @@ pub fn lire(chemin: &Path) -> Res<Lecture> {
                 let b = texte_brut(&t);
                 Lecture { niveaux: vec![0; b.len()], blocs: b, ..Default::default() }
             } else {
-                markdown::lire(&t)
+                let mut l = markdown::lire(&t);
+                l.images.retain(|i| voisine(chemin, &i.cle).is_some());
+                l
             };
             if vieux { l.avis.push(Avis { code: "encodage", n: 1 }) } l
         }
@@ -206,8 +208,35 @@ pub fn lire(chemin: &Path) -> Res<Lecture> {
     };
     l.titre = chemin.file_stem().unwrap_or_default().to_string_lossy().into(); Ok(l)
 }
+/// L'image qu'un texte Markdown montre, si elle est dans son dossier. Une adresse, ou un chemin qui en sort, ne mène nulle part : un texte reçu
+/// n'a pas à faire entrer dans le livre un autre fichier de l'ordinateur.
+fn voisine(texte: &Path, cle: &str) -> Option<PathBuf> {
+    let ici = fs::canonicalize(texte.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."))).ok()?;
+    // Certains logiciels écrivent une espace « %20 » ; d'autres, dont le nôtre, telle quelle.
+    [cle.to_string(), sans_pourcent(cle)].iter().find_map(|n| {
+        let c = fs::canonicalize(ici.join(n)).ok().filter(|c| c.starts_with(&ici) && c.is_file())?;
+        let e = c.extension()?.to_string_lossy().to_lowercase();
+        ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp"].contains(&e.as_str()).then_some(c)
+    })
+}
+fn sans_pourcent(s: &str) -> String {
+    let (o, mut v, mut i) = (s.as_bytes(), vec![], 0);
+    while i < o.len() {
+        let n = o.get(i + 1..i + 3).filter(|_| o[i] == b'%').and_then(|h| std::str::from_utf8(h).ok())
+            .and_then(|h| u8::from_str_radix(h, 16).ok());
+        v.push(n.unwrap_or(o[i]));
+        i += if n.is_some() { 3 } else { 1 }
+    }
+    String::from_utf8_lossy(&v).into_owned()
+}
 /// Une image d'un fichier importé, d'après sa clé.
 pub fn image(chemin: &Path, cle: &str) -> Res<Vec<u8>> {
+    if chemin.extension().is_some_and(
+        |x| ["md", "markdown", "mdown", "mkd"].iter().any(|e| x.eq_ignore_ascii_case(e))
+    ) {
+        let Some(c) = voisine(chemin, cle) else { return err("introuvable", cle) };
+        return Ok(fs::read(c)?)
+    }
     if !chemin.extension().is_some_and(|x| x.eq_ignore_ascii_case("rtf")) { return docx::image(chemin, cle) }
     rtf::lire(&fs::read(chemin)?, &rtf::Contexte::default())?.images.into_iter()
         .find(|x| x.0.cle == cle)

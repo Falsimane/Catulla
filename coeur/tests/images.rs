@@ -187,6 +187,33 @@ impl Essai {
     let t = fs::read_to_string(c.join("01 - Un.md")).unwrap();
     let voulu = "Avant.\n\n![Des bateaux \\[à quai\\]](<01 - Un - image 1.png>)\n\nLe \\*port\\*\n\nAprès.\n\nPerdue\n";
     assert!(t.ends_with(voulu), "{t}");
+    // Repris, le fichier retrouve son image.
+    let f = c.join("01 - Un.md");
+    let l = coeur::echange::lire(&f).unwrap();
+    assert_eq!(l.images.len(), 1, "{:?}", l.images);
+    assert_eq!((l.images[0].ext.as_str(), l.images[0].nom.as_str()), ("png", "01 - Un - image 1.png"));
+    assert_eq!(coeur::echange::image(&f, &l.images[0].cle).unwrap(), png(1));
+}
+/// Un texte Markdown ne fait lire que les images rangées à côté de lui.
+#[test] fn images_voisines_seulement() {
+    let d = tempfile::tempdir().unwrap();
+    let c = d.path().join("texte");
+    fs::create_dir_all(c.join("vues")).unwrap();
+    fs::write(d.path().join("secret.png"), png(1)).unwrap();
+    fs::write(c.join("vues/le port.png"), png(2)).unwrap();
+    std::os::unix::fs::symlink(d.path().join("secret.png"), c.join("lien.png")).unwrap();
+    let absolu = d.path().join("secret.png");
+    let f = c.join("a.md");
+    fs::write(&f, format!(
+        "Un.\n\n![a](vues/le%20port.png)\n\n![b](../secret.png)\n\n![c](<{}>)\n\n![d](https://exemple.fr/x.png)\n\n![e](lien.png)\n",
+        absolu.display()
+    )).unwrap();
+    let l = coeur::echange::lire(&f).unwrap();
+    assert_eq!(l.images.len(), 1, "{:?}", l.images);
+    assert_eq!(coeur::echange::image(&f, &l.images[0].cle).unwrap(), png(2));
+    for x in ["../secret.png", absolu.to_str().unwrap(), "lien.png", "../texte/../secret.png"] {
+        assert!(coeur::echange::image(&f, x).is_err(), "{x}");
+    }
 }
 /// Un projet venu d'ailleurs ne fait lire aucun autre fichier.
 #[test] fn chemins_refuses() {

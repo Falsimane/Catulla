@@ -12,9 +12,20 @@ v['contenu'][0]['content'] = [{'type': 'text', 'text': 'VENU D’AILLEURS'}]
 json.dump(v, open(sys.argv[1], 'w'))
 P
 }
+# L'ordre des textes, retourné par un autre programme.
+retourner() {
+  python3 - "$P/projet.json" <<'P'
+import json, sys
+v = json.load(open(sys.argv[1]))
+v['arbre'][0]['enfants'].reverse()
+json.dump(v, open(sys.argv[1], 'w'))
+P
+}
 GARDE="$G" "${LANCE:-essais/lancer.sh}" essais/refus.js "$P" > "$O" 2>&1 & j=$!
 attendre CHANGE; changer CHANGE; touch "$G/change"
+attendre CLASSEUR1; retourner; touch "$G/classeur1"
+attendre CLASSEUR2; retourner; touch "$G/classeur2"
 attendre REFUSE; chmod a-w "$P/documents"; touch "$G/refuse"
 attendre SECOND; changer SECOND; touch "$G/second"
 attendre RENDS; chmod u+w "$P/documents"; touch "$G/rendu"
-wait $j; grep -aE '^(ok|ÉCHEC|BILAN|@)' "$O" | cut -c1-400
+wait $j; code=$?; grep -aE '^(ok|ÉCHEC|BILAN|@)' "$O" | cut -c1-400; exit $code

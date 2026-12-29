@@ -164,6 +164,12 @@ pub static BOITE: std::sync::Mutex<Boite> = std::sync::Mutex::new(Boite {
 #[tauri::command] pub fn essai_lire(chemin: std::path::PathBuf) -> String {
     std::fs::read_to_string(chemin).unwrap_or_default()
 }
+/// `existe` ne reconnaît que les projets.
+#[tauri::command] pub fn essai_present(chemin: std::path::PathBuf) -> bool { chemin.exists() }
+/// Un dossier que l'utilisateur range ailleurs pendant que Catulla est ouvert.
+#[tauri::command] pub fn essai_deplacer(de: std::path::PathBuf, vers: std::path::PathBuf) {
+    std::fs::rename(de, vers).unwrap()
+}
 /// Comme un clic sur le bouton de fermeture de la fenêtre.
 #[tauri::command] pub fn essai_fermer(w: WebviewWindow) { let _ = w.close(); }
 /// Une commande qui panique pendant qu'elle tient le projet.

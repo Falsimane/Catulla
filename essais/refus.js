@@ -1,12 +1,12 @@
 // Le dossier des textes refuse l'écriture, et un autre programme change un fichier. Lancé par essais/refus.sh.
 (async () => {
-  const { K, planter, rac, para, dors, touche, fin, partie, pret, invoke, vrai, egal, attendre, note, $, CT } = outils();
+  const { K, A, S, $$, planter, rac, para, dors, touche, fin, partie, pret, invoke, vrai, egal, attendre, note, $, CT } = outils();
   await pret();
   const D = window.__dossier, avis = () => $('#avis')?.textContent ?? '';
   const [a, b] = await planter(rac().manuscrit, [
     ['Un', { contenu: [para('Debut.')] }], ['Deux', { contenu: [para('Deuxieme.')] }]
   ]);
-  const dit = i => K.actif().ed.texte(i).trim(), existe = nom => invoke('existe', { chemin: `${D}/${nom}` }),
+  const dit = i => K.actif().ed.texte(i).trim(), existe = nom => invoke('essai_present', { chemin: `${D}/${nom}` }),
     versions = i => invoke('instantanes', { id: i });
   await partie('changé ailleurs', async () => {
     await K.ouvrir(b);
@@ -17,6 +17,37 @@
     vrai(await attendre(() => dit(b) === 'VENU D’AILLEURS'), 'SUR-19 le texte changé ailleurs est repris', dit(b));
     vrai(/versions/.test(avis()), 'SUR-19 c’est dit, et où retrouver l’ancien', avis());
     egal((await versions(b)).length, 1, 'SUR-19 ce qu’il y avait ici est gardé en version');
+  });
+  await partie('classeur changé ailleurs', async () => {
+    const ordre = () => (S.P ? A.fils(S.arbre, rac().manuscrit) : []).map(n => n.id), avant = ordre(),
+      disque = async () => JSON.parse(await invoke('essai_lire', {
+        chemin: `${S.P.chemin}/projet.json`
+      })).arbre[0].enfants.map(n => n.id),
+      bouton = n => $$('dialog button').find(x => x.textContent === n);
+    await note('CLASSEUR1');
+    await attendre(() => existe('classeur1'), 20000);
+    dispatchEvent(new Event('focus'));
+    vrai(await attendre(() => bouton('Prendre l’autre')), 'SUR-24 classeur changé ailleurs : la question est posée');
+    egal(ordre(), avant, 'SUR-24 rien ne bouge avant la réponse');
+    bouton('Prendre l’autre').click();
+    vrai(await attendre(() => ordre().join() === [...avant].reverse().join()), 'SUR-24 l’autre est repris', ordre());
+    await dors(500);
+    await K.ouvrir(b);
+    egal(dit(b), 'VENU D’AILLEURS', 'SUR-24 les textes sont là');
+    const la = ordre();
+    await note('CLASSEUR2');
+    await attendre(() => existe('classeur2'), 20000);
+    dispatchEvent(new Event('focus'));
+    (await attendre(() => bouton('Garder le mien'))).click();
+    vrai(
+      await attendre(async () => (await disque()).join() === la.join()),
+      'SUR-24 le mien remplace l’autre',
+      await disque()
+    );
+    egal(ordre(), la, 'SUR-24 et rien ne change à l’écran');
+    dispatchEvent(new Event('focus'));
+    await dors(600);
+    vrai(!$('dialog'), 'SUR-24 la question ne revient pas');
   });
   // L'écran de compilation s'ouvre avant la panne : c'est là que le livre partait sans le dernier texte.
   await K.ouvrir(a);

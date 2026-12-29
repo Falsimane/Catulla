@@ -294,10 +294,30 @@
     await attendre(() => $('#accueil'));
     await dors(200);
     vrai(
-      l()[0] === 'Autre livre' && l().length === 13 && !K.prefs.recents.includes(autre),
+      l()[0] === 'Autre livre' && K.prefs.recents.length === 12 && !K.prefs.recents.includes(autre),
       'PRJ-03 resté après beaucoup d’autres ouvertures',
       l().slice(0, 3)
     );
+    egal(l(), ['Autre livre', 'Essai'], 'PRJ-03 un projet introuvable ne se montre pas à l’accueil');
+    // Un dossier parti pendant que l'accueil est ouvert.
+    const parti = `${window.__dossier}/Parti.catulla`;
+    await invoke('creer_projet', { chemin: parti, titre: 'Parti' });
+    await invoke('fermer_projet', { garder: 1, vers: null });
+    K.prefs.recents = [ici, parti];
+    K.prefs.favoris = [autre, parti];
+    $$('#accueil .favori')[1].click();
+    await attendre(() => l().includes('Parti'));
+    vrai(l().includes('Parti'), 'PRJ-03 encore là : il se montre', l());
+    await invoke('essai_deplacer', { de: parti, vers: `${window.__dossier}/Ailleurs.catulla` });
+    $$('#accueil .rec').find(x => x.title === parti).click();
+    vrai(
+      await attendre(() => $('#accueil') && !l().includes('Parti')),
+      'PRJ-03 parti : un clic le retire de l’écran',
+      l()
+    );
+    vrai(/n’est plus à cet endroit/.test(avisDit()) && ![...K.prefs.recents, ...K.prefs.favoris].includes(parti),
+      'PRJ-03 c’est dit, et la liste l’oublie', [avisDit(), K.prefs.recents, K.prefs.favoris]);
+    K.prefs.favoris = [autre];
     K.prefs.recents = [ici];
     $('.favori').click();
     vrai(await attendre(() => !K.prefs.favoris.length && l().length === 1), 'PRJ-03 l’étoile se retire', l());
@@ -337,6 +357,37 @@
     K.actif().regarder('texte');
     await dors(400);
     await cliche('exemple');
+  });
+  await partie('EDT-13', async () => {
+    const mots = ['Mots', { contenu: [para('La zorglubia dort ici.')] }],
+      souligne = () => $$('.faute').some(x => x.textContent === 'zorglubia'),
+      depart = K.etat().P.chemin, voisin = `${dossier}/Mots appris.catulla`,
+      aller = async c => {
+        K.lancer('fermer_projet');
+        await attendre(() => $('#accueil .favori'));
+        await dors(200);
+        if (c === voisin) {
+          await invoke('creer_projet', { chemin: c, titre: 'Mots appris' });
+          await invoke('apprendre', { mot: 'zorglubia' });
+          await invoke('fermer_projet', { garder: 1, vers: null });
+        }
+        K.prefs.recents = [depart, voisin];
+        $('#accueil .favori').click();
+        (await attendre(() => $$('#accueil .rec').find(x => x.title === c))).click();
+        await attendre(() => K.etat().P?.chemin === c && $('#arbre'));
+        await dors(400);
+      };
+    const [m] = await planter(rac().manuscrit, [mots]);
+    await K.ouvrir(m);
+    vrai(await attendre(souligne, 8000), 'EDT-13 mot inconnu ici : souligné');
+    await aller(voisin);
+    const [n] = await planter(rac().manuscrit, [mots, ['Autre', { contenu: [para('Une xyzzette.')] }]]);
+    await K.ouvrir(n);
+    await dors(1500);
+    vrai(!souligne(), 'EDT-13 appris dans cet autre projet : accepté');
+    await aller(depart);
+    await K.ouvrir(m);
+    vrai(await attendre(souligne, 8000), 'EDT-13 de retour au premier : souligné de nouveau');
   });
   void note; void remplir; void ch;
   await fin();

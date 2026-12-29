@@ -262,6 +262,15 @@ fn fusion(p: &Projet, l: &[Uuid]) -> Operation {
     fs::remove_dir(b.p.join(".projet.json.catulla-tmp")).unwrap();
     let p = rouvrir(&b, p); assert_eq!(etat(&p), avant);
 }
+/// Chaque texte du classeur a son fichier, et chaque fichier une seule place dans le classeur.
+fn accordes(p: &Projet, tour: u64) {
+    fn va(a: &[Noeud], l: &mut Vec<uuid::Uuid>) { for n in a { l.push(n.id); va(&n.enfants, l) } }
+    let (mut l, mut f) = (vec![], p.docs.keys().copied().collect::<Vec<_>>());
+    va(&p.manifeste.arbre, &mut l);
+    l.sort();
+    f.sort();
+    assert_eq!(l, f, "tour {tour}");
+}
 #[test] fn kill_9_pendant_les_operations() {
     use std::{io::{BufRead, BufReader}, process::*, time::Duration};
     let b = banc();
@@ -287,6 +296,7 @@ fn fusion(p: &Projet, l: &[Uuid]) -> Operation {
         if n == 0 && i % 8 == 7 && tours < 5 { plage = (plage * 2).min(500_000) }
         let (p, r) = Projet::ouvrir(&b.p, false, b.l.clone()).unwrap();
         assert!(r.illisibles.is_empty() && r.manquants.is_empty(), "tour {i} : {r:?}");
+        accordes(&p, i);
         let t: String = p.docs.values().map(|d| d.texte()).collect();
         for m in ["mot0", "mot1", "mot2"] { assert!(t.contains(m), "tour {i} : {m} perdu") }
     }

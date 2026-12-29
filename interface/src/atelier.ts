@@ -16,7 +16,7 @@ import { accorder, elPuces, elQ, elRes, finRecherche, q1, surligner, trouver } f
 import { elColl, elListe, montrerCollection } from './collections.ts';
 import { elArbre, elBranche, elCompiles, menuClasseur, reveler } from './classeur.ts';
 import { boutonsFenetre, rond } from './fenetre.ts';
-import { base, ouvrirProjet } from './projets.ts';
+import { base, ouvrirProjet, projetsConnus, revoirProjets } from './projets.ts';
 import {
   allerPlan, autre, centre, diviser, hoteVolet, planMontre, quitterPlan, retenirProjet, suivreLien
 } from './cloisons.ts';
@@ -161,6 +161,7 @@ export function ouvrirMenu() {
 }
 const nomProjet = h('span'), bProjet = h('button', {
   id: 'projet', title: t('projet_menu'), 'aria-haspopup': 'true', onclick: () => {
+    void revoirProjets();
     const r = bProjet.getBoundingClientRect(),
       l = projetsConnus().filter(c => c !== S.P?.chemin).slice(0, Math.max(6, prefs.favoris.length));
     menu(r.left, r.bottom + 4, [
@@ -178,8 +179,6 @@ const nomProjet = h('span'), bProjet = h('button', {
     ]);
   }
 }, nomProjet, pic('bas', 14));
-/** Les favoris d'abord, puis les derniers ouverts. */
-const projetsConnus = () => [...new Set([...prefs.favoris, ...prefs.recents])];
 /** Le nom du projet est au bandeau et dans la liste des fenêtres du bureau. */
 const nommerProjet = () => { if (!S.P) return; nomProjet.textContent = S.P.manifeste.titre; };
 quand('arbre', nommerProjet);
@@ -290,11 +289,11 @@ const decouvrir = (grand: boolean) => h('div', { class: 'decouvrir' + (grand ? '
 export async function accueil() {
   app.classList.remove('projet');
   void invoke('titre', { texte: 'Catulla' });
-  const l = projetsConnus(), d = await invoke<(number | null)[]>('dates', { chemins: l }),
+  const d = await revoirProjets(), l = projetsConnus(),
     dossier = (c: string) => c.replace(/\/+$/, '').split('/').slice(0, -1).join('/').replace(
       /^\/home\/[^/]+\/?/,
       ''
-    ).split('/').filter(Boolean).join(' / ') || '/';
+    ).split('/').filter(Boolean).join(' / ') || t('dossier_personnel');
   const geste = (c: Cle, i: Trace, n: Cle, fort = false) => h('button', {
     class: fort ? 'fort' : 'bord',
     'data-c': c,
@@ -325,15 +324,14 @@ export async function accueil() {
   ), geste('restaurer_sauvegarde', 'horloge', 'restaurer_court')), l.length ? decouvrir(false) : null),
     !l.length ? decouvrir(true) : h('div', {
       class: 'recents'
-    }, h('h2', {}, t('recents')), h('div', {}, ...l.map((c, i) => h('div', { class: 'connu' }, h('button', {
+    }, h('h2', {}, t('recents')), h('div', {}, ...l.map(c => h('div', { class: 'connu' }, h('button', {
       class: 'rec',
       title: c,
-      disabled: d[i] == null,
       onclick: () => void ouvrirProjet(c)
-    }, h('span', {}, h('b', {}, base(c)), h('small', {}, d[i] == null ? t('projet_absent') : dossier(c))), h('span', {
+    }, h('span', {}, h('b', {}, base(c)), h('small', {}, dossier(c))), h('span', {
       class: 'quand'
-    }, d[i] == null ? '' : quandFut(d[i]!))), etoile(c)))))));
-  (app.querySelector<HTMLElement>('.rec:not(:disabled)') ?? app.querySelector<HTMLElement>('.gestes .fort'))?.focus();
+    }, quandFut(d.get(c)!))), etoile(c)))))));
+  (app.querySelector<HTMLElement>('.rec') ?? app.querySelector<HTMLElement>('.gestes .fort'))?.focus();
 }
 export function menuClavier() {
   if (!S.P) return;

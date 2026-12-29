@@ -511,9 +511,11 @@ a{color:inherit}`;
         width: Math.round(v.width * z), height: Math.round(v.height * z), 'data-page': String(n),
         style: `width:${v.width}px;height:${v.height}px`
       });
-    await p.render({
+    const dessiner = () => p.render({
       canvas: k, canvasContext: pinceau(k), viewport: v, transform: z === 1 ? undefined : [z, 0, 0, z, 0, 0]
-    }).promise.catch(() => { });
+    }).promise.then(() => true, () => false);
+    // Un dessin manqué se recommence une fois ; manqué encore, il ne se garde pas : la page se redessinera au prochain passage.
+    const bonne = await dessiner() || (d === pdf && await dessiner());
     const par = new Map<string, Endroit>();
     for (const x of await lire(d, n)) {
       const [x1, y1, x2, y2] = x.r,
@@ -535,7 +537,8 @@ a{color:inherit}`;
       }
     }
     const r = { k, prises: [...par.values()] };
-    if (d === pdf) peintes.set(n, r);
+    // Ni la page d'un livre remplacé, ni celle préparée pour une fenêtre qui a changé de taille entre-temps.
+    if (d === pdf && bonne && l === taille.l) peintes.set(n, r);
     return r;
   }
   let taille = { l: 0, h: 0, deux: false };
@@ -691,7 +694,7 @@ a{color:inherit}`;
         poserTexte(meme);
       } else if (x.genre === 'html') poserHtml(); else {
         enPose++;
-        await poserPdf(n).finally(() => { enPose--; });
+        await poserPdf(n).finally(() => { enPose--; if (n === jeton) arrive = false; });
         const p = aRetrouver;
         aRetrouver = null;
         if (p && !enPose) await viser(p, marque === p);

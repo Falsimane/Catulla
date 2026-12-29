@@ -3,10 +3,24 @@ use crate::{atomique::{self, SUFFIXE}, erreur::{err, Res}, modele::maintenant, o
 use serde_json::{json, Value};
 use std::{fs, io::{self, Read}, path::{Path, PathBuf}};
 use uuid::Uuid;
-/// Au-delà, une archive neuve est contrôlée sur sa table des matières seulement.
-const RELECTURE: u64 = 200 << 20;
-
-/// Fichiers du projet, liens suivis. `chaine` retient les dossiers en cours : un lien qui remonte ne tourne pas en rond.
+/// Raccourcis qui mènent hors du projet. Catulla n'en crée pas ; un projet venu d'ailleurs peut en contenir, et ferait entrer dans une
+/// sauvegarde, que l'on dépose ensuite en ligne, un fichier privé de l'ordinateur.
+pub fn liens_dehors(projet: &Path) -> Vec<PathBuf> {
+    fn va(d: &Path, base: &Path, v: &mut Vec<PathBuf>) {
+        for e in fs::read_dir(d).into_iter().flatten().flatten() {
+            let Ok(t) = e.file_type() else { continue };
+            if t.is_dir() { va(&e.path(), base, v) } else if t.is_symlink()
+                && fs::canonicalize(e.path()).is_ok_and(
+                    |c| !c.starts_with(base) && !base.starts_with(&c)
+                ) { v.push(e.path()) }
+        }
+    }
+    let mut v = vec![];
+    if let Ok(base) = fs::canonicalize(projet) { va(projet, &base, &mut v) }
+    v
+}
+/// Fichiers du projet. Un raccourci n'est suivi que s'il reste dans le projet. `chaine` retient les dossiers en cours : un lien qui remonte ne
+/// tourne pas en rond.
 fn parcourir(d: &Path, base: &Path, chaine: &mut Vec<PathBuf>, v: &mut Vec<PathBuf>) -> Res<()> {
     let vrai = fs::canonicalize(d)?;
     if chaine.contains(&vrai) { return Ok(()) }
@@ -19,6 +33,7 @@ fn parcourir(d: &Path, base: &Path, chaine: &mut Vec<PathBuf>, v: &mut Vec<PathB
         let Ok(m) = fs::metadata(&p) else {
             if e.file_type()?.is_symlink() { continue } else { return err("entree_sortie", p.display()) }
         };
+        if e.file_type()?.is_symlink() && !dans(base, &p) { continue }
         if m.is_dir() {
             parcourir(&p, base, chaine, v)?
         } else if m.is_file() {
@@ -43,7 +58,7 @@ pub fn archiver(projet: &Path, cible: &Path) -> Res<()> {
     l.sort();
     let tmp = PathBuf::from(format!("{}{SUFFIXE}", cible.display()));
     let r = (|| -> Res<()> {
-        let mut z = zip::ZipWriter::new(fs::File::create(&tmp)?);
+        let mut z = zip::ZipWriter::new(atomique::neuf(&tmp)?);
         for p in &l {
             let mut f = fs::File::open(projet.join(p))?;
             let grand = f.metadata()?.len() >= u32::MAX as u64;
@@ -62,9 +77,13 @@ pub fn archiver(projet: &Path, cible: &Path) -> Res<()> {
 fn relire(archive: &Path, attendus: usize) -> Res<()> {
     let mut z = zip::ZipArchive::new(fs::File::open(archive)?)?;
     if z.len() != attendus { return err("archive", format!("{} fichiers sur {attendus}", z.len())) }
-    if fs::metadata(archive)?.len() > RELECTURE { return Ok(()) }
     for i in 0..z.len() { io::copy(&mut z.by_index(i)?, &mut io::sink())?; }
     Ok(())
+}
+fn lisible(archive: &Path) -> bool {
+    fs::File::open(archive).ok()
+        .and_then(|f| zip::ZipArchive::new(f).ok())
+        .is_some_and(|z| relire(archive, z.len()).is_ok())
 }
 pub fn lister(dossier: &Path) -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = fs::read_dir(dossier).into_iter()
@@ -185,12 +204,19 @@ pub fn copier_ailleurs(dossier: &Path, ailleurs: &Path, titre: &str, id: Uuid, g
         if !utiles.contains(&t) || c.exists() { continue }
         let tmp = la.join(format!(".{t}.zip{SUFFIXE}"));
         let r = (|| -> Res<()> {
-            fs::copy(&p, &tmp)?;
-            fs::File::open(&tmp)?.sync_all()?;
-            if fs::metadata(&tmp)?.len() != fs::metadata(&p)?.len() { return err("entree_sortie", tmp.display()) }
+            let mut f = atomique::neuf(&tmp)?;
+            io::copy(&mut fs::File::open(&p)?, &mut f)?;
+            f.sync_all()?;
+            // La même longueur ne prouve pas le même contenu.
+            relire(&tmp, zip::ZipArchive::new(fs::File::open(&p)?)?.len())?;
             Ok(fs::rename(&tmp, &c)?)
         })();
-        if let Err(e) = r { let _ = fs::remove_file(&tmp); return Err(e) }
+        if let Err(e) = r {
+            let _ = fs::remove_file(&tmp);
+            // Abîmée ici aussi : elle ne sauverait rien, et ne doit pas empêcher les autres de partir.
+            if !lisible(&p) { continue }
+            return Err(e)
+        }
         n += 1
     }
     elaguer(&la, garder)?;

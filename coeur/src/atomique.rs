@@ -2,6 +2,12 @@
 use crate::erreur::{err, Res};
 use std::{fs, io::{self, Write}, path::Path};
 pub const SUFFIXE: &str = ".catulla-tmp";
+/// Fichier neuf, à écrire de zéro. Un projet peut venir d'ailleurs : un raccourci posé là d'avance mènerait l'écriture à un autre fichier de
+/// l'ordinateur. Ce qui porte déjà ce nom s'en va, sans que l'on suive où il mène.
+pub(crate) fn neuf(chemin: &Path) -> io::Result<fs::File> {
+    match fs::remove_file(chemin) { Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e), _ => {} }
+    fs::OpenOptions::new().write(true).create_new(true).open(chemin)
+}
 /// Remplace `chemin` d'un coup : après une coupure, on retrouve l'ancien contenu ou le nouveau, jamais un mélange.
 pub fn ecrire(chemin: &Path, octets: &[u8]) -> Res<()> {
     let (Some(dossier), Some(nom)) = (chemin.parent(), chemin.file_name()) else {
@@ -9,7 +15,7 @@ pub fn ecrire(chemin: &Path, octets: &[u8]) -> Res<()> {
     };
     let tmp = dossier.join(format!(".{}{SUFFIXE}", nom.to_string_lossy()));
     let r = (|| -> io::Result<()> {
-        let mut f = fs::File::create(&tmp)?;
+        let mut f = neuf(&tmp)?;
         // Le fichier remplacé garde ses droits ; certains disques n'en ont pas.
         if let Ok(m) = fs::metadata(chemin) { let _ = f.set_permissions(m.permissions()); }
         f.write_all(octets)?;

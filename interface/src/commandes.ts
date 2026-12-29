@@ -236,10 +236,7 @@ export const C: Partial<Record<Cle, Cmd>> = {
     }, ecrit: true
   },
   image_inserer: {
-    ...texteSeul, ecrit: true, faire: async () => {
-      const e = ed();
-      try { const x = await choisirIllustration(); if (x) e.image(x); } catch (x) { avis(erreur(x)); }
-    }
+    ...texteSeul, ecrit: true, faire: () => ed().image(choisirIllustration)
   },
   saut_scene: { touche: 'Ctrl+Maj+H', ...texteSeul, faire: () => ed().separateur(), ecrit: true },
   caracteres: { touche: 'Ctrl+Alt+S', ...texteSeul, faire: () => caracteres(poserTexte), ecrit: true },

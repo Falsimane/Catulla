@@ -20,7 +20,7 @@ export interface Bilan {
 export const MANQUES = [
   'texte_illisible', 'fichier_absent', 'instantane_absent', 'fichier_non_repris',
   'images_refusees', 'commentaires_perdus', 'commentaires_illisibles', 'champ_illisible',
-  'liens_perdus', 'liens_refuses', 'signet', 'collection_recherche', 'notes_projet',
+  'images_version', 'commentaires_version', 'liens_perdus', 'liens_refuses', 'signet', 'collection_recherche', 'notes_projet',
   'reglages_compilation', 'historique', 'objectif_signes', 'elements_inconnus', 'icone', 'icones'
 ];
 /** Lignes du journal réunies par nature, dans l'ordre où il faut les lire. */

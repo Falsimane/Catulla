@@ -27,7 +27,7 @@ Dans ce manuel, une commande s'écrit ainsi : [[relire]]. Son menu est donné da
 
 ## Le projet sur le disque
 
-Un projet est un dossier dont le nom finit par « .catulla ». Rangez-le où vous voulez ; pour le déplacer, fermez d'abord Catulla. [[ouvrir_projet]] ouvre ce dossier, et l'accueil garde la liste des derniers. L'étoile, à droite d'un projet, le garde en tête. [[fermer_projet]] ramène à l'accueil, [[quitter]] ferme tout.
+Un projet est un dossier dont le nom finit par « .catulla ». Rangez-le où vous voulez ; pour le déplacer, fermez d'abord Catulla. [[ouvrir_projet]] ouvre ce dossier, et l'accueil garde la liste des derniers. L'étoile, à droite d'un projet, le garde en tête. Un projet dont le dossier a été déplacé ou supprimé ne s'y montre plus : rouvrez-le là où vous l'avez rangé. [[fermer_projet]] ramène à l'accueil, [[quitter]] ferme tout.
 
 # Écrire {ecrire}
 
@@ -260,11 +260,13 @@ Le bouton **Remplacer** de la barre, ou Ctrl+H, ouvre une seconde ligne. **Celui
 
 Tant que cette ligne est ouverte, les accents comptent : remplacer « ou » ne touche pas à « où ». Le mot mis à la place prend la majuscule de celui qu'il remplace, et la même typographie que votre frappe.
 
-## Les collections
+## Une étiquette, un statut, une collection
+
+Au-dessus du classeur, le bouton **Classeur** ouvre la liste de tout ce que vous pouvez y montrer. Chaque étiquette et chaque statut portés par au moins un texte s'y trouvent, y compris ceux que vous avez créés : choisissez-en un, et le classeur ne montre plus que ses textes. La croix ramène au classeur entier. Une étiquette que plus aucun texte ne porte quitte la liste d'elle-même.
 
 Une collection est une liste de documents, au-dessus du classeur. Elle ne les déplace pas. [[collection_nouvelle]] en crée une avec les documents choisis : les scènes d'un fil de l'histoire, par exemple.
 
-Une recherche peut aussi devenir une collection : elle se met alors à jour seule. « À revoir », dans les projets neufs, réunit ainsi toutes les scènes qui ont ce statut.
+Une recherche peut aussi devenir une collection : elle se met alors à jour seule, et ne se montre que lorsqu'elle trouve quelque chose.
 
 # Notes, commentaires et liens {notes}
 

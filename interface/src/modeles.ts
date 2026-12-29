@@ -13,7 +13,7 @@ import type { Bloc } from './schema.ts';
 // ——— Modèles de documents ———
 /** Tout ce qui est rangé directement sous « Modèles » ; un dossier y vaut pour ce qu'il contient. */
 export const modelesDoc = (): string[] => S.P ? enfantsDe(racines().modeles).filter(i => !estTrait(i)) : [];
-const dansModeles = (i: string) => i === racines().modeles || A.ancetres(S.arbre, i).includes(racines().modeles);
+export const dansModeles = (i: string) => i === racines().modeles || A.ancetres(S.arbre, i).includes(racines().modeles);
 /** Modèle des documents créés dans un dossier : le sien, sinon celui du dossier le plus proche au-dessus. */
 export function modelePour(parent: string): string | null {
   if (!parent) return null;
@@ -103,7 +103,7 @@ export async function poserFiches() {
         inclureCompilation: false
       });
       if (!parNom(enfantsDe(racines().recherche), f.dossier))
-        poser(racines().recherche, { genre: 'dossier', titre: f.dossier, modeleEnfants: m });
+        poser(racines().recherche, { genre: 'dossier', titre: f.dossier, icone: f.icone, modeleEnfants: m });
     }
     return n ? { nom: 'poser_fiches', arbre, nouveaux } : null;
   });

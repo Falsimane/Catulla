@@ -376,9 +376,112 @@
     await fort();
     await dors(250);
     vrai(
-      !reg().collections.length && $('#collection').hidden && !$('#arbre').hidden && fiche(l[0]),
+      !reg().collections.length
+      && $('#collection .choixcoll').textContent === 'Classeur'
+      && !$('#arbre').hidden
+      && fiche(l[0]),
       'REC-06 supprimée, les documents restent'
     );
+  });
+  await partie('REC-07 recherche sans résultat', async () => {
+    const montre = () => !$('#collection').hidden, noms = async () => {
+      $('#collection .choixcoll').click();
+      await dors(60);
+      const x = $$('.menu button').map(b => b.textContent.trim());
+      await touche('Escape');
+      await dors(60);
+      return x;
+    }, avant = fiche(l[0]).statut, regler = async c => {
+      S.P.manifeste = await invoke('regler', { reglages: { collections: c } });
+    };
+    await regler([
+      {
+        id: 'c-vide', nom: 'À revoir', couleur: '#c9822b', ids: [], recherche: {
+          q: '', portees: [], manuscrit: true, accents: false, filtres: [{ c: 'statut', v: ['revoir'] }]
+        }
+      }
+    ]);
+    await K.modifier([...K.fiches.keys()], () => ({ statut: null, etiquette: null }));
+    await dors(700);
+    vrai(!montre(), 'REC-07 rien à revoir : rien au-dessus du classeur');
+    await K.modifier([l[0]], () => ({ statut: 'revoir' }));
+    vrai(await attendre(montre), 'REC-07 un document marqué : la recherche se propose');
+    vrai((await noms()).some(x => x.includes('À revoir')), 'REC-07 et se trouve dans le menu');
+    $('#collection .choixcoll').click();
+    await dors(60);
+    entree('À revoir').click();
+    vrai(await attendre(() => lignes().length === 1), 'REC-07 on la regarde');
+    await K.modifier([l[0]], () => ({ statut: null }));
+    await dors(700);
+    vrai(montre() && !lignes().length, 'REC-07 vidée pendant qu’on la regarde : elle reste');
+    $('#collection .choixcoll').click();
+    await dors(60);
+    entree('Classeur').click();
+    await dors(200);
+    vrai(!montre() && !$('#arbre').hidden, 'REC-07 de retour au classeur, elle s’efface');
+    await regler([...reg().collections, { id: 'c-main', nom: 'À la main', couleur: '#357', ids: [] }]);
+    await K.modifier([l[1]], () => ({ statut: 'relu' }));
+    await dors(500);
+    const n = await noms();
+    vrai(montre() && n.some(x => x.includes('À la main')) && !n.some(x => x.includes('À revoir')),
+      'REC-06 une liste faite à la main reste proposée, même vide', n);
+    await regler([]);
+    await K.modifier([l[0]], () => ({ statut: avant }));
+  });
+  await partie('REC-10 étiquettes et statuts', async () => {
+    const pas = () => dors(700),
+      ouvrirMenu = async () => { $('#collection .choixcoll').click(); await dors(60); },
+      noms = async () => {
+        await ouvrirMenu();
+        const x = $$('.menu button').map(y => y.querySelector('span').textContent);
+        await touche('Escape');
+        await dors(60);
+        return x;
+      }, voir = async n => { await ouvrirMenu(); entree(n).click(); await dors(250); },
+      montres = () => $$('#listecoll .ligne').map(x => x.dataset.id), garde = reg().collections;
+    await K.modifier([...K.fiches.keys()], () => ({ statut: null, etiquette: null }));
+    S.P.manifeste = await invoke('regler', {
+      reglages: {
+        collections: [{
+          id: 'co-a-revoir', nom: 'À revoir', couleur: '#c9822b', ids: [], recherche: {
+            q: '', portees: [], manuscrit: true, accents: false, filtres: [{ c: 'statut', v: ['revoir'] }]
+          }
+        }, { id: 'c-main', nom: 'À la main', couleur: '#357', ids: [l[2]] }],
+        etiquettes: [...reg().etiquettes, { id: 'et-neuve', nom: 'Le secret de Zoé', couleur: '#aa3355' }],
+        statuts: [...reg().statuts, { id: 'st-neuf', nom: 'À faire lire à Paul' }]
+      }
+    });
+    await pas();
+    egal(await noms(), ['Classeur', 'À la main'], 'REC-10 rien n’est marqué : aucune étiquette proposée');
+    await K.modifier([l[0], l[1]], () => ({ etiquette: 'et-neuve' }));
+    await K.modifier([l[1]], () => ({ statut: 'st-neuf' }));
+    await pas();
+    egal(await noms(), ['Classeur', 'Le secret de Zoé', 'À faire lire à Paul', 'À la main'],
+      'REC-10 une étiquette et un statut créés par l’auteur se proposent');
+    await voir('Le secret de Zoé');
+    egal(montres().sort(), [l[0], l[1]].sort(), 'REC-10 seuls ses textes restent');
+    vrai($('#collection .choixcoll .puce'), 'REC-10 avec sa couleur');
+    await cliche('filtre-etiquette');
+    await voir('À faire lire à Paul');
+    egal(montres(), [l[1]], 'REC-10 de même pour le statut');
+    await K.modifier([l[0]], () => ({ statut: 'st-neuf' }));
+    vrai(await attendre(() => lignes().length === 2), 'REC-10 la liste suit');
+    $$('#collection button').at(-1).click();
+    await dors(200);
+    vrai(!$('#arbre').hidden && $('#listecoll').hidden, 'REC-10 la croix ramène au classeur entier');
+    // « À revoir » est un statut comme les autres : une seule ligne, même si le projet a la recherche du même nom.
+    await K.modifier([l[2]], () => ({ statut: 'revoir' }));
+    await pas();
+    egal((await noms()).filter(x => x === 'À revoir').length, 1, 'REC-10 « À revoir » une seule fois');
+    await K.modifier([...K.fiches.keys()], () => ({ statut: null, etiquette: null }));
+    await pas();
+    egal(await noms(), ['Classeur', 'À la main'], 'REC-10 plus rien de marqué : tout s’efface');
+    // Un modèle de document et un texte jeté ne comptent pas.
+    const [md] = await planter(rac().modeles, [['Fiche', { etiquette: 'et-neuve' }]]);
+    await pas();
+    egal(await noms(), ['Classeur', 'À la main'], 'REC-10 un modèle ne compte pas');
+    await K.modifier([md], () => ({ etiquette: null }));
+    S.P.manifeste = await invoke('regler', { reglages: { collections: garde } });
   });
   await partie('CMP-25', async () => {
     const D = window.__dossier, dlg = () => $('dialog.compiler'), calme = async () => {

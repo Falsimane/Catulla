@@ -216,11 +216,20 @@ fn chemin(b: &Banc, id: uuid::Uuid) -> PathBuf { b.p.join("documents").join(form
     assert_eq!(sauvegarde::lister(&b.l.archives).len(), 1); drop(p); assert!(!ouvrir(&b).1.migre);
     let mut m: Value = serde_json::from_slice(&fs::read(b.p.join("projet.json")).unwrap()).unwrap();
     m["format"] = json!(99);
-    assert_eq!(migration::format_de(&m), 99);
+    assert_eq!(migration::format_de(&m).unwrap(), 99);
     fs::write(b.p.join("projet.json"), m.to_string()).unwrap();
     assert_eq!(code(Projet::ouvrir(&b.p, false, b.l.clone())), "format_trop_recent");
 }
 /// 200 arrêts brutaux à des instants variés : le document est toujours une version complète.
+/// Chaque texte du classeur a son fichier, et chaque fichier une seule place dans le classeur.
+fn accordes(p: &Projet, tour: u64) {
+    fn va(a: &[Noeud], l: &mut Vec<uuid::Uuid>) { for n in a { l.push(n.id); va(&n.enfants, l) } }
+    let (mut l, mut f) = (vec![], p.docs.keys().copied().collect::<Vec<_>>());
+    va(&p.manifeste.arbre, &mut l);
+    l.sort();
+    f.sort();
+    assert_eq!(l, f, "tour {tour}");
+}
 #[test] fn kill_9_pendant_la_sauvegarde() {
     let b = banc();
     let mut p = creer(&b);
@@ -240,6 +249,7 @@ fn chemin(b: &Banc, id: uuid::Uuid) -> PathBuf { b.p.join("documents").join(form
         assert_eq!(l, "pret\n");
         std::thread::sleep(Duration::from_micros(500 + (i * 7919) % plage)); e.kill().unwrap(); e.wait().unwrap();
         let (p, r) = ouvrir(&b); assert!(r.illisibles.is_empty() && r.manquants.is_empty(), "tour {i} : {r:?}");
+        accordes(&p, i);
         let x = &p.docs[&d]; if x.contenu.is_empty() { continue }
         let attendu = format!("{} ", x.titre).repeat(20);
         assert_eq!(x.contenu.len(), 300);

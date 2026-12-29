@@ -6,7 +6,48 @@ pub struct Lue { pub css: String, /// Ce qui a été laissé de côté : règles
 #[derive(Debug, PartialEq)] pub struct Faute(pub usize);
 
 struct Lecteur<'a> { s: &'a [char], i: usize, ecartes: Vec<String> }
-const INTERDITS: [&str; 7] = ["url(", "expression(", "javascript:", "behavior", "-moz-binding", "image-set(", "src("];
+const INTERDITS: [&str; 8] = [
+    "url(",
+    "expression(",
+    "javascript:",
+    "behavior",
+    "-moz-binding",
+    "image-set(",
+    "src(",
+    "image("
+];
+/// Le texte tel qu'un lecteur de livres le comprendra : « \75rl » s'y lit « url ». C'est sous cette forme que l'on cherche ce qui est interdit.
+fn sans_echappement(t: &str) -> String {
+    let mut l = t.chars().peekable();
+    let mut r = String::new();
+    while let Some(c) = l.next() {
+        if c != '\\' { r.push(c); continue }
+        let mut h = String::new();
+        while h.len() < 6 {
+            match l.next_if(char::is_ascii_hexdigit) { Some(x) => h.push(x), None => break }
+        }
+        if h.is_empty() { r.extend(l.next()) } else {
+            // Un seul blanc ferme le nombre.
+            l.next_if(|c| c.is_whitespace());
+            r.push(u32::from_str_radix(&h, 16).ok().and_then(char::from_u32).unwrap_or('\u{fffd}'))
+        }
+    }
+    r
+}
+/// Une barre oblique inverse hors des guillemets : rien d'honnête n'en a besoin dans une valeur.
+fn echappe_a_nu(t: &str) -> bool {
+    let (mut g, mut l) = (None, t.chars());
+    while let Some(c) = l.next() {
+        match (g, c) {
+            (None, '\\') => return true,
+            (Some(_), '\\') => { l.next(); }
+            (None, '"' | '\'') => g = Some(c),
+            (Some(x), _) if x == c => g = None,
+            _ => {}
+        }
+    }
+    false
+}
 impl Lecteur<'_> {
     fn faute<T>(&self, i: usize) -> Result<T, Faute> {
         Err(Faute(1 + self.s[..i.min(self.s.len())].iter().filter(|c| **c == '\n').count()))
@@ -92,12 +133,9 @@ impl Lecteur<'_> {
                 let (nom, v) = (nom.trim(), v.trim());
                 let bon = |c: char| c.is_ascii_alphanumeric() || c == '-';
                 if nom.is_empty() || !nom.chars().all(bon) || v.is_empty() { return self.faute(d) }
-                // L'échappement permettrait d'écrire « url » autrement.
-                let bas = t.to_lowercase();
+                let bas = sans_echappement(&t).to_lowercase().replace(' ', "");
                 if INTERDITS.iter()
-                    .any(|x| bas.replace(' ', "").contains(x)) || nom == "position" || v
-                    .contains('\\') && !v
-                    .contains(['"', '\'']) {
+                    .any(|x| bas.contains(x)) || nom.eq_ignore_ascii_case("position") || echappe_a_nu(v) {
                         self.ecartes.push(t.clone())
                     } else {
                         r += &format!("{nom}:{v};")
@@ -170,5 +208,19 @@ mod essais {
         assert_eq!(l.css, "p{color:red;}\n");
         assert_eq!(l.ecartes.len(), 7, "{:?}", l.ecartes);
         for t in ["http", "url", "position"] { assert!(!l.css.contains(t)) }
+        for t in [
+            r#"p{background:\75rl("https://exemple.invalid/x")}"#,
+            r#"p{background:\000075 rl("https://exemple.invalid/x")}"#,
+            r#"p{background:u\rl("https://exemple.invalid/x")}"#,
+            r#"p{background:"a" \55 RL("https://exemple.invalid/x")}"#,
+            r#"p{background:image("https://exemple.invalid/x")}"#,
+            "p{POSITION:fixed}",
+            "p{Position : absolute}"
+        ] {
+            let l = lire(t).unwrap();
+            assert!(l.css.is_empty() && l.ecartes.len() == 1, "{t} : {l:?}")
+        }
+        // Un signe désigné par son numéro, dans des guillemets, reste permis.
+        assert_eq!(lire(r#"p::before{content:"\201C\"x"}"#).unwrap().css, "p::before{content:\"\\201C\\\"x\";}\n");
     }
 }

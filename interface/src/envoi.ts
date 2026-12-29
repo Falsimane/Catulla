@@ -6,16 +6,15 @@ import * as A from './arbre.ts';
 import { reveler } from './classeur.ts';
 import { appliquerStyles } from './feuille.ts';
 import { prefs } from './preferences.ts';
-import { base, ouvrirProjet } from './projets.ts';
+import { base, ouvrirProjet, projetsConnus, revoirProjets } from './projets.ts';
 import { erreur, t, type Cle } from './textes.ts';
 interface Bilan { documents: number; poses: string[]; crees: string[]; liens: number; versions: number }
 type Ou = 'manuscrit' | 'recherche' | 'modeles';
 const AUTRE = '#autre', NEUF = '#neuf', option = (v: string, n: string) => h('option', { value: v }, n);
 /** Projets connus qui existent encore, sauf celui-ci. */
 async function voisins(): Promise<string[]> {
-  const l = [...new Set([...prefs.favoris, ...prefs.recents])].filter(c => c !== S.P?.chemin),
-    d = await invoke<(number | null)[]>('dates', { chemins: l });
-  return l.filter((_, i) => d[i] != null);
+  await revoirProjets();
+  return projetsConnus().filter(c => c !== S.P?.chemin);
 }
 const dossier = (titre: Cle) => invoke<string | null>('dialogue', {
   genre: 'dossier',

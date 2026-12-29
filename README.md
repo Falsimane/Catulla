@@ -1,81 +1,88 @@
-# Catulla
+<p align="center">
+  <img src="docs/icone/catulla-512.png" width="160" height="160" alt="Catulla icon: a golden letter C and a quill on a midnight blue background">
+</p>
 
-Catulla est un logiciel d'écriture longue pour Linux, pensé pour les romans et les nouvelles. On écrit par scènes, on les range et on les déplace librement, puis on en tire un livre.
+<h1 align="center">Catulla</h1>
 
-Il fonctionne entièrement hors ligne : ni compte, ni télémétrie, ni intelligence artificielle. L'interface est en français.
+<p align="center">Long-form writing software for Linux, made for novels and short stories.</p>
 
-![Le texte d'un chapitre, scène après scène](docs/images/ecrire.png)
+You write scene by scene, arrange and move the scenes freely, then turn them into a book.
 
-![Le plan du livre : les scènes reliées, en trois actes, avec leurs personnages](docs/images/plan.png)
+Catulla works entirely offline: no account, no telemetry, no artificial intelligence. **The interface and the manual are in French only for now**; an English interface is planned.
 
-| Tableau de liège | Thème sombre |
+![A chapter, one scene after another](docs/images/ecrire.png)
+
+![The book plan: linked scenes in three acts, with their characters](docs/images/plan.png)
+
+| Corkboard | Dark theme |
 |---|---|
-| ![Les scènes d'un chapitre en fiches](docs/images/liege.png) | ![Le même chapitre en thème sombre](docs/images/sombre.png) |
+| ![The scenes of a chapter as index cards](docs/images/liege.png) | ![The same chapter in the dark theme](docs/images/sombre.png) |
 
-## Ce qu'il fait
+## Features
 
-- **Écrire** : typographie française, notes de bas de page, images avec leur légende, correcteur d'orthographe, styles, mode focus, objectifs, abréviations, noms des personnages proposés à la frappe.
-- **Bâtir** : un plan où chaque scène du livre est une case, reliée aux autres par des flèches, avec ses personnages ; en colonnes si l'on veut, ou en récit d'une page.
-- **Structurer** : classeur, tableau de liège, liste, synopsis, étiquettes, statuts, mots-clés, collections, recherche, plusieurs volets.
-- **Relire et réviser** : versions de chaque document et comparaison, commentaires, passes de révision en couleurs, répétitions, écoute du texte.
-- **Importer** : Scrivener, DOCX, ODT, RTF, Markdown.
-- **Faire le livre** : DOCX, ODT, EPUB, PDF, page HTML, Markdown et texte. Le livre se feuillette avant d'être produit, et un clic sur un titre, un numéro ou un ornement ouvre son réglage ; huit ouvertures de chapitre, lettrines, lignes face à face, série et tome, et quatre polices de livre fournies, dont EB Garamond.
+- **Write**: French typography, footnotes, images with captions, spell checking, styles, focus mode, writing goals, abbreviations, character names suggested as you type.
+- **Plan**: every scene of the book is a box, linked to the others by arrows, with its characters; laid out in columns if you like, or told as a one-page story.
+- **Organise**: binder, corkboard, list, synopses, labels, statuses, keywords, collections, search, several panes.
+- **Revise**: versions of every document with comparison, comments, coloured revision passes, repeated words, text read aloud.
+- **Import**: Scrivener, DOCX, ODT, RTF, Markdown.
+- **Make the book**: DOCX, ODT, EPUB, PDF, HTML page, Markdown and plain text. You leaf through the book before producing it, and clicking a title, a number or an ornament opens its setting. Eleven ready-made layouts, eight chapter openings, drop caps, lines aligned across facing pages, series and volume, and four book typefaces included, EB Garamond among them.
 
-La liste complète, avec ce qui est testé, partiel ou absent, est dans [docs/PARITE.md](docs/PARITE.md).
+The full list, with what is tested, partial or missing, is in [docs/PARITE.md](docs/PARITE.md) (in French).
 
-## Installer
+## Install
 
-Il faut une distribution Debian ou dérivée, sur un ordinateur 64 bits (amd64). Catulla est essayé sous Debian 13, avec GNOME.
+You need Debian or a derived distribution on a 64-bit computer (amd64). Catulla is tested on Debian 13 with GNOME.
 
-Téléchargez le paquet `.deb` depuis la page « Releases » du dépôt, puis installez-le depuis le dossier où il se trouve :
+Download the `.deb` package from the [Releases](../../releases) page, then install it from the folder where you saved it:
 
 ```bash
-sudo apt install ./catulla_1.6.0_amd64.deb
+sudo apt install ./catulla_1.6.1_amd64.deb
 ```
 
-## Apprendre
+## Learn
 
-La page d'accueil et le menu Aide proposent trois façons de découvrir Catulla :
+The start page and the Help menu (*Aide*) offer three ways to discover Catulla:
 
-- **Apprendre pas à pas** : un didacticiel dans un petit projet d'exercice. Il montre où cliquer et attend que chaque geste soit fait.
-- **Voir un livre terminé** : « Le dernier feu », une nouvelle entière avec ses fiches, ses versions, ses collections, et sept pages qui disent où regarder.
-- **Manuel de Catulla** (F1) : chapitre par chapitre, avec une recherche. Il se lit aussi ici : [docs/MANUEL.md](docs/MANUEL.md).
+- **Step by step** (*Apprendre pas à pas*): a tutorial in a small practice project. It shows where to click and waits for each step to be done.
+- **A finished book** (*Voir un livre terminé*): "Le dernier feu", a complete short story with its character sheets, versions and collections, and seven pages telling you where to look.
+- **The manual** (*Manuel de Catulla*, F1): chapter by chapter, with a search field. You can also read it here: [docs/MANUEL.md](docs/MANUEL.md) (in French).
 
-![L'aperçu du livre avant de le produire](docs/images/compiler.png)
+![The book preview before producing it](docs/images/compiler.png)
 
-## Où sont vos textes
+## Where your texts are kept
 
-| Quoi | Où |
+| What | Where |
 |---|---|
-| Un projet | un dossier `Nom.catulla`, là où vous l'avez créé |
-| Les sauvegardes automatiques | `~/.local/share/catulla/sauvegardes` |
-| Les préférences et les modèles | `~/.config/catulla` |
+| A project | a `Name.catulla` folder, wherever you created it |
+| Automatic backups | `~/.local/share/catulla/sauvegardes` |
+| Preferences and templates | `~/.config/catulla` |
 
-Chaque document est un fichier à part, que l'export Markdown ou texte rend lisible partout. Une copie des sauvegardes sur un autre disque se règle dans Préférences → Enregistrement : c'est la meilleure protection contre une panne.
+Each document is a separate file, and exporting to Markdown or plain text makes it readable anywhere. You can keep a copy of the backups on another disk (Preferences, *Enregistrement* section): it is the best protection against a hardware failure.
 
-**Ce dépôt ne contient que le code.** Il ne sauvegarde aucun manuscrit, et `.gitignore` écarte les projets `.catulla`.
+**This repository contains only the code.** It does not back up any manuscript, and `.gitignore` leaves `.catulla` projects out.
 
-## Limites connues
+## Known limitations
 
-- Les fichiers DOCX sont vérifiés avec LibreOffice, pas avec Microsoft Word.
-- L'import Scrivener est essayé sur un projet fabriqué pour les essais, pas encore sur un vrai manuscrit.
-- Il n'y a ni listes à puces, ni tableaux, ni gestion de citations. Les images d'un DOCX ou d'un projet Scrivener importé sont rangées dans la Recherche, avec un lien à leur place : à reposer soi-même dans le texte.
+- DOCX files are checked with LibreOffice, not with Microsoft Word.
+- Scrivener import has been tested on a project made for testing, not yet on a real manuscript.
+- There are no bullet lists, tables or citation management. Images from an imported DOCX file or Scrivener project are stored in the Research section, with a link in their place: you put them back into the text yourself.
 
-## Pour les développeurs
+## For developers
 
-Catulla repose sur Tauri 2, WebKitGTK, ProseMirror et Rust.
+Catulla is built on Tauri 2, WebKitGTK, ProseMirror and Rust. The code, its comments and the project documents are in French.
 
-| Dossier | Contenu |
+| Folder | Contents |
 |---|---|
-| `coeur/` | le noyau en Rust : projets, versions, sauvegardes, imports, compilation du livre |
-| `src-tauri/` | la fenêtre et les commandes |
-| `interface/` | l'interface en TypeScript |
-| `essais/` | les essais dans la vraie fenêtre |
-| `paquet/` | la fabrication du `.deb` |
-| `outils/` | les contrôles et la mise en page du code |
-| `maquette/` | les scripts qui dessinent les écrans de référence |
+| `coeur/` | the core, in Rust: projects, versions, backups, imports, book compilation |
+| `src-tauri/` | the window and its commands |
+| `interface/` | the interface, in TypeScript |
+| `essais/` | tests run in the real window |
+| `paquet/` | how the `.deb` is built |
+| `outils/` | code checks and formatting |
+| `maquette/` | scripts that draw the reference screens and the icon |
+| `docs/icone/` | the icon as SVG and PNG, for the documentation and GitHub |
 
-Il faut Rust 1.89 ou plus récent, Node 22.6 ou plus récent, npm et les fichiers de développement de WebKitGTK 4.1 et de GTK 3 (`libwebkit2gtk-4.1-dev` et `libgtk-3-dev` sous Debian).
+You need Rust 1.89 or later, Node 22.6 or later, npm, and the development files for WebKitGTK 4.1 and GTK 3 (`libwebkit2gtk-4.1-dev` and `libgtk-3-dev` on Debian).
 
 ```bash
 npm ci
@@ -89,12 +96,12 @@ outils/verifier.sh
 paquet/construire.sh
 ```
 
-La première commande installe les dépendances de l'interface, la deuxième lance les contrôles rapides, la troisième fabrique le paquet dans `paquet/`. Si des outils sont installés dans `outils/sys`, les scripts les utilisent ; sinon, ils prennent ceux du système.
+The first command installs the interface dependencies, the second runs the quick checks, and the third builds the package in `paquet/`. The scripts use the tools found in `outils/sys` if there are any, and those of the system otherwise.
 
-Les règles du projet, les décisions prises et les mesures de vitesse sont dans [CLAUDE.md](CLAUDE.md).
+The project rules, past decisions and speed measurements are in [CLAUDE.md](CLAUDE.md) (in French).
 
-## Droits
+## Rights
 
-Aucune licence n'est accordée pour l'instant : tous droits réservés. Les bibliothèques libres utilisées gardent la leur ; la liste est installée avec le paquet, dans `/usr/share/doc/catulla`. Les polices du dossier `polices/` sont libres elles aussi, sous leur propre licence, rangée à côté d'elles : SIL Open Font License pour EB Garamond, Crimson Pro et Baskervville, GUST Font License pour TeX Gyre Pagella.
+No licence is granted for now: all rights reserved. The free libraries used keep their own; the list is installed with the package, in `/usr/share/doc/catulla`. The typefaces in `polices/` are free too, each under its own licence, stored next to them: SIL Open Font License for EB Garamond, Crimson Pro and Baskervville, GUST Font License for TeX Gyre Pagella.
 
-Catulla est un projet indépendant, sans lien avec Literature & Latte, l'éditeur de Scrivener.
+Catulla is an independent project, not affiliated with Literature & Latte, the publisher of Scrivener.

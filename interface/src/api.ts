@@ -101,7 +101,9 @@ export interface Projet {
     /** Le classeur vient de la copie de secours. */
     secours: boolean;
     manquants: string[];
-    lectureSeule: boolean
+    lectureSeule: boolean;
+    /** Raccourcis du projet qui mènent ailleurs sur l'ordinateur. */
+    liens: number
   }
 }
 export interface Inst { id: string; titre: string; date: number }

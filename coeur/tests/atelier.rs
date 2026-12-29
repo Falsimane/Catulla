@@ -370,6 +370,18 @@ fn partie(o: &[u8], n: &str) -> Option<String> {
         assert!(!mods.is_empty());
         let liees = p.docs.values().filter(|x| x.modele_enfants.is_some_and(|k| mods.contains(&k))).count();
         assert_eq!(liees, mods.len(), "chaque fiche a son dossier");
+        // Chaque dossier fourni de la Recherche a son icône, la même dans tous les modèles.
+        for n in &trouver(&mut a, r.recherche).unwrap().enfants {
+            let x = &p.docs[&n.id];
+            let voulue = match x.titre.as_str() {
+                "Personnages" => Some("personnage"),
+                "Lieux" => Some("lieu"),
+                "Idées" => Some("idee"),
+                "Documentation" => Some("loupe"),
+                _ => x.icone.as_deref()
+            };
+            assert_eq!(x.icone.as_deref(), voulue, "{}", x.titre);
+        }
         drop(p);
         let (p, rap) = Projet::ouvrir(&c, false, lieux(d.path())).unwrap();
         assert!(rap.recuperes.is_empty() && rap.manquants.is_empty() && !rap.migre);

@@ -8,7 +8,14 @@ use crate::{
     projet::{mettre_de_cote, Lieux, Projet, Rapport},
 };
 use serde_json::Value;
-use std::{collections::{HashMap, HashSet}, fs, io::Write, path::Path, time::{Duration, Instant}};
+use std::{
+    collections::{HashMap, HashSet},
+    fs,
+    io::Write,
+    os::unix::fs::OpenOptionsExt,
+    path::Path,
+    time::{Duration, Instant}
+};
 use uuid::Uuid;
 /// Dernier `projet.json` reconnu bon. Sans lui, un seul fichier abîmé ferait perdre tout le plan du livre.
 pub(crate) const SECOURS: &str = "projet.secours.json";
@@ -16,11 +23,15 @@ pub(crate) const SECOURS: &str = "projet.secours.json";
 const REPOS: Duration = Duration::from_secs(300);
 fn verrouiller(racine: &Path) -> Res<Option<fs::File>> {
     // flock : le noyau libère le verrou si le programme meurt, il ne peut donc pas rester orphelin.
+    let c = racine.join(".verrou");
+    // Un raccourci à cette place ferait écrire dans un autre fichier de l'ordinateur.
+    if fs::symlink_metadata(&c).is_ok_and(|m| m.is_symlink()) { fs::remove_file(&c)? }
     let mut f = fs::OpenOptions::new().create(true)
         .truncate(false)
         .read(true)
         .write(true)
-        .open(racine.join(".verrou"))?;
+        .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits() as i32)
+        .open(c)?;
     // Un processus en cours de lancement garde un instant une copie du verrou rendu : on insiste avant de conclure.
     let mut essais = 0;
     while rustix::fs::flock(&f, rustix::fs::FlockOperation::NonBlockingLockExclusive).is_err() {
@@ -34,11 +45,24 @@ fn verrouiller(racine: &Path) -> Res<Option<fs::File>> {
 /// Vrai si ces octets sont un manifeste utilisable : du format courant et complet, ou d'un autre format, que la suite jugera.
 fn bon(o: &[u8]) -> bool {
     let Ok(v) = serde_json::from_slice::<Value>(o) else { return false };
-    v.is_object() && if est_courant(migration::format_de(&v)) {
+    let Ok(f) = migration::format_de(&v) else { return false };
+    v.is_object() && racines_distinctes(&v) && if est_courant(f) {
         serde_json::from_value::<Manifeste>(v).is_ok()
     } else {
         v["format"].is_u64() || v["docs"].is_array()
     }
+}
+/// Manuscrit, recherche, modèles et corbeille sont quatre dossiers. Si deux n'en faisaient qu'un, vider la corbeille effacerait le manuscrit.
+/// Un projet du prototype n'a pas encore de racines.
+fn racines_distinctes(v: &Value) -> bool {
+    let r = &v["racines"];
+    if r.is_null() { return true }
+    // Comparées comme identifiants : le même s'écrit de plusieurs façons.
+    let l: HashSet<Uuid> = ["manuscrit", "recherche", "modeles", "corbeille"]
+        .iter()
+        .filter_map(|k| Uuid::parse_str(r[*k].as_str()?).ok())
+        .collect();
+    l.len() == 4
 }
 /// Remplace un `projet.json` absent ou abîmé par sa copie de secours, et rend celle-ci. Le fichier abîmé va dans `conflits/`.
 /// Sans copie utilisable, rien ne change : l'ouverture dira ce qui ne va pas.
@@ -108,10 +132,16 @@ impl Projet {
         };
         let secouru = manifeste_sain(racine, lecture_seule)?;
         r.secours = secouru.is_some();
+        // Avant la moindre conversion : un projet refusé ne doit pas avoir changé.
+        let v: Value = match &secouru {
+            Some(o) => serde_json::from_slice(o)?,
+            None => serde_json::from_slice(&fs::read(racine.join("projet.json"))?)?
+        };
+        if !racines_distinctes(&v) { return err("json_invalide", "racines") }
         if !lecture_seule { r.migre = migration::migrer(racine, &lieux.archives)? }
         let brut = match secouru { Some(o) if lecture_seule => o, _ => fs::read(racine.join("projet.json"))? };
         let v: Value = serde_json::from_slice(&brut)?;
-        match migration::format_de(&v) {
+        match migration::format_de(&v)? {
             f if est_courant(f) => {}
             f if f > ILLUSTRE => return err("format_trop_recent", f),
             f => return err("migration_requise", f),
@@ -144,6 +174,7 @@ impl Projet {
             None => (Index::memoire()?, true),
         };
         r.index_reconstruit = neuf;
+        r.liens = crate::sauvegarde::liens_dehors(racine).len();
         let mut p = Projet {
             racine: racine.into(),
             manifeste,
@@ -152,6 +183,8 @@ impl Projet {
             emp_man: empreinte(&brut),
             gardes: HashMap::new(),
             secouru: None,
+            ecarte: false,
+            vu_ailleurs: None,
             _verrou: verrou,
             index,
             lecture_seule,

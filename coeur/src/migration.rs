@@ -2,11 +2,21 @@
 use crate::{atomique, erreur::{err, Res}, modele::*, projet, sauvegarde};
 use serde_json::Value;
 use std::{fs, path::Path};
-pub fn format_de(m: &Value) -> u32 { m["format"].as_u64().unwrap_or(0) as u32 }
+/// Sans numéro, c'est un projet du prototype. Un numéro qui n'en est pas un ne se devine pas : le prendre pour un ancien format ferait convertir,
+/// donc réécrire, un projet que l'on ne sait pas lire.
+pub fn format_de(m: &Value) -> Res<u32> {
+    match &m["format"] {
+        Value::Null => Ok(0),
+        f => match f.as_u64() {
+            Some(n) => Ok(u32::try_from(n).unwrap_or(u32::MAX)),
+            None => err("json_invalide", format!("format {f}"))
+        }
+    }
+}
 /// Met le projet au format courant. Renvoie vrai si une migration a eu lieu.
 pub fn migrer(racine: &Path, archives: &Path) -> Res<bool> {
     let m: Value = serde_json::from_slice(&fs::read(racine.join("projet.json"))?)?;
-    let f = format_de(&m);
+    let f = format_de(&m)?;
     if f > ILLUSTRE { return err("format_trop_recent", f) }
     if est_courant(f) { return Ok(false) }
     sauvegarde::archiver(racine, &archives.join(format!("avant-migration-{}-v{f}.zip", maintenant())))?;
@@ -91,32 +101,36 @@ fn de_1_a_2(racine: &Path) -> Res<()> {
             }).collect();
         listes.push((cle, champ, l));
     }
+    if !m["reglages"].is_object() { m["reglages"] = serde_json::json!({}) }
     let mut chemins: Vec<_> = fs::read_dir(racine.join("documents"))?.flatten()
         .map(|e| e.path())
         .filter(|p| p.extension().is_some_and(|x| x == "json"))
         .collect();
     chemins.sort();
-    for p in chemins {
-        // Un fichier illisible reste tel quel : l'ouverture le mettra de côté.
-        let Ok(mut d) = serde_json::from_slice::<Value>(&fs::read(&p)?) else { continue }; let avant = d.clone();
+    // Un fichier illisible reste tel quel : l'ouverture le mettra de côté.
+    let lire = |p: &Path| -> Res<Option<Value>> { Ok(serde_json::from_slice(&fs::read(p)?).ok()) };
+    // Les identifiants donnés aux noms qui n'en ont pas s'écrivent avant le premier document : coupée ensuite, la conversion les retrouve.
+    // Sans cela, elle prendrait l'identifiant déjà posé dans un document pour un nom, et le montrerait.
+    for p in &chemins {
+        let Some(d) = lire(p)? else { continue };
         for (cle, champ, l) in &mut listes {
-            let Some(v) = d[*champ].as_str().map(str::to_string) else { continue };
-            if l.iter().any(|x| x["id"] == v.as_str()) { continue }
-            let id = match l.iter().find(|x| x["nom"] == v.as_str()) {
-                Some(x) => x["id"].clone(),
-                None => {
-                    let id = Value::from(format!("{}-{}", &cle[..2], uuid::Uuid::new_v4()));
-                    l.push(serde_json::json!({ "id": id, "nom": v }));
-                    id
-                }
-            };
-            d[*champ] = id;
+            let Some(v) = d[*champ].as_str() else { continue };
+            if l.iter().any(|x| x["id"] == v || x["nom"] == v) { continue }
+            l.push(serde_json::json!({ "id": format!("{}-{}", &cle[..2], uuid::Uuid::new_v4()), "nom": v }))
+        }
+    }
+    for (cle, _, l) in &listes { m["reglages"][*cle] = l.clone().into() }
+    atomique::ecrire(&c, &serde_json::to_vec_pretty(&m)?)?;
+    for p in chemins {
+        let Some(mut d) = lire(&p)? else { continue }; let avant = d.clone();
+        for (_, champ, l) in &listes {
+            let Some(v) = d[*champ].as_str() else { continue };
+            if l.iter().any(|x| x["id"] == v) { continue }
+            if let Some(x) = l.iter().find(|x| x["nom"] == v) { d[*champ] = x["id"].clone() }
         }
         if let Some(n) = d["objectif"].as_u64() { d["objectif"] = serde_json::json!({ "min": n }) }
         if d != avant { d["version"] = 2.into(); atomique::ecrire(&p, &serde_json::to_vec(&d)?)? }
     }
-    if !m["reglages"].is_object() { m["reglages"] = serde_json::json!({}) }
-    for (cle, _, l) in listes { m["reglages"][cle] = l.into() }
     if m["reglages"]["motsCles"].is_null() { m["reglages"]["motsCles"] = serde_json::json!([]) }
     m["format"] = 2.into(); atomique::ecrire(&c, &serde_json::to_vec_pretty(&m)?)
 }

@@ -372,7 +372,7 @@
       'PRJ-19 un autre dossier est refusé clairement',
       $('#avis')?.textContent
     );
-    vrai(S.P.chemin === cible + '.catulla' && !await invoke('existe', {
+    vrai(S.P.chemin === cible + '.catulla' && !await invoke('essai_present', {
       chemin: `${window.__dossier}/Rien.catulla`
     }), 'PRJ-19 le projet ouvert reste, rien n’est créé');
     await invoke('essai_dialogue', { reponse: source, suite: [cible] });

@@ -55,7 +55,7 @@ Rien de tout cela n'est utile à l'histoire.
 
 === personnages dossier 1 Personnages
 modele: personnage
-icone: groupe
+icone: personnage
 
 === alma texte 2 Alma Rivière
 icone: personnage
@@ -67,7 +67,7 @@ Trente ans, accordeuse de pianos. Entend ce qui sonne faux.
 
 === lieux dossier 1 Lieux
 modele: lieu
-icone: carte
+icone: lieu
 
 === modeles racine 0 Modèles
 

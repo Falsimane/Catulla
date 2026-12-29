@@ -237,10 +237,13 @@ export const recevoir = <T extends { effet: Effet }>(f: () => Promise<T>): Promi
   return r;
 });
 /** Reprend ce qu'un autre programme a changé sur le disque. Le noyau garde d'abord en version ce qu'il remplace ; un texte qui n'a pas pu
- * s'enregistrer n'est pas remplacé du tout. */
+ * s'enregistrer n'est pas remplacé du tout. Rend ce qu'il est advenu du classeur, s'il a changé lui aussi. */
 export const relireExternes = () => seul(async () => {
-  const l = await enFile(() => invoke<Fiche[]>('relire_externes', { garde: t('avant_externe') }));
-  if (!l.length) return;
+  const { fiches: l, classeur } = await enFile(() => invoke<{ fiches: Fiche[]; classeur: 'attend' | 'ecarte' | null }>(
+    'relire_externes',
+    { garde: t('avant_externe') }
+  ));
+  if (!l.length) return classeur;
   for (const f of l) { fiches.set(f.id, Object.assign(f, champs.get(f.id))); S.avecInst.add(f.id); }
   for (const d of await invoke<Complet[]>('lire_plusieurs', { ids: l.map(f => f.id) })) {
     imposer(d.id, d.contenu);
@@ -248,6 +251,7 @@ export const relireExternes = () => seul(async () => {
   }
   dire('inst');
   avis(t('recharge', { n: l.length }), 9000);
+  return classeur;
 });
 export const operer = (f: () => Operation | null | Promise<Operation | null>): Promise<Effet | null> =>
   seul(async () => {

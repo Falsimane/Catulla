@@ -173,7 +173,10 @@ interface EtatOrtho { deco: DecorationSet; sales: number[] | null }
 export const muettes = new Plugin({ props: { handleKeyPress: (_, e) => e.charCode < 32 || e.charCode === 127 } });
 export const cleOrtho = new PluginKey<EtatOrtho>('ortho');
 export const MOT = /[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/gu;
-const connus = new Map<string, boolean>(); export const oublierMots = () => connus.clear();
+const connus = new Map<string, boolean>();
+let dictionnaire = 0;
+/** À chaque projet ouvert : son dictionnaire n'est pas celui du précédent. Une réponse demandée avant ne compte plus. */
+export const oublierMots = () => { dictionnaire++; connus.clear(); };
 /** Contrôle hors de la frappe, par lots de paragraphes ; les mots déjà vus restent en mémoire. */
 export function correcteur(verifier: (m: string[]) => Promise<string[]>, actif: () => boolean, signaler: () => void) {
   let vue: EditorView | null = null, attente = 0;
@@ -198,7 +201,8 @@ export function correcteur(verifier: (m: string[]) => Promise<string[]>, actif: 
       }
     }
     if (neufs.size) {
-      const a = [...neufs], f = new Set(await verifier(a));
+      const ici = dictionnaire, a = [...neufs], f = new Set(await verifier(a));
+      if (ici !== dictionnaire) return plan(30);
       for (const m of a) connus.set(m, !f.has(m));
     }
     if (!vue || vue.state.doc !== st.doc) return plan(150);
@@ -251,7 +255,7 @@ export function correcteur(verifier: (m: string[]) => Promise<string[]>, actif: 
     }
   });
 }
-export const recontroler = (v: EditorView) => { connus.clear(); v.dispatch(v.state.tr.setMeta(cleOrtho, 'tout')); };
+export const recontroler = (v: EditorView) => { oublierMots(); v.dispatch(v.state.tr.setMeta(cleOrtho, 'tout')); };
 
 const cleInv = new PluginKey<DecorationSet>('invisibles');
 const signes: Record<string, string> = { '\u00a0': '°', '\u202f': '⌄', '\t': '→', ' ': '·' };

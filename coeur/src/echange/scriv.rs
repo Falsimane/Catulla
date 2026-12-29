@@ -65,7 +65,18 @@ fn elements<'a>(e: &'a El, n: &str) -> Vec<&'a El> { let mut v = vec![]; e.cherc
 /// Le dossier `.scriv` choisi, ou celui du fichier `.scrivx`.
 fn racine_de(c: &Path) -> Res<(PathBuf, PathBuf)> {
     let d = if c.is_file() { c.parent().unwrap_or(c).to_path_buf() } else { c.to_path_buf() };
-    match fichiers(&d).into_iter().find(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("scrivx"))) {
+    let est = |p: &Path| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("scrivx"));
+    // Le fichier désigné est le bon, même s'il a des voisins.
+    if c.is_file() && est(c) { return Ok((d, c.to_path_buf())) }
+    let mut l: Vec<PathBuf> = fichiers(&d).into_iter().filter(|p| est(p)).collect();
+    // Un double laissé par une synchronisation : celui qui porte le nom du dossier, sinon on ne choisit pas au hasard.
+    if l.len() > 1 {
+        let Some(i) = l.iter().position(|p| p.file_stem() == d.file_stem()) else {
+            return err("scriv_plusieurs", l.len())
+        };
+        l.swap(0, i)
+    }
+    match l.into_iter().next() {
         Some(x) => Ok((d, x)),
         None if dans(&d, "binder.scrivproj").is_some() => err("scriv_ancien", d.display()),
         None => err("pas_un_scriv", d.display())
@@ -434,6 +445,8 @@ impl Reprise {
                 );
                 let Some(f) = dans(&s, &nom).or_else(|| {
                     let c: String = q.chars().filter(char::is_ascii_digit).take(14).collect();
+                    // Sans une date entière, le premier fichier venu conviendrait.
+                    if c.len() < 14 { return None }
                     fichiers(&s).into_iter().find(|p| p.extension().is_some_and(|x| x == "rtf") && p.file_stem().is_some_and(|n| n.to_string_lossy()
                             .chars()
                             .filter(char::is_ascii_digit)
@@ -458,6 +471,7 @@ impl Reprise {
             }
         }
         let avant = self.b.journal.len();
+        let (mut images, mut commentaires) = (0, 0);
         for (f, titre, q) in l {
             let c = f.with_extension("comments");
             let Some(r) = self.texte(
@@ -467,15 +481,23 @@ impl Reprise {
                 ou,
                 q
             ) else { continue };
+            images += r.images.len();
+            commentaires += r.orphelines.len();
             let mut x = d.clone();
             x.contenu = r.blocs;
             x.modifie = q;
             self.insts.push((d.id, Instantane { id: Uuid::new_v4(), titre, date: q, document: x }));
             self.b.instantanes += 1
         }
-        // Le journal porte sur le texte ; d'un instantané, seul un texte illisible y figure.
+        // Le journal porte sur le texte ; d'un instantané, seul y figure ce qui n'est pas repris du tout.
         let v = self.b.journal.split_off(avant);
+        images += v.iter().filter(|p| p.code == "images_refusees").map(|p| p.n).sum::<usize>();
+        commentaires += v.iter().filter(|p| ["commentaires_perdus", "commentaires_illisibles"].contains(&p.code))
+            .map(|p| p.n)
+            .sum::<usize>();
         self.b.journal.extend(v.into_iter().filter(|p| p.code == "texte_illisible"));
+        if images > 0 { self.perte(ou, "images_version", images, "") }
+        if commentaires > 0 { self.perte(ou, "commentaires_version", commentaires, "") }
     }
 }
 fn compter_notes(b: &[Value]) -> usize {
@@ -531,6 +553,8 @@ fn definitions(x: &El, section: &str, n: &str) -> Vec<(String, String, Option<St
 /// Lit le projet et écrit le nouveau à côté, sous un nom provisoire ; il ne prend le sien qu'une fois complet.
 pub fn importer(source: &Path, cible: &Path, dossier_images: &str) -> Res<Bilan> {
     let (dossier, fx) = racine_de(source)?; if cible.exists() { return err("existe_deja", cible.display()) }
+    // Le projet d'origine n'est que lu : rien ne se crée dedans.
+    if crate::sauvegarde::dans(&dossier, cible) { return err("dans_le_projet", cible.display()) }
     let x = xml(&decoder(&fs::read(&fx)?).0).map_err(|e| Erreur { code: "scriv_invalide", ..e })?;
     let Some(x) = x.un("ScrivenerProject") else { return err("scriv_invalide", fx.display()) };
     let Some(classeur) = x.un("Binder") else { return err("scriv_invalide", "Binder") };

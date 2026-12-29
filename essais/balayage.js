@@ -343,5 +343,52 @@
     );
     await lacher();
   });
+  await partie('premier clic', async () => {
+    // Le clavier est ailleurs, là où un vrai clic l'a laissé : le premier clic dans le texte ne doit pas faire bouger la page.
+    const cliquer = async (x, y) => {
+      await pointeur('va', x, y, false);
+      await pointeur('appui', x, y);
+      await pointeur('lache', x, y, true);
+    }, classeur = async n => {
+      K.reveler(doc(n));
+      await dors(60);
+      const b = $(`#arbre [data-id="${doc(n)}"]`).getBoundingClientRect();
+      await cliquer(b.left + 60, b.top + b.height / 2);
+      await attendre(() => K.actif().ed.ids.join() === doc(n));
+      await dors(350);
+      e = K.actif().ed;
+      caser();
+    }, essayer = async (nom, haut, x = mx, y = my, sauf) => {
+      if (haut !== null) { z.scrollTop = haut; await dors(120); }
+      const y0 = defile(), vise = e.vue.posAtCoords({ left: Math.max(x, r.left + 200), top: y })?.pos;
+      vrai(!e.vue.hasFocus(), `EDT-31 ${nom} : le clavier était ailleurs`);
+      await cliquer(x, y);
+      await dors(250);
+      vrai(Math.abs(defile() - y0) < 2 && e.vue.hasFocus(), `EDT-31 ${nom} : la page ne bouge pas`, [y0, defile()]);
+      if (!sauf)
+        vrai(Math.abs(sel().head - vise) < 3, `EDT-31 ${nom} : le curseur est au mot visé`, [vise, sel().head]);
+    };
+    await classeur('Long');
+    await essayer('texte choisi dans le classeur', null);
+    await classeur('Un');
+    await classeur('Long');
+    await essayer('molette puis clic', 2500);
+    e.vue.dispatch(
+      e.vue.state.tr.setSelection(sel().constructor.near(e.vue.state.doc.resolve(e.vue.state.doc.content.size - 2)))
+    );
+    z.scrollTop = 1200;
+    await classeur('Un');
+    await classeur('Long');
+    await essayer('curseur laissé à la fin', null);
+    await classeur('Long');
+    await essayer('marge', 1800, r.left + 12, my, true);
+    const q = $('#classeur .q input').getBoundingClientRect();
+    await cliquer(q.left + 40, q.top + q.height / 2);
+    await essayer('depuis la recherche', 900);
+    await classeur('Long');
+    K.actif().focus();
+    await dors(200);
+    vrai(e.vue.hasFocus() && defile() === 900, 'EDT-31 le clavier rendu au texte : la page ne bouge pas', defile());
+  });
   await fin();
 })();
