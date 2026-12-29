@@ -84,7 +84,12 @@ fn d(t: &str, enfants: Vec<Branche>) -> Branche {
 fn x(t: &str, synopsis: &'static str) -> Branche {
     Branche { titre: t.into(), genre: Genre::Texte, synopsis, enfants: vec![] }
 }
-struct Plan { manuscrit: Vec<Branche>, recherche: Vec<&'static str>, fiches: Vec<FicheFournie>, reglages: Value }
+struct Plan {
+    manuscrit: Vec<Branche>,
+    recherche: Vec<(&'static str, &'static str)>,
+    fiches: Vec<FicheFournie>,
+    reglages: Value
+}
 const FOURNIS: [&str; 4] = ["roman", "nouvelles", "essai", EXEMPLE];
 /// Le projet qui apprend à se servir de Catulla : `exemple.rs`.
 const EXEMPLE: &str = "exemple";
@@ -110,12 +115,14 @@ fn plan(cle: &str) -> Option<Plan> {
             ]),
             d("Deuxième partie", vec![d("Troisième chapitre", vec![x("Scène", "")])]),
             d("Troisième partie", vec![d("Dernier chapitre", vec![x("Dénouement", "")])])],
-            recherche: vec!["Documentation"], fiches: fiches(), reglages: json!({ "collections": [a_revoir] }) },
+            recherche: vec![("Documentation", "loupe")],
+            fiches: fiches(),
+            reglages: json!({ "collections": [a_revoir] }) },
         "nouvelles" => Plan { manuscrit: vec![
             x("Première nouvelle", ""),
             x("Deuxième nouvelle", ""),
             x("Troisième nouvelle", "")
-        ], recherche: vec!["Idées", "Documentation"], fiches: fiches(),
+        ], recherche: vec![("Idées", "idee"), ("Documentation", "loupe")], fiches: fiches(),
             reglages: json!({
                 "structure": {
                     "dossiers": ["chapitre", "chapitre", "scene"],
@@ -130,7 +137,7 @@ fn plan(cle: &str) -> Option<Plan> {
             x("Conclusion", ""),
             x("Bibliographie", "")
         ],
-            recherche: vec!["Notes"],
+            recherche: vec![("Notes", "plume")],
             fiches: vec![lecture()],
             reglages: json!({
                 "structure": {
@@ -179,13 +186,20 @@ fn creer_fourni(cible: &Path, titre: &str, cle: &str, lieux: Lieux) -> Res<Proje
         nouveaux.push(Nouveau {
             id: dossier,
             copie_de: None,
-            champs: champs(json!({ "genre": "dossier", "titre": f.dossier, "modeleEnfants": id }))
+            champs: champs(json!({ "genre": "dossier", "titre": f.dossier, "icone": f.icone, "modeleEnfants": id }))
         });
         trouver(&mut a, r.modeles).unwrap().enfants.push(Noeud::feuille(id));
         trouver(&mut a, r.recherche).unwrap().enfants.push(Noeud::feuille(dossier));
     }
-    let l = va(pl.recherche.into_iter().map(|t| d(t, vec![])).collect(), &mut nouveaux);
-    trouver(&mut a, r.recherche).unwrap().enfants.extend(l);
+    for (titre, icone) in pl.recherche {
+        let id = Uuid::new_v4();
+        nouveaux.push(Nouveau {
+            id,
+            copie_de: None,
+            champs: champs(json!({ "genre": "dossier", "titre": titre, "icone": icone }))
+        });
+        trouver(&mut a, r.recherche).unwrap().enfants.push(Noeud::feuille(id));
+    }
     p.operer(Operation { nom: "creer".into(), arbre: Some(a), nouveaux, ..Default::default() })?;
     p.regler(champs(pl.reglages))?;
     p.oublier_operations();
@@ -267,7 +281,7 @@ pub fn enregistrer(
     fs::create_dir_all(dossier)?;
     let tmp = PathBuf::from(format!("{}{}", cible.display(), atomique::SUFFIXE));
     let r = (|| -> Res<()> {
-        let mut z = zip::ZipWriter::new(fs::File::create(&tmp)?);
+        let mut z = zip::ZipWriter::new(atomique::neuf(&tmp)?);
         let o = zip::write::SimpleFileOptions::default();
         let mut mettre = |n: String,
         c: &[u8]| -> Res<()> { z.start_file(n, o)?; z.write_all(c)?; Ok(()) };
@@ -345,7 +359,7 @@ pub fn apercu(dossier: &Path, id: &str, fourni: bool) -> Res<Vec<(usize, String)
         let mut v = vec![(0, "Manuscrit".into())];
         va(&p.manuscrit, 1, &mut v);
         v.push((0, "Recherche".into()));
-        v.extend(p.fiches.iter().map(|f| f.dossier).chain(p.recherche.iter().copied()).map(|t| (1, t.to_string())));
+        v.extend(p.fiches.iter().map(|f| f.dossier).chain(p.recherche.iter().map(|x| x.0)).map(|t| (1, t.to_string())));
         v.push((0, "Modèles".into()));
         v.extend(p.fiches.iter().map(|f| (1, f.titre.to_string())));
         return Ok(v)

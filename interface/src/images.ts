@@ -50,7 +50,7 @@ const enOctets = (c: HTMLCanvasElement, type: string) => new Promise<Blob>((ok, 
 }), type, .9));
 const transparente = (c: HTMLCanvasElement) => {
   const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
-  for (let i = 3; i < d.length; i += 4 * 97) if (d[i] < 250) return true;
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 250) return true;
   return false;
 };
 /** Redessine une image. En PNG si elle a des transparences, ou si c'est un dessin au trait, que le JPEG salirait sans gagner de place. */

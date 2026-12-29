@@ -20,7 +20,9 @@ pub struct Rapport {
     pub recuperes: Vec<Uuid>,
     pub illisibles: Vec<Uuid>,
     pub manquants: Vec<Uuid>,
-    pub lecture_seule: bool
+    pub lecture_seule: bool,
+    /// Raccourcis du projet qui mènent ailleurs sur l'ordinateur : les sauvegardes ne les suivent pas.
+    pub liens: usize
 }
 /// Dossiers de l'application : index et archives vivent hors du projet.
 #[derive(Clone)]
@@ -38,6 +40,10 @@ pub struct Projet {
     pub(crate) gardes: HashMap<Uuid, (i64, Option<Uuid>)>,
     /// Dernière copie de secours du manifeste.
     pub(crate) secouru: Option<Instant>,
+    /// Un classeur venu d'ailleurs vient d'être mis de côté, et l'interface ne le sait pas encore.
+    pub(crate) ecarte: bool,
+    /// Dernier classeur venu d'ailleurs dont on a parlé.
+    pub(crate) vu_ailleurs: Option<i64>,
     pub(crate) _verrou: Option<fs::File>,
     pub(crate) index: Index,
     pub lecture_seule: bool,
@@ -131,7 +137,10 @@ impl Projet {
         match fs::read(&c) {
             Ok(o) if empreinte(&o) != self.emp_man => {
                 let e = (empreinte(&o), None);
-                if self.gardes.get(&Uuid::nil()) != Some(&e) { mettre_de_cote(&self.racine, &c, "externe")?; }
+                if self.gardes.get(&Uuid::nil()) != Some(&e) {
+                    mettre_de_cote(&self.racine, &c, "externe")?;
+                    self.ecarte = true
+                }
                 self.gardes.insert(Uuid::nil(), e);
             }
             Err(x) if x.kind() != NotFound => ecarter(&self.racine, &c)?,
@@ -169,6 +178,11 @@ impl Projet {
             self.manifeste.arbre = avant;
             return err("hors_corbeille", i)
         }
+        // Dernier garde-fou : quoi que dise le classeur, une racine et ce qu'elle porte ne s'effacent jamais.
+        if let Some(i) = ids.iter().find(|i| self.est_racine(**i)) {
+            self.manifeste.arbre = avant;
+            return err("hors_corbeille", i)
+        }
         if ids.is_empty() { return Ok(ids) }
         if let Err(e) = self.ecrire_manifeste() { self.manifeste.arbre = avant; return Err(e) }
         self.faits.clear();
@@ -193,7 +207,8 @@ impl Projet {
     /// Relit ce qui a changé hors de l'application. Renvoie les documents rechargés. Ce qu'ils contenaient ici est d'abord gardé en version :
     /// un fichier venu d'ailleurs peut être plus ancien. Si la version ne peut pas s'écrire, le document reste comme il est.
     pub fn relire_externes(&mut self, titre_garde: &str) -> Res<Vec<Uuid>> {
-        let mut v = vec![]; let ids: Vec<Uuid> = self.docs.keys().copied().collect();
+        let (mut v, mut illustre) = (vec![], false);
+        let ids: Vec<Uuid> = self.docs.keys().copied().collect();
         for id in ids {
             let Ok(o) = fs::read(chemin_doc(&self.racine, id)) else { continue }; let e = empreinte(&o);
             if self.emp.get(&id) != Some(&e) {
@@ -204,8 +219,7 @@ impl Projet {
                             && !difference(ici, &d)?.is_empty()
                             && self.deposer(id, titre_garde, ici.clone()).is_err() { continue }
                         let _ = self.index.mettre(&d, e);
-                        // S'écrira avec le prochain changement du classeur.
-                        if d.illustre() { self.manifeste.format = ILLUSTRE }
+                        illustre |= d.illustre();
                         self.emp.insert(id, e);
                         self.docs.insert(id, d);
                         v.push(id)
@@ -213,7 +227,38 @@ impl Projet {
                 }
             }
         }
+        // Écrit tout de suite, pour qu'une version plus ancienne refuse ce projet au lieu d'en retirer l'image. Sauf si le classeur a lui aussi changé
+        // ailleurs : rien ne presse assez pour remplacer l'autre. Un échec se rattrape à la prochaine écriture, ou à l'ouverture.
+        if illustre && self.manifeste.format < ILLUSTRE && !self.lecture_seule && !self.classeur_change() {
+            let f = std::mem::replace(&mut self.manifeste.format, ILLUSTRE);
+            if self.ecrire_manifeste().is_err() { self.manifeste.format = f }
+        }
         Ok(v)
+    }
+    /// Le classeur du disque n'est plus celui que l'on a lu ou écrit ici : un autre programme, ou un autre ordinateur, l'a changé.
+    fn classeur_change(&self) -> bool {
+        fs::read(self.racine.join("projet.json")).is_ok_and(|o| empreinte(&o) != self.emp_man)
+    }
+    /// Ce qu'il faut dire à l'utilisateur d'un classeur changé ailleurs, une fois pour chaque changement : `attend` tant que le sien n'a rien remplacé,
+    /// `ecarte` quand l'autre vient d'aller dans `conflits/`.
+    pub fn classeur_externe(&mut self) -> Option<&'static str> {
+        if std::mem::take(&mut self.ecarte) { return Some("ecarte") }
+        let o = fs::read(self.racine.join("projet.json")).ok()?;
+        let e = empreinte(&o);
+        if e == self.emp_man
+            || self.vu_ailleurs == Some(e)
+            || serde_json::from_slice::<Manifeste>(&o).is_err() { return None }
+        self.vu_ailleurs = Some(e);
+        Some("attend")
+    }
+    /// Avant de prendre le classeur du disque : celui que l'on avait ici va dans `conflits/`.
+    pub fn garder_classeur(&self) -> Res<()> {
+        self.modifiable()?;
+        let d = self.racine.join("conflits"); fs::create_dir_all(&d)?;
+        atomique::ecrire(
+            &d.join(format!("{}-remplace-projet.json", maintenant())),
+            &serde_json::to_vec_pretty(&self.manifeste)?
+        )
     }
     /// Un projet neuf n'a rien à annuler.
     pub fn oublier_operations(&mut self) { self.faits.clear(); self.defaits.clear() }

@@ -290,7 +290,7 @@ Dans [La buée](buee), les phrases en couleur ont été ajoutées pendant le deu
 synopsis: Chercher un mot, suivre un fil, garder une liste.
 
 **Rechercher ou agir…** trouve tout : un document, un mot du texte, une commande. C'est le raccourci à retenir.
-Au-dessus du classeur, deux collections. « À revoir » se remplit seule : elle réunit les scènes dont le statut est « À revoir ». « Le fil d'Hélène » est une liste faite à la main, les scènes où sa lampe s'allume. Une collection ne déplace rien.
+Au-dessus du classeur, le bouton « Classeur » montre d'un clic les textes d'une étiquette ou d'un statut : ceux que porte au moins un texte y sont, avec « À revoir » quand il en reste. Il montre aussi les collections. « Le fil d'Hélène » est une liste faite à la main, les scènes où sa lampe s'allume. Une collection ne déplace rien.
 ## À regarder
 Cherchez « buée » dans tout le projet : le mot n'est nulle part avant la nuit, c'est voulu.
 **Remplacer dans tout le projet…** change un nom partout, après vous avoir montré chaque passage.
@@ -316,7 +316,7 @@ Quand vous aurez fait le tour, fermez ce projet et créez le vôtre : **Nouveau 
 
 === personnages dossier 1 Personnages
 modele: personnage
-icone: groupe
+icone: personnage
 synopsis: Ceux qu'on voit, et celle qu'on ne voit pas.
 
 === jeanne texte 2 Jeanne Morvan
@@ -389,7 +389,7 @@ Secrétaire de mairie. Tient le registre des clés et, sans registre, celui des 
 
 === lieux dossier 1 Lieux
 modele: lieu
-icone: carte
+icone: lieu
 synopsis: Deux maisons face à face, et la mer entre elles.
 
 === phare texte 2 Le phare

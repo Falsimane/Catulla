@@ -602,6 +602,21 @@
       if ($('.docu.ici', dlg())?.dataset.id !== x) perdus.push(k);
     }
     egal(perdus, [], 'un clic pendant un rendu n’est jamais perdu');
+    // Un dessin manqué ne reste pas à l'écran : la page se redessine quand on y revient.
+    remplir(champ('corps'), '14', 'change');
+    await calme();
+    $(`.docu[data-id="${a}"] button`, dlg()).click();
+    const bon = await stable(), P2 = CanvasRenderingContext2D.prototype, vrais = P2.save;
+    remplir(champ('corps'), '11', 'change');
+    await stable();
+    let manques = 0;
+    P2.save = () => { manques++; throw new Error('dessin refusé'); };
+    try { remplir(champ('corps'), '14', 'change'); await stable(); } finally { P2.save = vrais; }
+    vrai(manques > 1 && empreinte() !== bon, 'dessin manqué provoqué', manques);
+    $(`.docu[data-id="${d}"] button`, dlg()).click();
+    await stable();
+    $(`.docu[data-id="${a}"] button`, dlg()).click();
+    egal(await stable(), bon, 'dessin manqué : la page se redessine quand on y revient');
     await fermer();
   });
   await part('ecran', 'page, bandes', async () => {

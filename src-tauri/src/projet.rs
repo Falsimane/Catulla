@@ -103,7 +103,7 @@ pub fn installer(a: &App, p: Projet, r: Rapport) -> Value {
             .ok()
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .map(|d| d.as_millis() as u64);
-        d("projet.json").map(|a| a.max(d("documents").unwrap_or(0)))
+        d("projet.json").or_else(|| d("projet.secours.json")).map(|a| a.max(d("documents").unwrap_or(0)))
     }).collect()
 }
 #[tauri::command(async)] pub fn creer_projet(a: S, chemin: PathBuf, titre: String) -> Res<Value> {
@@ -182,9 +182,13 @@ fn ailleurs(archives: &Path, vers: Option<PathBuf>, titre: &str, id: Uuid, garde
 #[tauri::command(async)] pub fn regler(a: S, reglages: Map<String, Value>) -> Res<Value> {
     a.avec(|p| { p.regler(reglages)?; Ok(serde_json::to_value(&p.manifeste)?) })
 }
-#[tauri::command(async)] pub fn relire_externes(a: S, garde: String) -> Res<Vec<Value>> {
-    a.avec(|p| { let v = p.relire_externes(&garde)?; Ok(v.iter().map(|i| fiche(&p.docs[i])).collect()) })
+#[tauri::command(async)] pub fn relire_externes(a: S, garde: String) -> Res<Value> {
+    a.avec(|p| {
+        let v = p.relire_externes(&garde)?; let fiches: Vec<Value> = v.iter().map(|i| fiche(&p.docs[i])).collect();
+        Ok(serde_json::json!({ "fiches": fiches, "classeur": p.classeur_externe() }))
+    })
 }
+#[tauri::command(async)] pub fn garder_classeur(a: S) -> Res<()> { a.avec(|p| p.garder_classeur()) }
 /// Copie des documents dans un autre projet, qui s'ouvre et se referme aussitôt. `neuf` : le titre d'un projet à créer.
 #[tauri::command(async)] pub fn envoyer_vers_projet(
     a: S,

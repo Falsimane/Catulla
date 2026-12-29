@@ -44,7 +44,10 @@ export class Balayage {
   /** Appui dans le texte, avant que ProseMirror ne le voie. */
   debuter(e: MouseEvent) {
     this.finir();
-    if (e.button !== 0 || !this.vue().editable) return;
+    const v = this.vue();
+    // Un clic droit donnerait le clavier au texte par WebKit seul, sans passer par `sansSauter`.
+    if (v.editable && !v.hasFocus()) v.focus();
+    if (e.button !== 0 || !v.editable) return;
     this.tenu = true;
     this.parti = false;
     this.appui = e;
@@ -65,6 +68,15 @@ export class Balayage {
     if (e.button !== 0 || e.clientX > this.zone.getBoundingClientRect().right - ASCENSEUR) return;
     this.defilante = this.quiDefile();
     this.envoyer('mousedown', v.dom, borner(e.clientX, e.clientY, this.cadre()), e);
+  }
+  /** Le texte prend le clavier sans bouger. WebKit y pose d'abord un curseur à lui et défile jusqu'à lui, même avec `preventScroll` : après
+   * un choix dans le classeur, le premier clic jetait la page tout en bas. */
+  sansSauter(dom: HTMLElement) {
+    dom.focus = o => {
+      const l = [this.zone, this.quiDefile()].map(e => [e, e.scrollTop] as const);
+      HTMLElement.prototype.focus.call(dom, o);
+      for (const [e, y] of l) if (e.scrollTop !== y) e.scrollTop = y;
+    };
   }
   private fenetre() { return this.zone.ownerDocument.defaultView ?? window; }
   /** Les notes de l'inspecteur n'ont pas leur propre défilement : c'est le panneau qui défile. */

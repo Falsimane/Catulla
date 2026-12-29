@@ -44,7 +44,7 @@
     await fort();
     await K.sauvegarderEnMarche(true);
     vrai(/pas là/.test(avis()), 'PRJ-14 clé débranchée : c’est dit', avis());
-    vrai(!await invoke('existe', { chemin: `${D}/Clé absente` }), 'PRJ-14 rien n’est créé à sa place');
+    vrai(!await invoke('essai_present', { chemin: `${D}/Clé absente` }), 'PRJ-14 rien n’est créé à sa place');
     K.lancer('preferences');
     await boite();
     $('dialog [data-page=fichiers]').click();

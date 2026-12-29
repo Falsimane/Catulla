@@ -41,7 +41,7 @@ export const cote = h('div', { id: 'cote', hidden: true });
 const onglets = h('div', { class: 'onglets', role: 'tablist' }),
   corps = h('div', { class: 'corps' }), zoneNotes = h('div', { class: 'zone znotes cadre' });
 /** Portrait d'une fiche, image d'une scène : proposé pour une fiche, montré dès qu'il existe. */
-const cadreImage = h('div', { class: 'cadreimage' }),
+const cadreImage = h('div', { class: 'cadreportrait' }),
   bImage = h('button', { type: 'button', class: 'bord', 'data-c': 'image', onclick: () => void choisirImage([doc]) }),
   bSansImage = h('button', {
     type: 'button',

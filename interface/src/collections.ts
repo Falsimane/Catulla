@@ -14,6 +14,7 @@ import { reglerProjet } from './inspecteur.ts';
 import { typeResolu } from './compilation.ts';
 import { TEINTES } from './dialogues.ts';
 import { menuDocs } from './classeur.ts';
+import { dansModeles } from './modeles.ts';
 import { t } from './textes.ts';
 export interface HoteColl {
   ouvrir(ids: string[]): Promise<unknown>;
@@ -23,9 +24,36 @@ export interface HoteColl {
   chercher(r: Recherche, id: string): void;
   accorder(): void
 }
+/** Une collection que personne n'a créée : les textes d'une étiquette ou d'un statut. */
+type Montree = Collection & { liste?: 'etiquettes' | 'statuts' };
 let H: HoteColl, montree = ''; export const brancherCollections = (x: HoteColl) => { H = x; };
 export const collections = (): Collection[] => S.P?.manifeste.reglages.collections ?? [],
-  montrees = () => collections().find(c => c.id === montree);
+  montrees = () => toutes().find(c => c.id === montree);
+/** Chaque étiquette et chaque statut du projet, y compris ceux que l'utilisateur a créés. */
+const parValeur = (): Montree[] => ([['etiquettes', 'etiquette'], ['statuts', 'statut']] as const).flatMap(([l, c]) =>
+  liste(l).map(v => ({
+    id: `${c}:${v.id}`,
+    nom: v.nom,
+    couleur: v.couleur ?? '',
+    ids: [],
+    liste: l,
+    recherche: { q: '', portees: [], manuscrit: false, accents: false, filtres: [{ c, v: [v.id] }] }
+  })));
+const toutes = (): Montree[] => [...parValeur(), ...collections()];
+/** Recherches, étiquettes et statuts qui trouvent au moins un document : les autres ne se proposent pas. */
+let garnies = new Set<string>();
+/** Une recherche enregistrée qui ne fait que redire une étiquette ou un statut, sous le même nom : inutile de la proposer deux fois. */
+const redite = (c: Collection, l: Montree[]) => {
+  const r = c.recherche;
+  return !!r && !r.q.trim() && r.filtres.length === 1 && r.filtres[0].v.length === 1
+    && l.some(v => v.nom === c.nom && v.id === `${r.filtres[0].c}:${r.filtres[0].v[0]}`);
+};
+/** Celles que le classeur propose : les étiquettes et les statuts portés par un texte, les listes faites à la main, les recherches qui
+ * trouvent quelque chose, et celle que l'on regarde. */
+export const proposees = (): Montree[] => {
+  const vue = (c: Montree) => garnies.has(c.id) || c.id === montree, l = parValeur().filter(vue);
+  return [...l, ...collections().filter(c => c.id === montree || ((!c.recherche || vue(c)) && !redite(c, l)))];
+};
 const ecrire = (l: Collection[]) => reglerProjet({ collections: l }),
   changer = (id: string, c: Partial<Collection>) => ecrire(collections().map(x => x.id === id ? { ...x, ...c } : x));
 
@@ -129,7 +157,7 @@ const membres = (c: Collection) => c.recherche ? vus : c.ids.filter(i => fiches.
 export const idsMontres = () => { const c = montrees(); return c ? membres(c) : []; };
 export function montrerCollection(id: string) {
   if (montree === id && !id) return;
-  montree = collections().some(c => c.id === id) ? id : '';
+  montree = toutes().some(c => c.id === id) ? id : '';
   vus = [];
   ancre = '';
   H.accorder();
@@ -137,9 +165,9 @@ export function montrerCollection(id: string) {
   void suivre(0);
 }
 /** Documents d'une collection, même si elle n'est pas montrée. */
-export const documentsDe = async (c: Collection) => (c.recherche
+export const documentsDe = async (c: Montree) => (c.recherche
   ? (await executer(c.recherche, true)).map(x => x.id)
-  : c.ids).filter(i => fiches.has(i) && !dansCorbeille(i));
+  : c.ids).filter(i => fiches.has(i) && !dansCorbeille(i) && !(c.liste && dansModeles(i)));
 /** Une recherche enregistrée se refait quand une fiche change ou qu'un texte vient d'être écrit. */
 let attente = 0;
 function suivre(ms = 200): Promise<void> {
@@ -157,8 +185,26 @@ function suivre(ms = 200): Promise<void> {
     }, ms);
   });
 }
-quand('arbre', () => { if (S.P) { dessiner(); void suivre(); } });
-quand('pied', () => { if (montrees()?.recherche?.q) void suivre(); });
+let pesee = 0;
+/** Revoit, après une pause, quelles recherches trouvent quelque chose. */
+export function peser(ms = 300) {
+  clearTimeout(pesee);
+  pesee = window.setTimeout(async () => {
+    const P = S.P, l = toutes().filter(c => c.recherche), oui = new Set<string>();
+    if (!P) return;
+    // Une recherche qui échoue garde ce qu'on savait d'elle.
+    for (const c of l) if (await documentsDe(c).then(x => x.length > 0, () => garnies.has(c.id))) oui.add(c.id);
+    if (S.P?.manifeste.id !== P.manifeste.id) return;
+    if (oui.size === garnies.size && [...oui].every(i => garnies.has(i))) return;
+    garnies = oui;
+    dessiner();
+  }, ms);
+}
+quand('arbre', () => { if (S.P) { dessiner(); void suivre(); peser(); } });
+quand('pied', () => {
+  if (montrees()?.recherche?.q) void suivre();
+  if (collections().some(c => c.recherche?.q)) peser(1000);
+});
 quand('mots', () => {
   if (montree) for (const x of elListe.querySelectorAll<HTMLElement>('.ligne')) {
     const v = nb(x.dataset.id!), n = x.lastElementChild!;
@@ -178,26 +224,28 @@ const teinter = () => {
 };
 const nb = (id: string) => { const n = fiches.get(id)?.mots; return n ? n.toLocaleString('fr-FR') : ''; };
 let dessine = '';
-/** Aussi appelé à l'ouverture d'un projet : rien n'y change dans le classeur, et le bouton des collections resterait vide. */
+/** À l'ouverture d'un projet : ce que trouvaient les recherches du précédent ne vaut plus. */
+export function reprendreCollections() { garnies = new Set(); dessiner(); peser(0); }
 export function dessiner() {
   if (!S.P) return;
-  const c = montrees(), l = collections();
+  const c = montrees(), l = proposees();
   if (montree && !c) { montree = ''; H.accorder(); }
   const choix = h('button', {
     type: 'button', class: 'choixcoll', title: t('collections'), 'aria-haspopup': 'true', onclick: () => {
       const r = choix.getBoundingClientRect();
       menu(r.left, r.bottom + 4, entrees());
     }
-  }, c ? h('i', {
+  }, c?.couleur ? h('i', {
     class: 'puce',
     style: `background:${c.couleur}`
-  }) : pic('classeur', 15), h('span', {}, c?.nom ?? t('classeur')), pic('bas', 13));
+  }) : pic(c ? 'filtre' : 'classeur', 15), h('span', {}, c?.nom ?? t('classeur')), pic('bas', 13));
   elColl.replaceChildren(choix, ...(c ? [
     rond(t('ouvrir_ensemble'), 'plusieursdocs', () => void H.ensemble(membres(c))),
-    rond(t('collection_menu'), 'plusieurs', () => {
-      const r = elColl.lastElementChild!.getBoundingClientRect();
-      menu(r.left, r.bottom + 4, gestes(c));
-    })
+    c.liste ? rond(t('collection_quitter'), 'fermer', () => montrerCollection(''))
+      : rond(t('collection_menu'), 'plusieurs', () => {
+        const r = elColl.lastElementChild!.getBoundingClientRect();
+        menu(r.left, r.bottom + 4, gestes(c));
+      })
   ] : []));
   elColl.hidden = !l.length || elColl.classList.contains('range');
   if (!c) { elListe.replaceChildren(); dessine = ''; return; }
@@ -236,16 +284,22 @@ export function dessiner() {
   if (foc) elListe.focus();
   teinter();
 }
-const entrees = (): (Entree | '-')[] => [
-  { nom: t('classeur'), coche: !montree, faire: () => montrerCollection('') },
-  '-',
-  ...collections().map(c => ({
-    nom: c.nom,
-    couleur: c.couleur,
-    coche: c.id === montree,
-    faire: () => montrerCollection(c.id)
-  }))
-];
+/** Le classeur, puis les étiquettes, les statuts et les collections, un trait entre chaque. */
+const entrees = (): (Entree | '-')[] => {
+  const l = proposees();
+  return [
+    { nom: t('classeur'), coche: !montree, faire: () => montrerCollection('') },
+    ...(['etiquettes', 'statuts', undefined] as const).flatMap((x): (Entree | '-')[] => {
+      const g = l.filter(c => c.liste === x);
+      return g.length ? ['-', ...g.map(c => ({
+        nom: c.nom,
+        ...(c.couleur ? { couleur: c.couleur } : {}),
+        coche: c.id === montree,
+        faire: () => montrerCollection(c.id)
+      }))] : [];
+    })
+  ];
+};
 const gestes = (c: Collection): (Entree | '-')[] => [
   { nom: t('ouvrir_ensemble'), off: !membres(c).length, faire: () => void H.ensemble(membres(c)) },
   '-',

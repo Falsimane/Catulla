@@ -148,6 +148,29 @@
     egal([fiche(b).titre, document.activeElement === v().plan.el], ['Bis', true], 'VUE-10 titre modifié sur place');
     remplir($('textarea', carte(b)), 'vu du plan');
     egal(fiche(b).synopsis, 'vu du plan', 'VUE-10 synopsis modifié sur place');
+    {
+      const sl = $('textarea', carte(b)), haut = () => sl.parentElement.getBoundingClientRect().height, ligne = haut();
+      egal([sl.scrollWidth <= sl.clientWidth, sl.offsetWidth - sl.clientWidth, sl.offsetHeight - sl.clientHeight],
+        [true, 0, 0], 'VUE-10 aucune barre dans le synopsis');
+      // Sous Wayland, la fenêtre d'essai n'est pas au premier plan : le moteur ne dit pas que le champ prend ou perd le clavier.
+      const foyer = quoi => {
+        sl[quoi === 'focusin' ? 'focus' : 'blur']();
+        if (!document.hasFocus()) sl.dispatchEvent(new FocusEvent(quoi, { bubbles: true }));
+        return dors(60);
+      };
+      remplir(sl, 'Une phrase assez longue pour passer à la ligne. '.repeat(40));
+      await foyer('focusout');
+      const borne = haut();
+      await foyer('focusin');
+      vrai(borne > ligne * 3 && borne < ligne * 4.5 && haut() > borne * 1.5 && haut() >= sl.scrollHeight - 1,
+        'VUE-10 un long synopsis tient en quatre lignes, et se déplie quand on y écrit', [ligne, borne, haut()]);
+      const plein = haut();
+      sl.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      egal(haut(), plein, 'VUE-10 il reste déplié si l’on passe à une autre fenêtre');
+      remplir(sl, 'vu du plan');
+      await dors(60);
+      egal(haut(), ligne, 'VUE-10 un synopsis court tient sur une ligne');
+    }
     await glisser($('.ico', carte(c)), carte(a), .5, .05);
     await dors(200);
     egal(fils(d), [c, a, b], 'VUE-10 ligne glissée : le manuscrit suit');

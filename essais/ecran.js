@@ -48,6 +48,19 @@
     $('[data-cle=fermer]', dlg()).click();
     await attendre(() => !dlg());
   });
+  await partie('liste et image', async () => {
+    const doc = fils(rac().manuscrit)[0];
+    await K.ouvrir(doc);
+    await K.volets[0].regarder('plan');
+    await dors(300);
+    const zone = () => $('.rang textarea');
+    zone().focus();
+    // Le mot « Synopsis » en gris, et rien d'autre : une barre de défilement y serait une longue traînée claire.
+    vrai(zone().offsetWidth === zone().clientWidth && zone().offsetHeight === zone().clientHeight
+      && zone().scrollWidth <= zone().clientWidth, 'VUE-10 pas de barre dans le synopsis');
+    await encre(() => $('.volet'));
+    await K.volets[0].regarder('texte');
+  });
   await partie('PDF de la Recherche', async () => {
     const [pdf] = await K.importer([`${window.__racine}/essais/corpus/deux-cents.pdf`], rac().recherche);
     await K.ouvrir(pdf);

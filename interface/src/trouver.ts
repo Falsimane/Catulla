@@ -3,7 +3,7 @@ import type { Filtre, Recherche, Trouvaille } from './api.ts';
 import { amener, avis, h, menu } from './dom.ts';
 import { type Cle, erreur, t } from './textes.ts';
 import {
-  creerCollection, elColl, elListe, executer, menuFiltres, montrees, montrerCollection,
+  creerCollection, elColl, elListe, executer, menuFiltres, montrees, montrerCollection, proposees,
   pucesFiltres, reprendreRecherche
 } from './collections.ts';
 import { pic } from './icones.ts';
@@ -74,7 +74,7 @@ export const accorder = () => {
   elBranche.hidden = r || c || !brancheMontree();
   elCompiles.hidden = r || c || !compilesMontres();
   elColl.classList.toggle('range', r);
-  elColl.hidden = r || !S.P?.manifeste.reglages.collections?.length;
+  elColl.hidden = r || !proposees().length;
 };
 const rechercheIci = (): Recherche => ({
   q: qProjet.value.trim(),

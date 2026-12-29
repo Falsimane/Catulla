@@ -1,9 +1,9 @@
 // Versions prises à la main, puis le projet entier : ouvrir, créer, reprendre, fermer, sauvegarder.
-import { dessiner as dessinerCollections } from './collections.ts';
+import { reprendreCollections } from './collections.ts';
 import { choisis, courant, poste, volets } from './poste.ts';
 import {
   aEcrire, assurer, attendreFile, depuisCtrlS, dire, enfantsDe, enFile, enregistrer, estTrait, fiches, lecture, nonEcrits,
-  nomDe, oublierTout, racines, S
+  nomDe, oublierTout, racines, relireExternes, S
 } from './etat.ts';
 import { invoke, type Projet } from './api.ts';
 import { attendreBoite, avis, boite, confirmer, h } from './dom.ts';
@@ -26,6 +26,7 @@ import * as A from './arbre.ts';
 import { fermerBulle } from './notes.ts';
 import { oublierHistorique, viderHistorique } from './historique.ts';
 import { importer } from './dialogues.ts';
+import { oublierMots } from './greffons.ts';
 import { imprevu } from './incidents.ts';
 import { cesser } from './ecouter.ts';
 
@@ -47,7 +48,31 @@ export async function sauver() {
 
 // ——— Projets ———
 export const base = (c: string) => c.replace(/\/+$/, '').split('/').pop()!.replace(/\.catulla$/, '');
+/** Projets connus dont le dossier n'est plus là : ils ne se montrent nulle part. */
+let absents = new Set<string>();
+/** Les favoris d'abord, puis les derniers ouverts. */
+export const projetsConnus = () => [...new Set([...prefs.favoris, ...prefs.recents])].filter(c => !absents.has(c));
+/** Regarde quels projets connus sont encore à leur place ; rend la date de chacun de ceux-là. */
+export async function revoirProjets(): Promise<Map<string, number>> {
+  const l = [...new Set([...prefs.favoris, ...prefs.recents])],
+    d = await invoke<(number | null)[]>('dates', { chemins: l });
+  absents = new Set(l.filter((_, i) => d[i] == null));
+  return new Map(l.flatMap((c, i): [string, number][] => d[i] == null ? [] : [[c, d[i]]]));
+}
+/** Un projet connu dont le dossier est parti quitte la liste : à l'utilisateur de le rouvrir là où il l'a rangé. */
+async function disparu(chemin: string): Promise<boolean> {
+  if (![...prefs.favoris, ...prefs.recents].includes(chemin)) return false;
+  await revoirProjets();
+  if (!absents.has(chemin)) return false;
+  prefs.recents = prefs.recents.filter(x => x !== chemin);
+  prefs.favoris = prefs.favoris.filter(x => x !== chemin);
+  garderPrefs();
+  avis(t('projet_parti', { n: base(chemin) }), 9000);
+  return true;
+}
 export async function ouvrirProjet(chemin: string, lec = false): Promise<boolean> {
+  // Avant de fermer celui qui est ouvert : on ne le quitte pas pour rien.
+  if (await disparu(chemin)) { if (!S.P) await accueil(); return false; }
   if (S.P && !await fermerProjet()) return false;
   try { await installer(await invoke<Projet>('ouvrir_projet', { chemin, lecture: lec })); return true; }
   catch (e) {
@@ -121,6 +146,7 @@ export async function installer(p: Projet) {
   editeurNotes().vider();
   viderAcote();
   oublierImages();
+  oublierMots();
   const m = prefs.projets[p.chemin];
   S.ouverts = new Set(m?.ouverts?.filter(i => fiches.has(i)) ?? [racines().manuscrit, racines().recherche]);
   if (!estExercice()) prefs.recents = [p.chemin, ...prefs.recents.filter(x => x !== p.chemin)].slice(0, 12);
@@ -148,7 +174,7 @@ export async function installer(p: Projet) {
   const s = poste.actif.sel;
   choisir(s[0]);
   S.choix = new Set(s);
-  dessinerCollections();
+  reprendreCollections();
   dire('choix', 'courant', 'pied');
   volets[0].ed.versCurseur();
   poste.actif.focus();
@@ -160,6 +186,7 @@ export async function installer(p: Projet) {
     avis(t('r_recuperes', { n: r.recuperes.length, r: nomDe(S.P!.manifeste.racines.recherche)[0] }), 12000);
   if (r.illisibles.length) avis(t('r_illisibles', { n: r.illisibles.length }), 15000);
   if (r.manquants.length) avis(t('r_manquants', { n: r.manquants.length }), 15000);
+  if (r.liens) avis(t('r_liens', { n: r.liens }), 15000);
   void invoke<boolean>('correcteur_present').then(x => { if (!x && prefs.ortho) avis(t('correcteur_absent'), 9000); });
 }
 /** Une sauvegarde à chaque heure de travail, sans attendre la fermeture : un ordinateur mis en veille ne ferme jamais rien. */
@@ -215,6 +242,31 @@ export async function fermerProjet(): Promise<boolean> {
   reprendreRevision();
   for (const v of volets) v.relire.montrer(null);
   return true;
+}
+let demande = false, dit = false;
+/** Au retour dans la fenêtre : reprend ce qui a changé sur le disque. Les textes se rechargent seuls ; pour le classeur, il faut choisir. */
+export async function reprendreAilleurs() {
+  if (!S.P || lecture() || S.occupe || demande) return;
+  const { chemin } = S.P, etat = await relireExternes();
+  if (etat === 'ecarte' && !dit) avis(t('classeur_ecarte'), 15000);
+  if (etat === 'ecarte') dit = false;
+  if (etat !== 'attend' || S.P?.chemin !== chemin) return;
+  demande = true;
+  try {
+    const prendre = await boite(t('classeur_ailleurs'), [h('p', {}, t('classeur_ailleurs_texte'))], [
+      { cle: 'classeur_prendre', valeur: () => true },
+      { cle: 'classeur_garder', valeur: () => false, fort: true }
+    ], 'question');
+    if (prendre == null || S.P?.chemin !== chemin || !await assurer()) return;
+    if (!prendre) {
+      // Le nôtre remplace l'autre tout de suite, et non au prochain changement : la question ne se repose pas.
+      dit = true;
+      await enFile(() => invoke('regler', { reglages: {} }));
+      return;
+    }
+    await enFile(() => invoke('garder_classeur'));
+    await ouvrirProjet(chemin);
+  } catch (e) { avis(erreur(e), 9000); } finally { demande = false; }
 }
 export async function quitter() {
   let ok = true;

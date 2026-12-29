@@ -360,7 +360,7 @@ dialog.grave .fort{background:var(--alerte);border-color:var(--alerte);color:var
   flex:1; resize:none; border:0; border-radius:5px; background:none; padding:2px 3px; font-family:var(--lecture);
   width:100%;
 }
-.fiche textarea{font-size:14.5px;line-height:1.55}
+.fiche textarea{font-size:14.5px;line-height:1.55;overflow-x:hidden}
 .fiche textarea::placeholder,.rang textarea::placeholder{color:transparent}
 .fiche:hover textarea::placeholder,.fiche textarea:focus::placeholder,.rang:hover textarea::placeholder,.rang textarea:focus::placeholder {
   color:var(--doux);
@@ -450,7 +450,19 @@ dialog.grave .fort{background:var(--alerte);border-color:var(--alerte);color:var
 .sujet>div{flex:1;min-width:0;display:flex;flex-direction:column}
 .sujet .ico{color:var(--doux);padding-top:1px}
 .rang .titre{font-size:14px;padding-block:0}
-.rang textarea{color:var(--doux);min-height:0;font-size:13px;line-height:1.5;padding-block:0}
+/* Le synopsis prend la hauteur de son texte, quatre lignes au plus tant qu'on n'y écrit pas : une copie invisible du texte
+   donne cette hauteur, sans rien mesurer. Jamais de barre de défilement. */
+/* `contain` : la ligne prend la largeur de ses colonnes, et un long synopsis ne doit pas l'élargir. */
+.etire{display:grid;max-height:78px;overflow:hidden;font-size:13px;line-height:19.5px;contain:inline-size}
+.etire.deplie{max-height:none}
+.etire::after {
+  content:attr(data-texte) " "; visibility:hidden; white-space:pre-wrap; overflow-wrap:break-word; padding:0 3px;
+  font-family:var(--lecture);
+}
+.etire::after,.etire>textarea{grid-area:1/1;min-width:0}
+.rang textarea {
+  color:var(--doux); min-height:0; height:100%; font-size:13px; line-height:19.5px; padding-block:0; overflow:hidden;
+}
 .case{padding-top:1px;overflow:hidden;text-overflow:ellipsis}
 .rang [data-col=mots],.rang [data-col=signes]{text-align:right;font-variant-numeric:tabular-nums}
 .val {
@@ -932,9 +944,9 @@ dialog.prefs{width:840px;max-width:94vw}
 .favori[aria-pressed=true]{color:var(--abricot);opacity:1}
 .favori[aria-pressed=true] path{fill:currentColor}
 .rec>span:first-child{flex:1;min-width:0}
-.rec b{display:block;font:400 22px/1.25 var(--lecture);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rec b{display:block;font:400 22px/1.4 var(--lecture);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rec small {
-  display:block; margin-top:4px; font-size:13px; color:var(--doux); overflow:hidden; text-overflow:ellipsis;
+  display:block; margin-top:1px; font-size:13px; color:var(--doux); overflow:hidden; text-overflow:ellipsis;
   white-space:nowrap;
 }
 .rec .quand{font-size:13px;color:var(--doux);white-space:nowrap}
@@ -1603,7 +1615,7 @@ body.focus #cote:not([hidden]) {
 .imagefiche>div:last-child{display:flex;gap:6px}
 .imagefiche .bord{height:32px;padding:0 12px;display:flex;align-items:center;gap:7px;font-size:13px}
 .imagefiche:not(.pleine) [data-c=image]{flex:1;justify-content:center;border-style:dashed;color:var(--doux)}
-.cadreimage img{display:block;width:100%;height:210px;object-fit:cover;object-position:50% 25%;border-radius:11px}
+.cadreportrait img{display:block;width:100%;min-height:90px;max-height:340px;object-fit:contain;border-radius:11px}
 .pleine>div:last-child {
   position:absolute; right:8px; bottom:8px; border-radius:9px; background:var(--flottant); box-shadow:var(--ombre);
 }

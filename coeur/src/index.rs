@@ -53,7 +53,15 @@ impl Index {
         self.db.execute_batch("COMMIT")?;
         Ok(n)
     }
-    pub fn retirer(&self, id: Uuid) -> Res<()> {
+    /// Tout ou rien : coupée au milieu, une mise à jour laisserait un texte que l'index croit à jour et ne trouve plus. Peut s'emboîter.
+    fn ensemble<T>(&self, f: impl FnOnce() -> Res<T>) -> Res<T> {
+        self.db.execute_batch("SAVEPOINT m")?;
+        let r = f();
+        self.db.execute_batch(if r.is_ok() { "RELEASE m" } else { "ROLLBACK TO m; RELEASE m" })?;
+        r
+    }
+    pub fn retirer(&self, id: Uuid) -> Res<()> { self.ensemble(|| self.oter(id)) }
+    fn oter(&self, id: Uuid) -> Res<()> {
         let n: Option<i64> = self.db.query_row(
             "SELECT n FROM docs WHERE id=?",
             [id.to_string()],
@@ -65,7 +73,8 @@ impl Index {
         }
         Ok(())
     }
-    pub fn mettre(&self, d: &Document, empreinte: i64) -> Res<()> {
+    pub fn mettre(&self, d: &Document, empreinte: i64) -> Res<()> { self.ensemble(|| self.poser(d, empreinte)) }
+    fn poser(&self, d: &Document, empreinte: i64) -> Res<()> {
         self.db.prepare_cached(
             "INSERT INTO docs(id,empreinte) VALUES(?1,?2) ON CONFLICT(id) DO UPDATE SET empreinte=?2"
         )?.execute((d.id.to_string(), empreinte))?;
@@ -144,4 +153,26 @@ pub fn contient_mots(s: &str, termes: &[String], accents: bool) -> bool {
         let t = f(t);
         s.match_indices(&t).any(|(i, _)| !s[..i].chars().next_back().is_some_and(char::is_alphanumeric))
     })
+}
+#[cfg(test)]
+mod essais {
+    use super::*;
+    use crate::modele::Genre;
+    #[test] fn une_mise_a_jour_coupee_ne_laisse_rien() {
+        let mut i = Index::memoire().unwrap();
+        let d = Document::nouveau(Genre::Texte, "Marthe");
+        i.mettre(&d, 1).unwrap();
+        // Le texte ne peut plus s'écrire : l'empreinte ne doit pas dire qu'il l'a été.
+        i.db.execute_batch("ALTER TABLE fts RENAME TO ailleurs").unwrap();
+        assert!(i.mettre(&d, 2).is_err());
+        let e: i64 = i.db.query_row("SELECT empreinte FROM docs", [], |r| r.get(0)).unwrap();
+        assert_eq!(e, 1);
+        i.db.execute_batch("ALTER TABLE ailleurs RENAME TO fts").unwrap();
+        assert_eq!(
+            i.synchroniser(&[(d.id, d.clone())].into(), &[(d.id, 2)].into()).unwrap(),
+            1,
+            "l'ouverture le remet à jour"
+        );
+        assert_eq!(i.chercher("marthe", &[], 9).unwrap().len(), 1);
+    }
 }

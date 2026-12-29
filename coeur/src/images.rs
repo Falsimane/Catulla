@@ -64,8 +64,10 @@ impl Projet {
                 l => l?
             };
             for e in l {
-                let c = e?.path();
-                if if c.is_dir() { va(&c, quoi)? } else { contient(&c, quoi)? } { return Ok(true) }
+                let e = e?;
+                let c = e.path();
+                // Un raccourci vers un dossier ne se suit pas : il pourrait tourner en rond.
+                if if e.file_type()?.is_dir() { va(&c, quoi)? } else { contient(&c, quoi)? } { return Ok(true) }
             }
             Ok(false)
         }

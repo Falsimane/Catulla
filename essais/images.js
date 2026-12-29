@@ -97,6 +97,21 @@
       a
     );
     vrai(choisie() === 1 && barre(), 'IMG-01 choisie, sa barre paraît');
+    // Entière à l'écran, large ou haute, à toutes les tailles : jamais coupée ni étirée.
+    const entiere = () => {
+      const x = figure().querySelector('img'), b = x.getBoundingClientRect(), r = x.naturalWidth / x.naturalHeight;
+      return Math.abs(b.width / b.height / r - 1) < .02 && getComputedStyle(x).objectFit !== 'cover'
+        ? '' : [b.width, b.height, r].join(' ');
+    };
+    const coupees = [];
+    for (const nom of ['Petite', 'Moyenne', 'Grande', 'Pleine page', 'Moyenne']) {
+      const g = [...barre().querySelectorAll('.groupe button')].find(x => x.textContent === nom);
+      if (!g) { coupees.push(`${nom} ?`); continue; }
+      g.click();
+      await dors(80);
+      coupees.push(entiere());
+    }
+    egal(coupees, ['', '', '', '', ''], 'IMG-01 montrée entière, à toutes les tailles');
     egal([...barre().querySelectorAll('button')].map(b => b.textContent || b.title), [
       'Petite', 'Moyenne', 'Grande', 'Pleine page', 'Description…', 'Remplacer…', 'Retirer l’image'
     ], 'IMG-01 ce que la barre propose');
@@ -414,6 +429,56 @@
     await K.ouvrir(scene);
     await attendre(() => figure()?.querySelector('img')?.naturalWidth);
     vrai(figure()?.querySelector('img')?.naturalWidth > 0, 'IMG-07 l’image est là');
+  });
+  await partie('IMG-08 image lente', async () => {
+    const coller = l => ed().vue.dom.dispatchEvent(porter('paste', l)),
+      grande = async n => fichier(n, 4200, 3000, 'image/jpeg', true),
+      [un, deux, trois] = await planter(rac().manuscrit, [
+        ['Quitté', { contenu: [para('Premier.'), para('Deuxième.')], notes: [para('Une note.')] }],
+        ['Rejoint', { contenu: [para('Autre texte.')] }],
+        ['Effacé', { contenu: [para('Ce texte va partir.')] }]
+      ]), f = await grande('a.jpg'), g = await grande('b.jpg');
+    // Collée dans un texte que l'on quitte aussitôt.
+    await K.ouvrir(un);
+    curseur(0, 3);
+    coller([f, g]);
+    await dors(30);
+    await K.ouvrir(deux);
+    vrai(await attendre(async () => genres(await lu(un)).filter(x => x === '[]').length === 2, 20000),
+      'IMG-08 deux photos collées, le texte quitté : elles y vont quand même', genres(await lu(un)));
+    egal(genres(await lu(un)), ['Premier.', '[]', '[]', 'Deuxième.'], 'IMG-08 à leur place, dans l’ordre');
+    egal(await ici(deux), ['Autre texte.'], 'IMG-08 rien dans le texte ouvert entre-temps');
+    vrai(avisDit().includes('« Quitté »'), 'IMG-08 Catulla dit où elles sont', avisDit());
+    await K.annulerOp();
+    await dors(300);
+    egal(genres(await lu(un)).filter(x => x === '[]').length, 1, 'IMG-08 et cela s’annule');
+    // On écrit au-dessus pendant que l'image se prépare : elle garde sa place, le curseur aussi.
+    await K.ouvrir(deux);
+    curseur(0, 12);
+    coller([f]);
+    await dors(30);
+    curseur(0, 0);
+    await taper('Avant. ');
+    vrai(await attendre(() => figures().length === 1, 20000), 'IMG-08 posée');
+    await taper('Puis. ');
+    egal(await ici(deux), ['Avant. Puis. Autre texte.', '[]', ''], 'IMG-08 elle ne prend pas le curseur à qui écrit');
+    // Le texte est parti à la corbeille, puis effacé.
+    await K.ouvrir(trois);
+    curseur(0, 2);
+    coller([f]);
+    await dors(30);
+    await K.ouvrir(deux);
+    K.choisir(trois);
+    K.lancer('jeter');
+    await dors(200);
+    K.choisir(trois);
+    K.lancer('supprimer_def');
+    await boite();
+    $('dialog .fort').click();
+    await attendre(() => !K.fiches.has(trois));
+    await dors(2500);
+    egal((await ici(deux)).filter(x => x === '[]').length, 1, 'IMG-08 texte supprimé : rien ne tombe ailleurs');
+    vrai(avisDit().includes('n’est plus dans le projet'), 'IMG-08 et c’est dit', avisDit());
   });
   await fin();
 })();

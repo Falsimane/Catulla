@@ -34,6 +34,7 @@ pub fn lire(t: &str) -> Lecture {
     let mut m = Etat::default(); for e in reste { m.evenement(e, &notes) } m.finir();
     l.blocs = m.blocs;
     l.niveaux = m.niveaux;
+    l.images = m.fichiers;
     for (code, n) in [("images", m.images), ("tableaux", m.tableaux), ("listes", m.listes), ("html", m.html)] {
         if n > 0 { l.avis.push(Avis { code, n }) }
     }
@@ -51,6 +52,8 @@ struct Etat {
     dans_note: bool,
     liste: Vec<Option<u64>>,
     images: usize,
+    /// Images citées par le texte : leur adresse, telle qu'écrite. `echange::lire` ne garde que celles qui sont vraiment à côté.
+    fichiers: Vec<ImageImport>,
     tableaux: usize,
     listes: usize,
     html: usize,
@@ -106,12 +109,15 @@ impl Etat {
                 Tag::Strong => self.m.mettre("gras", true),
                 Tag::Strikethrough => self.m.mettre("barre", true),
                 Tag::Link { dest_url, .. } => if lien_permis(dest_url) { self.m.lien = Some(dest_url.to_string()) },
-                Tag::Image {
-                    ..
-                } => {
+                Tag::Image { dest_url, .. } => {
                     self.images += 1;
                     self.dans_image = true;
-                    self.ligne.texte("[Image : ", &Marques::default())
+                    self.ligne.texte("[Image : ", &Marques::default());
+                    let nom = dest_url.rsplit('/').next().unwrap_or("").to_string();
+                    let ext = nom.rsplit_once('.').map_or("", |x| x.1).to_lowercase();
+                    if !self.fichiers.iter().any(|f| f.cle == **dest_url) {
+                        self.fichiers.push(ImageImport { cle: dest_url.to_string(), nom, ext })
+                    }
                 }
                 Tag::Table(_) => { self.finir(); self.tableaux += 1 }
                 _ => {}

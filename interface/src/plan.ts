@@ -346,7 +346,18 @@ export class Plan {
           class: 'sujet'
         }, h('span', {
           class: 'pli'
-        }), h('span', { class: 'ico' }), h('div', {}, champTitre(id, sortir), champSynopsis(id, sortir))));
+        }), h('span', { class: 'ico' }), h('div', {}, champTitre(id, sortir), h('div', {
+          class: 'etire',
+          oninput: (e: Event) => {
+            const x = e.target as HTMLTextAreaElement;
+            x.parentElement!.dataset.texte = x.value;
+          },
+          // Une classe plutôt que `:focus` : passer un instant à une autre fenêtre ne doit pas replier ce que l'on écrit.
+          onfocusin: (e: Event) => (e.target as Element).parentElement!.classList.add('deplie'),
+          onfocusout: (e: Event) => {
+            if (document.activeElement !== e.target) (e.target as Element).parentElement!.classList.remove('deplie');
+          }
+        }, champSynopsis(id, sortir)))));
         this.lignes.set(id, r);
       }
       if (this.el.children[n + 1] !== r) this.el.insertBefore(r, this.el.children[n + 1] ?? null);
@@ -360,7 +371,8 @@ export class Plan {
       mettre(ti, f.titre);
       ti.placeholder = nomDe(id)[0];
       mettre(sy, f.synopsis);
-      sy.rows = Math.min(4, Math.max(1, f.synopsis.split('\n').length));
+      sy.rows = 1;
+      if (sy.parentElement!.dataset.texte !== sy.value) sy.parentElement!.dataset.texte = sy.value;
       while (r.children.length > 1) r.lastChild!.remove();
       r.append(...cols.map(c => h('div', { class: 'case', role: 'gridcell', 'data-col': c }, this.cellule(c, f))));
     });

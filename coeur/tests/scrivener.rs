@@ -331,6 +331,46 @@ fn empreintes(d: &Path) -> Vec<(PathBuf, Vec<u8>, std::time::SystemTime)> {
         "rien d'inachevé ne reste"
     );
 }
+/// Un dossier peut contenir plusieurs fichiers `.scrivx`, laissés par une copie : on ne devine pas lequel est le bon.
+#[test] fn plusieurs_scrivx() {
+    let f = faux();
+    let titre = |s: &Path, n: &str| {
+        let c = f.d.path().join(n);
+        scriv::importer(s, &c, "I").map(|_| {
+            let m: Value = serde_json::from_slice(&fs::read(c.join("projet.json")).unwrap()).unwrap();
+            m["auteur"].as_str().unwrap().to_string()
+        }).map_err(|e| e.code)
+    };
+    let bon = fs::read_to_string(f.s.join("Marée.scrivx")).unwrap();
+    let ancien = f.s.join("Ancien.scrivx");
+    fs::write(&ancien, bon.replace("A. Nonyme", "Ancienne copie")).unwrap();
+    assert_eq!(titre(&f.s, "A.catulla").unwrap(), "A. Nonyme", "celui qui porte le nom du dossier");
+    assert_eq!(titre(&ancien, "B.catulla").unwrap(), "Ancienne copie", "celui que l'on désigne");
+    fs::rename(f.s.join("Marée.scrivx"), f.s.join("Autre.scrivx")).unwrap();
+    assert_eq!(titre(&f.s, "C.catulla").unwrap_err(), "scriv_plusieurs");
+    assert!(!f.d.path().join("C.catulla").exists());
+}
+/// Rien ne s'écrit dans le projet d'origine, même si l'on y désigne la destination.
+#[test] fn jamais_dans_l_original() {
+    let f = faux();
+    let avant = empreintes(&f.s);
+    for c in [f.s.join("Neuf.catulla"), f.s.join("Files/Neuf.catulla")] {
+        assert_eq!(scriv::importer(&f.s, &c, "I").unwrap_err().code, "dans_le_projet");
+    }
+    assert_eq!(empreintes(&f.s), avant);
+}
+/// Une version garde son texte ; ses images et ses commentaires, qu'elle ne garde pas, sont annoncés.
+#[test] fn version_illustree() {
+    let f = faux();
+    let hex: String = PNG.iter().map(|b| format!("{b:02x}")).collect();
+    fs::write(f.s.join(format!("Snapshots/{}.snapshots/2021-01-02-03-04-05-+0000.rtf", U[2])), format!(
+        r#"{{\rtf1\ansi Le {{\field{{\*\fldinst{{HYPERLINK "scrivcmt://CC-7"}}}}{{\fldrslt vieux}}}} train.\par {{\pict\pngblip {hex}}}\par}}"#
+    )).unwrap();
+    let b = scriv::importer(&f.s, &f.d.path().join("A.catulla"), "I").unwrap();
+    for c in ["images_version", "commentaires_version"] {
+        assert!(b.journal.iter().any(|p| p.code == c && p.n == 1), "{c} : {:?}", b.journal);
+    }
+}
 #[test] fn dates() {
     assert_eq!(scriv::date("1970-01-01 00:00:00 +0000"), Some(0));
     assert_eq!(scriv::date("2024-02-29 12:00:00 +0530"), Some(1709188200000));

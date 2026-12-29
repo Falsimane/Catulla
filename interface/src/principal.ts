@@ -2,7 +2,7 @@
 import { docDuLien } from './schema.ts';
 import { t } from './textes.ts';
 import {
-  aEcrire, annulerOp, dire, enregistrer, fiches, lecture, modifier, nomDe, noter, operer, relireExternes,
+  aEcrire, annulerOp, dire, enregistrer, fiches, modifier, nomDe, noter, operer,
   poser, S, sales
 } from './etat.ts';
 import { invoke } from './api.ts';
@@ -31,7 +31,7 @@ import { brancherAcote } from './acote.ts';
 import { brancherRevision } from './revision.ts';
 import { brancherBarre } from './flottante.ts';
 import { Volet } from './volet.ts';
-import { ouvrirProjet, prendre, quitter, sauvegarderEnMarche } from './projets.ts';
+import { ouvrirProjet, prendre, quitter, reprendreAilleurs, sauvegarderEnMarche } from './projets.ts';
 import * as A from './arbre.ts';
 import { ouvrir } from './structurer.ts';
 import { compiler } from './compiler.ts';
@@ -48,8 +48,7 @@ addEventListener('mouseover', e => {
 });
 addEventListener('contextmenu', e => { if (!(e.target as Element).closest('input,textarea')) e.preventDefault(); });
 // Au retour dans la fenêtre : reprendre ce qui a changé sur le disque.
-const relire = () => { if (S.P && !lecture() && !S.occupe) void relireExternes(); };
-addEventListener('focus', relire);
+addEventListener('focus', () => void reprendreAilleurs());
 addEventListener('blur', () => { validerCommentaire(); if (aEcrire()) void enregistrer(); void viderHistorique(); });
 addEventListener('resize', () => volets.forEach(v => v.taille()));
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => void appliquer());

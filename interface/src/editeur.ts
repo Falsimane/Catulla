@@ -27,7 +27,7 @@ import type { Regles } from './typo.ts';
 import { accorder, menage, placeDe, propager, sectionDe, toucher, vivants, type Vivant } from './etats.ts';
 import { insererNote, VueNote } from './notes.ts';
 import {
-  deposerFichiers, fichiersImages, imageChoisie, poserIllustration, sousImage, toucheSurImage, versLegende, VueImage,
+  ancres, deposer, fichiersImages, imageChoisie, ranger, sousImage, toucheSurImage, versLegende, VueImage,
   type Illustration
 } from './illustrations.ts';
 import { amener, avis, h as el, type Rendable } from './dom.ts';
@@ -210,7 +210,10 @@ export class Editeur {
       handlePaste: (v, ev, sl) => {
         if (retenu()) return false;
         const f = fichiersImages(ev.clipboardData);
-        if (f.length && !sl.content.textBetween(0, sl.content.size).trim()) { void deposerFichiers(v, f); return true; }
+        if (f.length && !sl.content.textBetween(0, sl.content.size).trim()) {
+          void deposer(v, f.map(x => () => ranger(x)));
+          return true;
+        }
         if (!sl.size) return false;
         sousImage(v);
         if (v.state.selection.$from.parent.type === schema.nodes.image && collerLegende(v, sl)) return true;
@@ -229,6 +232,7 @@ export class Editeur {
       },
       dispatchTransaction: tr => this.jouer(tr)
     }); (this.vue.dom as Rendable).rendre = () => this.vue.focus();
+    this.balayage.sansSauter(this.vue.dom);
   }
   private jouer(tr: Transaction) {
     const distant = tr.getMeta('distant');
@@ -278,6 +282,7 @@ export class Editeur {
       correcteur(m => h.verifier(m), () => h.ortho(), () => { }),
       relire(),
       ecoute(),
+      ancres(),
       ...(h.invisibles() ? [invisibles()] : []),
       ...(h.pale() ? [pale()] : []),
       chercheur(),
@@ -438,8 +443,8 @@ export class Editeur {
   private dansLegende() {
     return !!imageChoisie(this.vue.state) || this.vue.state.selection.$to.parent.type === schema.nodes.image;
   }
-  /** Pose une image déjà rangée dans le projet, là où se trouve le curseur. */
-  image(x: Illustration) { this.faire(poserIllustration(x)); }
+  /** Pose l'image que l'on va choisir là où se trouve le curseur maintenant. */
+  image(choisir: () => Promise<Illustration | null>) { return deposer(this.vue, [choisir]); }
   /** Des images glissées depuis le bureau tombent entre les deux paragraphes les plus proches. */
   private recevoir(v: EditorView, e: DragEvent): boolean {
     const f = fichiersImages(e.dataTransfer);
@@ -457,7 +462,7 @@ export class Editeur {
       }
     }
     v.focus();
-    void deposerFichiers(v, f);
+    void deposer(v, f.map(x => () => ranger(x)));
     return true;
   }
   langue(code: string | null) {

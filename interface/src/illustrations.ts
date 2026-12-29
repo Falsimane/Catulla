@@ -1,11 +1,14 @@
 // Images posées dans un texte : les choisir, les ranger dans le projet, les montrer entre deux paragraphes avec leur légende.
-import { NodeSelection, TextSelection, type Command, type EditorState } from 'prosemirror-state';
+import {
+  NodeSelection, Plugin, PluginKey, TextSelection, type EditorState
+} from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
 import { closeHistory } from 'prosemirror-history';
 import { invoke, type Complet } from './api.ts';
 import { avis, boite, cadre, champ, h, menu, type Entree } from './dom.ts';
-import { enFile, enregistrer, nomDe, operer } from './etat.ts';
+import { attendreOperations, enFile, enregistrer, fiches, nomDe, operer, S } from './etat.ts';
+import { vivants } from './etats.ts';
 import { rond } from './fenetre.ts';
 import { pic } from './icones.ts';
 import { adresse, GENRES, peindre } from './images.ts';
@@ -52,10 +55,11 @@ const genreDe = (o: ArrayBuffer): string => {
   const x = new Uint8Array(o, 0, Math.min(12, o.byteLength));
   return x[0] === 0x89 ? GENRES.png : x[0] === 0xff ? GENRES.jpg : x[0] === 0x47 ? GENRES.gif : GENRES.webp;
 };
-/** Range une image dans le projet. */
+/** Range une image dans le projet. La préparer prend du temps : si l'on a changé de projet, elle n'entre pas dans l'autre. */
 export async function ranger(b: Blob): Promise<Illustration> {
-  const p = await preparer(b), o = new Uint8Array(await (p.b ?? b).arrayBuffer()),
-    x = await enFile(() => invoke<{ id: string; ext: string }>('deposer_image', o));
+  const projet = S.P?.chemin, p = await preparer(b), o = new Uint8Array(await (p.b ?? b).arrayBuffer());
+  if (!projet || S.P?.chemin !== projet) throw { code: 'projet_ferme' };
+  const x = await enFile(() => invoke<{ id: string; ext: string }>('deposer_image', o));
   return { src: x.id, ext: x.ext, l: p.l, h: p.h };
 }
 const octets = (v: Vignette) => v.genre === 'media'
@@ -147,21 +151,109 @@ async function remplir(c: HTMLCanvasElement, v: Vignette) {
 }
 
 // ——— La poser ———
+/** Où va une image : le texte, le rang du bloc devant lequel elle passe, et si ce bloc est un paragraphe vide dont elle prend la place. */
+interface Lieu { id: string; rang: number; vide: boolean }
 /** Entre deux paragraphes, jamais dedans : à la place d'un paragraphe vide, avant celui dont le curseur est au début, après les autres. */
-export const poserIllustration = (x: Illustration): Command => (s, dis) => {
-  const { $to, empty } = s.selection, P = schema.nodes.paragraphe;
-  if ($to.depth < 1) return false;
-  let de: number, a: number;
-  if ($to.depth === 1) de = a = $to.pos; else {
-    const p = $to.node(2), paragraphe = p.type === P;
-    if (paragraphe && !p.content.size) { de = $to.before(2); a = $to.after(2); }
-    else de = a = paragraphe && empty && !$to.parentOffset ? $to.before(2) : $to.after(2);
+function lieuDe(d: Node, pos: number): Lieu | null {
+  const $p = d.resolve(Math.min(pos, d.content.size)), id = $p.depth ? $p.node(1).attrs.id as string : '';
+  if (!id) return null;
+  if ($p.depth === 1) return { id, rang: $p.index(1), vide: false };
+  const p = $p.node(2), paragraphe = p.type === schema.nodes.paragraphe, vide = paragraphe && !p.content.size;
+  return { id, rang: $p.index(1) + (vide || (paragraphe && !$p.parentOffset) ? 0 : 1), vide };
+}
+/** Le temps de choisir une image et de la réduire, on peut écrire, ouvrir un autre texte ou en changer l'ordre. Sa place est donc retenue
+ * dans le texte lui-même, où elle suit ce qui s'écrit autour. */
+const cleAncre = new PluginKey<Map<number, number>>('ancres');
+/** Sans `pos`, la place est rendue. */
+type Ancre = { n: number; pos?: number };
+export const ancres = () => new Plugin<Map<number, number>>({
+  key: cleAncre,
+  state: {
+    init: () => new Map(), apply(tr, m) {
+      const x = tr.getMeta(cleAncre) as Ancre | undefined;
+      if (!x && (!m.size || !tr.docChanged)) return m;
+      const r = new Map([...m].map(([k, p]) => [k, tr.mapping.map(p)]));
+      if (x) { if (x.pos == null) r.delete(x.n); else r.set(x.n, x.pos); }
+      return r;
+    }
   }
-  const tr = closeHistory(s.tr), apres = s.doc.resolve(a).nodeAfter;
-  tr.replaceWith(de, a, [schema.nodes.image.create(x), ...(apres ? [] : [P.create()])]);
-  dis?.(tr.setSelection(NodeSelection.create(tr.doc, de)).scrollIntoView());
-  return true;
-};
+});
+let numero = 0;
+/** Les opérations de structure refusent toute écriture pendant qu'elles durent : ce qui arrive alors attend. */
+async function libre() {
+  for (let i = 0; S.occupe && i < 500; i++) {
+    await attendreOperations();
+    if (S.occupe) await new Promise(r => setTimeout(r, 20));
+  }
+}
+/** Pose, l'une après l'autre, des images qui arrivent plus tard, là où se trouve le curseur maintenant. */
+export async function deposer(v: EditorView, l: (() => Promise<Illustration | null>)[]) {
+  const n = ++numero, projet = S.P?.chemin, depart = lieuDe(v.state.doc, v.state.selection.$to.pos);
+  if (!depart || !v.editable) return;
+  const visible = () => v.isDestroyed ? undefined : cleAncre.getState(v.state)?.get(n),
+    // Le texte que l'on a quitté garde sa place, tant que son état est en mémoire.
+    quitte = () => [...vivants].find(e => !e.vue && cleAncre.getState(e.etat)?.has(n)),
+    retenir = (pos: number) => v.dispatch(v.state.tr.setMeta(cleAncre, { n, pos })),
+    oublier = () => {
+      const e = quitte();
+      if (visible() != null) v.dispatch(v.state.tr.setMeta(cleAncre, { n }));
+      if (e) e.etat = e.etat.apply(e.etat.tr.setMeta(cleAncre, { n }));
+    };
+  let lieu = depart, curseur = v.state.selection.head;
+  retenir(v.state.selection.$to.pos);
+  try {
+    for (const f of l) {
+      const x = await f();
+      if (!x) return;
+      await libre();
+      if (S.P?.chemin !== projet) throw { code: 'projet_ferme' };
+      const ici = visible(), e = quitte(),
+        vrai = ici != null ? lieuDe(v.state.doc, ici) : e && lieuDe(e.etat.doc, cleAncre.getState(e.etat)!.get(n)!);
+      if (vrai?.id === lieu.id) lieu = vrai;
+      if (ici != null && vrai?.id === lieu.id && v.editable) {
+        // L'image se choisit d'elle-même, sauf si l'on est parti écrire plus loin : elle ne prend pas le curseur.
+        const suivre = v.state.selection.head === curseur;
+        retenir(dansLeTexte(v, x, lieu, suivre));
+        curseur = suivre ? v.state.selection.head : -1;
+        continue;
+      }
+      const notes = lieu.id.startsWith('notes:'), doc = notes ? lieu.id.slice(6) : lieu.id;
+      if (!fiches.has(doc)) { avis(t('ig_sans_texte'), 9000); return; }
+      if (!await parLeProjet(x, doc, notes ? 'notes' : 'contenu', lieu)) return;
+      avis(t('ig_posee', { n: nomDe(doc)[0] }), 7000);
+      // La suivante va juste après.
+      lieu = { ...lieu, rang: lieu.rang + 1, vide: false };
+      oublier();
+    }
+  } catch (e) { avis(erreur(e), 9000); } finally { oublier(); }
+}
+/** Dans le texte affiché. Rend la place qui suit l'image. */
+function dansLeTexte(v: EditorView, x: Illustration, { id, rang, vide }: Lieu, suivre: boolean): number {
+  const s = v.state, P = schema.nodes.paragraphe, tr = closeHistory(s.tr);
+  let de = 0;
+  s.doc.forEach((n, p) => {
+    if (n.attrs.id !== id) return;
+    de = p + 1;
+    for (let k = 0; k < rang; k++) de += n.child(k).nodeSize;
+  });
+  const a = vide ? de + s.doc.nodeAt(de)!.nodeSize : de;
+  tr.replaceWith(de, a, [schema.nodes.image.create(x), ...(s.doc.resolve(a).nodeAfter ? [] : [P.create()])]);
+  if (suivre) tr.setSelection(NodeSelection.create(tr.doc, de)).scrollIntoView();
+  v.dispatch(tr);
+  // La boîte où l'on a choisi l'image a rendu le clavier à la page.
+  if (suivre && v.dom.ownerDocument.activeElement === v.dom.ownerDocument.body) v.focus();
+  return de + v.state.doc.nodeAt(de)!.nodeSize;
+}
+/** Dans un texte que l'on a quitté : une opération du projet, que l'on peut annuler. */
+const parLeProjet = (x: Illustration, doc: string, champ: 'contenu' | 'notes', { rang, vide }: Lieu) =>
+  operer(async () => {
+    const [d] = await invoke<Complet[]>('lire_plusieurs', { ids: [doc] }), l = [...d[champ]],
+      r = Math.min(rang, l.length),
+      remplace = vide && l[r]?.type === 'paragraphe' && !(l[r].content as unknown[] | undefined)?.length;
+    l.splice(r, remplace ? 1 : 0, schema.nodes.image.create(x).toJSON());
+    if (r === l.length - 1) l.push({ type: 'paragraphe', attrs: { style: 'corps' } } as typeof l[number]);
+    return { nom: 'image', modifs: [{ id: doc, champs: { [champ]: l } }] };
+  });
 /** Ce qui se tape quand l'image est choisie va dans sa légende, au lieu de la remplacer. */
 export function versLegende(v: EditorView): boolean {
   const c = imageChoisie(v.state);
@@ -177,18 +269,6 @@ export function sousImage(v: EditorView) {
 }
 /** Les fichiers d'image d'un collage ou d'un dépôt. */
 export const fichiersImages = (d: DataTransfer | null) => [...d?.files ?? []].filter(f => f.type.startsWith('image/'));
-export async function deposerFichiers(v: EditorView, l: File[]) {
-  try {
-    for (const f of l) {
-      const x = await ranger(f);
-      if (v.isDestroyed) return;
-      const c = imageChoisie(v.state);
-      // Plusieurs fichiers se suivent dans l'ordre où ils viennent.
-      if (c && f !== l[0]) v.dispatch(v.state.tr.setSelection(TextSelection.near(v.state.doc.resolve(c.to), 1)));
-      poserIllustration(x)(v.state, v.dispatch);
-    }
-  } catch (e) { avis(erreur(e)); }
-}
 
 // ——— La montrer ———
 const ratio = (n: Node) => n.attrs.l > 0 && n.attrs.h > 0 ? n.attrs.l / n.attrs.h : 1.5;
@@ -302,7 +382,9 @@ export class VueImage implements NodeView {
   private async remplacer() {
     try {
       const x = await choisirIllustration('ig_remplacer_titre');
-      if (x) this.poser({ ...x });
+      if (!x) return;
+      await libre();
+      if (this.finie) avis(t('ig_pas_remplacee'), 9000); else this.poser({ ...x });
     } catch (e) { avis(erreur(e)); }
   }
   private retirer() {
