@@ -333,13 +333,16 @@ fn cote(a: Aligne) -> &'static str {
 fn props(a: &Aspect, f: &Format) -> String {
     let al = cote(a.aligne);
     format!(
-        "<style:paragraph-properties fo:margin-left=\"{}\" fo:margin-right=\"{}\" fo:text-indent=\"{}\" style:auto-text-indent=\"false\" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:line-height=\"{:.0}%\" fo:text-align=\"{al}\" fo:widows=\"2\" fo:orphans=\"2\" fo:keep-with-next=\"{}\" style:contextual-spacing=\"{}\"/>{}",
+        "<style:paragraph-properties fo:margin-left=\"{}\" fo:margin-right=\"{}\" fo:text-indent=\"{}\" style:auto-text-indent=\"false\" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" {} fo:text-align=\"{al}\" fo:widows=\"2\" fo:orphans=\"2\" fo:keep-with-next=\"{}\" style:contextual-spacing=\"{}\"/>{}",
         mm(a.gauche),
         mm(a.droite),
         mm(a.alinea),
         pt(a.avant),
         pt(a.apres),
-        a.interligne * 100.0,
+        match aspect::plancher(a, f) {
+            Some(h) => format!("style:line-height-at-least=\"{}\"", pt(h)),
+            None => format!("fo:line-height=\"{:.0}%\"", a.interligne * 100.0)
+        },
         if a.solidaire { "always" } else { "auto" },
         a.groupe && (a.avant > 0.0 || a.apres > 0.0),
         lettres(a, f)

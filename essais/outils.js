@@ -104,7 +104,24 @@ window.outils = () => {
     }
   };
   const pret = async () => { await attendre(() => K.etat().P && K.actif().ed.ids.length); await dors(300); };
+  /** À la compilation : la présentation qui sert, et une autre prise dans la galerie. On finit sur la liste des réglages. */
+  const cote = q => $('dialog.compiler ' + q), presentee = () => cote('.presentee [data-format]')?.dataset.format,
+    accueillir = async () => {
+      for (let i = 0; i < 5 && cote('[data-cle=co_retour]'); i++) {
+        cote('[data-cle=co_retour]').click();
+        await dors(40);
+      }
+    }, presenter = async id => {
+      await accueillir();
+      cote('.presentee').click();
+      await dors(60);
+      cote(`.presentations [data-tuile="${id}"]`).click();
+      await accueillir();
+    };
   return {
+    presentee,
+    presenter,
+    accueillir,
     bilan,
     K,
     A,

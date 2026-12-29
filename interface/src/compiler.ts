@@ -74,7 +74,12 @@ export async function compiler(selection: string[]): Promise<void> {
   const base = () => formats.find(f => f.id === c.formats[c.sortie])!, format = () => c.retouches[base().id] ?? base();
 
   // ——— Changer la présentation : une copie propre au projet, que l'on peut défaire, enregistrer ou abandonner ———
-  interface Pas { id: string; f: Format | undefined; image?: { doc: string; rang: number; taille: TailleImage } }
+  interface Pas {
+    id: string;
+    f: Format | undefined;
+    choix?: string;
+    image?: { doc: string; rang: number; taille: TailleImage }
+  }
   let faits: Pas[] = [], defaits: Pas[] = [], dernier = 0, dernierOu = '';
   const poser = (id: string, f: Format | undefined) => {
     const b = formats.find(x => x.id === id);
@@ -105,6 +110,14 @@ export async function compiler(selection: string[]): Promise<void> {
       const { doc, rang, taille } = x.image, la = images.find(y => y.doc === doc && y.rang === rang);
       if (la) vers.push({ ...x, image: { doc, rang, taille: la.taille } });
       void tailler(doc, rang, taille);
+      return;
+    }
+    if (x.choix) {
+      vers.push({ ...x, choix: c.formats[c.sortie] });
+      garder_ = vue.document();
+      c.formats[c.sortie] = x.choix;
+      dernier = 0;
+      change();
       return;
     }
     vers.push({ id: x.id, f: c.retouches[x.id] });
@@ -252,7 +265,18 @@ export async function compiler(selection: string[]): Promise<void> {
     return '';
   };
   const atelier: R.Atelier = {
-    c, format, regler, change, aller, familles, variables, dessins, comptes, lecture: lecture(),
+    c,
+    format,
+    presentations: () => formats.map(f => c.retouches[f.id] ?? f),
+    choisir: id => choisir(id),
+    regler,
+    change,
+    aller,
+    familles,
+    variables,
+    dessins,
+    comptes,
+    lecture: lecture(),
     page: () => page, pages: () => pages?.total ?? null, images: () => images,
     retailler: (i, taille) => {
       if (i.rang === null) return;
@@ -330,6 +354,14 @@ export async function compiler(selection: string[]): Promise<void> {
     garder_ = vue.document();
     c.formats[c.sortie] = id;
     [faits, defaits] = [[], []];
+    change();
+  }, choisir = (id: string) => {
+    const choix = c.formats[c.sortie];
+    if (id === choix) return;
+    faits.push({ id: choix, f: undefined, choix });
+    [dernier, defaits] = [0, []];
+    garder_ = vue.document();
+    c.formats[c.sortie] = id;
     change();
   }, ajouter = (f: Format) => { formats = [...formats.filter(x => x.id !== f.id), f]; },
     ecrire = (f: Format) => agir(async () => {
@@ -486,11 +518,7 @@ export async function compiler(selection: string[]): Promise<void> {
     bCompiler.replaceChildren(pic('exporter', 18), T(`lancer_${c.sortie}`));
     droite.replaceChildren(page.nom === 'tout' ? h('div', {
       class: 'titrecol'
-    }, h('h3', {}, t('co_format')), h('span', { class: 'duo' }, h('select', {
-      name: 'format',
-      'aria-label': t('co_format'),
-      onchange: (e: Event) => prendre((e.target as HTMLSelectElement).value)
-    }, ...formats.map(x => h('option', { value: x.id, selected: x.id === base().id }, x.nom))), h('button', {
+    }, h('h3', {}, t('co_format')), h('button', {
       type: 'button',
       class: 'rond',
       'data-cle': 'fo_gerer',
@@ -498,7 +526,7 @@ export async function compiler(selection: string[]): Promise<void> {
       title: t('fo_gerer'),
       'aria-haspopup': 'menu',
       onclick: gerer
-    }, pic('points', 17)))) : h('div', { class: 'titrecol sous' }, h('button', {
+    }, pic('points', 17))) : h('div', { class: 'titrecol sous' }, h('button', {
       type: 'button', class: 'rond', 'data-cle': 'co_retour',
       'aria-label': parent.nom === 'tout' ? t('co_toute') : R.titreDe(atelier, parent),
       title: parent.nom === 'tout' ? t('co_toute') : R.titreDe(atelier, parent), onclick: () => aller(parent)
@@ -573,8 +601,14 @@ export async function compiler(selection: string[]): Promise<void> {
       h('div', {
         class: 'sorties',
         role: 'radiogroup',
-        'aria-label': t('co_produire')
-      }, ...SORTIES.map(s => h('label', { 'data-sortie': s, title: T(`so_${s}_aide`) }, h('input', {
+        'aria-label': t('co_fichier')
+      }, h('span', {
+        class: 'dequoi',
+        'aria-hidden': 'true'
+      }, t('co_fichier_mot')), ...SORTIES.map(s => h('label', {
+        'data-sortie': s,
+        title: T(`so_${s}_aide`)
+      }, h('input', {
         type: 'radio', name: 'sortie', checked: s === c.sortie, 'aria-label': T(`so_${s}`), onchange: () => {
           garder_ = vue.document();
           c.sortie = s;

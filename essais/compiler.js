@@ -1,6 +1,6 @@
 // Écran de compilation, dans la vraie fenêtre. Seule la boîte « enregistrer » du bureau est remplacée : les fichiers sont réellement écrits, puis relus.
 (async () => {
-  const { K, A, S, planter, rac, para, cliche, dors, touche, fin, partie, pret, invoke, boite, remplir, vrai, egal, attendre, bouton, $, $$, fils, fiche, texte, note, CT } = outils();
+  const { presentee, presenter: prendre, accueillir: accueil, K, A, S, planter, rac, para, cliche, dors, touche, fin, partie, pret, invoke, boite, remplir, vrai, egal, attendre, bouton, $, $$, fils, fiche, texte, note, CT } = outils();
   await pret();
   const viser = x => invoke('essai_dialogue', { reponse: x }); await viser(null);
   const D = window.__dossier,
@@ -20,20 +20,15 @@
     await calme();
   }, coche = async n => { champ(n).click(); await calme(); },
     // Une page de réglages s'ouvre depuis la liste de tout ce qui se règle.
-    accueil = async () => {
-      for (let i = 0; i < 4 && $('[data-cle=co_retour]', dlg()); i++) {
-        $('[data-cle=co_retour]', dlg()).click();
-        await dors(40);
-      }
-    }, reglage = async (r, quoi) => {
+    reglage = async (r, quoi) => {
       await accueil();
       $(`[data-rubrique=${r}]`, dlg()).click();
       await dors(60);
       if (quoi) { $(`[data-cle="${quoi}"]`, dlg()).click(); await dors(60); }
       await calme();
     }, tuile = async k => { $(`[data-tuile="${k}"]`, dlg()).click(); await calme(); }, presenter = async id => {
-      await accueil();
-      await choisir('format', id);
+      await prendre(id);
+      await calme();
     },
     valeur = r => $(`[data-rubrique=${r}] small`, dlg()).textContent, titre = () => $('.reglage h3', dlg()).textContent,
     choisi = () => $$('.choisi', vue()), gerer = async nom => {
@@ -111,7 +106,7 @@
     vrai($$('canvas', vue()).every(c => encre(c) > 40), 'CMP-05 chaque page porte du texte');
     egal([
       $('[name=sortie]:checked', dlg()).closest('label').dataset.sortie,
-      champ('format').value
+      presentee()
     ], ['docx', 'manuscrit-fr'], 'CMP-28 manuscrit français par défaut');
     vrai(!$('.alertes', dlg()).textContent, 'CMP-36 aucun avertissement sans raison', $('.alertes', dlg()).textContent);
     vrai(await produire('simple.docx'), 'CMP-05 DOCX écrit par le bouton seul');
@@ -162,7 +157,7 @@
     await ouvrir();
     await sortie('odt');
     vrai(
-      $$('canvas', vue()).length === 2 && champ('format').value === 'manuscrit-fr',
+      $$('canvas', vue()).length === 2 && presentee() === 'manuscrit-fr',
       'CMP-03 ODT : aperçu en pages, manuscrit par défaut'
     );
     vrai(await produire('libre.odt'), 'CMP-03 ODT écrit');
@@ -413,7 +408,7 @@
     ], ['20', false], 'CMP-08 la taille monte d’un point par clic', champ('taille').value);
     await cliche('c-element');
     vrai(
-      !$('.garde', dlg()).hidden && $('.garde', dlg()).textContent.includes('Livre numérique, modifiée'),
+      !$('.garde', dlg()).hidden && $('.garde', dlg()).textContent.includes('Sobre, modifiée'),
       'CMP-26 « modifiée »'
     );
     // Annuler, rétablir : une rafale se défait d'un coup.
@@ -657,12 +652,125 @@
     await calme();
     await fermer();
   });
+  await part('ecran', 'galerie', async () => {
+    await ouvrir();
+    await sortie('pdf');
+    await presenter('manuscrit-fr');
+    const avec = f => S.P.manifeste.reglages.compilation?.formats?.[f], ouvreGalerie = async () => {
+      await accueil();
+      $('.presentee', dlg()).click();
+      await dors(80);
+    }, tuiles = () => $$('.presentations button', dlg()), { formats } = await invoke('formats'),
+      livrees = formats.filter(f => f.integre);
+    await ouvreGalerie();
+    egal(titre(), 'Présentation', 'CMP-26 la carte ouvre la galerie');
+    egal(
+      tuiles().map(b => b.dataset.tuile).sort(),
+      formats.map(f => f.id).sort(),
+      'CMP-26 toutes les présentations y sont'
+    );
+    egal($$('.presentations [aria-pressed=true]', dlg()).map(b => b.dataset.tuile), [
+      'manuscrit-fr'
+    ], 'CMP-26 celle qui sert est marquée');
+    vrai(
+      tuiles().every(b => b.title && !b.title.startsWith('fd_')),
+      'CMP-26 chacune dit ce qu’elle est',
+      tuiles().map(b => b.title)
+    );
+    const faux = tuiles().filter(b => {
+      const f = formats.find(x => x.id === b.dataset.tuile),
+        r = $('.maquettine', b).getBoundingClientRect(), q = b.getBoundingClientRect();
+      return Math.abs(r.width / r.height - f.page.largeur / f.page.hauteur) > .015
+        || r.right > q.right
+        || r.left < q.left;
+    }).map(b => b.dataset.tuile);
+    egal(faux, [], 'CMP-26 les miniatures ont la forme du papier, et tiennent dans leur case');
+    // Aucun style d'ailleurs ne s'invite dans une miniature : ni fond, ni trait, ni ombre.
+    const intrus = $$('.maquettine *', dlg()).filter(e => {
+      const c = getComputedStyle(e);
+      return !e.closest('svg') && (c.backgroundColor !== 'rgba(0, 0, 0, 0)' || c.boxShadow !== 'none'
+        || c.color !== 'rgb(22, 22, 22)' && e.closest('.surlisiere'));
+    }).map(e => e.className);
+    egal(intrus, [], 'CMP-26 miniatures sans rien qui vienne d’un autre écran');
+    await cliche('c-galerie');
+    // Chaque livre livré, tel qu'il sort : sa page, et une ouverture que l'écran reconnaît.
+    const ouvertures = {
+      classique: 'classique',
+      moderne: 'gauche',
+      orne: 'ornement',
+      poche: 'filets',
+      grands: 'grand'
+    },
+      vus = [];
+    for (const f of livrees) {
+      await ouvreGalerie();
+      $(`.presentations [data-tuile="${f.id}"]`, dlg()).click();
+      await calme();
+      const k = $('canvas', vue()), forme = k.width / k.height;
+      if (Math.abs(forme - f.page.largeur / f.page.hauteur) > .015) vus.push([f.id, 'page', forme]);
+      if ($('.presentations [aria-pressed=true]', dlg())?.dataset.tuile !== f.id) vus.push([f.id, 'marque']);
+      if ($('.alertes', dlg()).textContent) vus.push([f.id, $('.alertes', dlg()).textContent]);
+      await cliche(`c-presentation-${f.id}`);
+      if (!ouvertures[f.id]) continue;
+      await reglage('ouvertures');
+      const m = $('.vignettes.ouvertures [aria-pressed=true]', dlg())?.dataset.tuile;
+      if (m !== ouvertures[f.id]) vus.push([f.id, 'ouverture', m]);
+    }
+    egal(vus, [], 'CMP-26 chaque présentation donne sa page et son ouverture');
+    await presenter('orne');
+    await presenter('poche');
+    await touche('z', CT);
+    await calme();
+    egal(presentee(), 'orne', 'CMP-26 Ctrl+Z rend la présentation d’avant');
+    await touche('y', CT);
+    await calme();
+    egal(presentee(), 'poche', 'CMP-26 et Ctrl+Y la reprend');
+    await presenter('orne');
+    await sortie('docx');
+    await presenter('manuscrit-us');
+    await sortie('epub');
+    egal(presentee(), 'numerique', 'CMP-26 la liseuse a la sienne');
+    await reglage('ouvertures');
+    await tuile('filets');
+    await sortie('pdf');
+    await accueil();
+    egal(presentee(), 'orne', 'CMP-26 le PDF a gardé la sienne');
+    await presenter('numerique');
+    await reglage('ouvertures');
+    egal(
+      $('.vignettes.ouvertures [aria-pressed=true]', dlg())?.dataset.tuile,
+      'filets',
+      'CMP-26 réglée pour la liseuse, elle l’est aussi en PDF'
+    );
+    await accueil();
+    $('[data-cle=fo_revenir]', dlg()).click();
+    await calme();
+    await presenter('orne');
+    await fermer();
+    egal([
+      avec('pdf'),
+      avec('docx'),
+      avec('epub')
+    ], ['orne', 'manuscrit-us', 'numerique'], 'CMP-26 retenues avec le livre');
+    await ouvrir();
+    await sortie('docx');
+    await presenter('manuscrit-fr');
+    await sortie('pdf');
+    await presenter('manuscrit-fr');
+    await fermer();
+  });
   await part('ecran', 'présentations', async () => {
     const siennes = () => invoke('formats').then(r => r.formats.filter(x => !x.integre)), n = 'Mon poche';
     await ouvrir();
     await sortie('pdf');
     await presenter('manuscrit-fr');
-    const avant = $$('[name=format] option', dlg()).length;
+    const combien = async () => {
+      $('.presentee', dlg()).click();
+      await dors(60);
+      const k = $$('.presentations button', dlg()).length;
+      await accueil();
+      return k;
+    }, nommee = () => $('.presentee b', dlg()).textContent, avant = await combien();
     await reglage('page');
     champ('papier').focus();
     await choisir('papier', 'pa_poche');
@@ -692,8 +800,8 @@
     await calme();
     egal(
       [
-        $$('[name=format] option', dlg()).length,
-        champ('format').selectedOptions[0].textContent,
+        await combien(),
+        nommee(),
         $('.garde', dlg()).hidden
       ],
       [avant + 1, n, true],
@@ -728,7 +836,7 @@
     $$('dialog')[1].querySelector('.fort').click();
     await calme();
     egal((await siennes()).length, 1, 'CMP-26 supprimée');
-    egal(champ('format').value, 'manuscrit-fr', 'CMP-26 retour à la présentation livrée');
+    egal(presentee(), 'manuscrit-fr', 'CMP-26 retour à la présentation livrée');
     await sortie('txt');
     await presenter((await siennes())[0].id);
     vrai(vue().textContent.includes('Escale Un'), 'CMP-10 « Un, Deux, Trois »', vue().textContent.slice(0, 300));
@@ -736,7 +844,7 @@
     for (const x of await siennes()) await invoke('format_supprimer', { id: x.id });
     await ouvrir();
     vrai(
-      champ('format').selectedOptions[0].textContent === n && vue().textContent.includes('Escale Un'),
+      nommee() === n && vue().textContent.includes('Escale Un'),
       'CMP-26 présentation absente : reprise de la copie du projet'
     );
     await gerer('Dupliquer');

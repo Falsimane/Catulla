@@ -1,7 +1,7 @@
 // Petites pages dessinées à l'écran : une ouverture de chapitre, une sorte de texte. Tout est en cadratins : la même pièce sert à toutes les tailles.
-import type { Aligne, Casse, Element, Format, MiseEnPage } from './compilation.ts';
+import { miseEnPageDe, type Aligne, type Casse, type Element, type Format, type MiseEnPage } from './compilation.ts';
 import { h } from './dom.ts';
-import { elementDe, lignes, lireNumero, numeroEcrit, signeDe, TEXTES, type Signe } from './ouvertures.ts';
+import { chapitreDe, elementDe, lignes, lireNumero, numeroEcrit, signeDe, TEXTES, type Signe } from './ouvertures.ts';
 import { t } from './textes.ts';
 
 const COTES: Record<Aligne, string> = { gauche: 'left', centre: 'center', droite: 'right', justifie: 'justify' },
@@ -105,4 +105,38 @@ export function carte(m: MiseEnPage | undefined, f: Format, dessins: Dessins, ti
   return [...r, ...alineas(1, m, f, 1), h('div', { class: 'entre' }, ...(m.entre === 'rien' ? [] : [m.entre === 'blanc'
     ? '\u00a0'
     : signe(signeDe(m.separateur, m.dessin), m.dessin ?? '', m.separateur, f, dessins)])), ...alineas(2, m, f, 2)];
+}
+/** Une page de chapitre en miniature, dans les proportions du vrai papier. Tracée en grand puis réduite : aucun texte n'est trop petit pour le moteur. */
+export function feuillet(f: Format, dessins: Dessins, haut: number): HTMLElement {
+  const p = f.page, c = f.texte.corps * .3528, m = chapitreDe(f), titre = t('mi_titre'), nom = (x: string) => x.replace(
+    /["\\]/g,
+    ''
+  ), bande = (v: string[], place: string) => h('div', { class: 'surlisiere', style: place }, ...v.map(x => h(
+    'span',
+    {},
+    x.replace(/\{pages?\}/g, '1').replace(/\{[^}]*\}/g, titre)
+  ))), e = f.entetes, contenu: Node[] = [];
+  // Les titres ont parfois leur police.
+  const tete = (x: MiseEnPage) => h('div', {
+    style: f.policeTitres ? `font-family:"${nom(f.policeTitres)}",sans-serif` : ''
+  }, ouverture(x, f, dessins, titre));
+  if (m) contenu.push(tete(m));
+  if (m?.synopsis) contenu.push(h('p', { style: 'font-style:italic' }, t('mi_4')));
+  if (!m || m.texte) for (let i = 0; i < 20; i += 4) contenu.push(...alineas(4, m ?? null, f, i));
+  else {
+    // Un synopsis : des titres et des résumés, sans le texte.
+    const s = miseEnPageDe(f, 'scene', 'scene');
+    for (let i = 1; s && i < 4; i++) contenu.push(tete(s), h('p', {}, t(`mi_${i}` as 'mi_1')));
+  }
+  return h('span', {
+    class: 'maquettine', style: `width:${Math.round(haut * p.largeur / p.hauteur)}px;height:${haut}px`
+  }, h('span', {
+    class: 'grandeur', style: [
+      `width:${em(p.largeur / c)}`, `height:${em(p.hauteur / c)}`,
+      `padding:${[p.haut, p.exterieur, p.bas, p.interieur].map(x => em(x / c)).join(' ')}`,
+      `transform:scale(${haut * c / p.hauteur / 10})`, `line-height:${f.texte.interligne * 1.15}`,
+      `text-align:${f.texte.justifie ? 'justify' : 'left'}`, `font-family:"${nom(f.texte.police)}",Garamond,serif`
+    ].join(';')
+  }, h('span', { class: 'texte' }, ...contenu), e.debutSansTete ? '' : bande(e.tete, `top:${em(p.haut * .5 / c)}`),
+    bande(e.pied, `bottom:${em(p.bas * .45 / c)}`)));
 }

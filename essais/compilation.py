@@ -4,7 +4,7 @@ import json, os, re, shutil, subprocess, sys, tempfile, zipfile, concurrent.futu
 from lecture import *
 D = tempfile.mkdtemp(dir=f'{R}/essais/sortie', prefix='compil-'); polices_livrees(D); ids, compiler = atelier(D)
 try:
-    F = ['manuscrit-fr', 'manuscrit-us', 'livre', 'numerique', 'synopsis', 'epreuve']
+    F = ['manuscrit-fr', 'manuscrit-us', 'livre', 'numerique', 'synopsis', 'epreuve', 'classique', 'moderne', 'orne', 'poche', 'grands']
     with cf.ThreadPoolExecutor(4) as pool:
         nus = compiler('manuscrit-fr', options={'sansNotes': True, 'table': False, 'sansLiens': True}); avec = {f: compiler(f) for f in F}; v = {f: pool.submit(epubcheck, avec[f]) for f in F}
         odt, odtm = pool.submit(libre, avec['livre'], 'pdf', 'odt'), pool.submit(libre, avec['manuscrit-fr'], 'pdf', 'odt'); odtf = pool.submit(libre, avec['livre'], 'fodt', 'odt')

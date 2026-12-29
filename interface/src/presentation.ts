@@ -6,7 +6,7 @@ import type { Allure } from './styles.ts';
 import { h } from './dom.ts';
 import { pic } from './icones.ts';
 import * as M from './manettes.ts';
-import { alineas, carte, dessiner, ouverture, signe, type Dessins } from './miniature.ts';
+import { alineas, carte, dessiner, feuillet, ouverture, signe, type Dessins } from './miniature.ts';
 import * as O from './ouvertures.ts';
 import {
   ILLUSTRATIONS, LIVRE, miseEnPageDe, type Aligne, type Compilation, type Element, type Filet, type Format,
@@ -16,7 +16,8 @@ import type { Prise } from './feuilleter.ts';
 import { t, type Cle } from './textes.ts';
 
 const T = t as (c: string, v?: Record<string, string | number>) => string;
-export type Nom = 'tout' | 'livre' | 'ouvertures' | 'element' | 'scenes' | 'texte' | 'styles' | 'page' | 'sortes'
+export type Nom = 'tout' | 'galerie' | 'livre' | 'ouvertures' | 'element' | 'scenes' | 'texte' | 'styles' | 'page'
+  | 'sortes'
   | 'notes'
   | 'table' | 'fichier' | 'bandes' | 'composer' | 'remplacements' | 'image';
 /** Une page de réglages. `quoi` : l'élément, la bande, le type ou l'image (`doc/rang`) choisis ; `mep` : la mise en page visée. */
@@ -25,6 +26,10 @@ export interface Type { id: string; nom: string }
 export interface Atelier {
   c: Compilation;
   format(): Format;
+  /** Toutes les présentations, chacune avec les retouches que ce projet lui a faites. */
+  presentations(): Format[];
+  /** Donne une autre présentation à la sortie en cours. */
+  choisir(id: string): void;
   /** Change la présentation en cours. `redessine` : le panneau se refait ; faux pendant une frappe. */
   regler(f: (f: Format) => void, redessine?: boolean): void;
   /** Un réglage du projet, hors présentation, a changé. */
@@ -53,7 +58,11 @@ const numerique = (a: Atelier) => a.c.sortie === 'epub' || a.c.sortie === 'html'
 const pt = '\u202fpt'.trim(), pour = '%', mm = 'mm',
   CASSES: M.Paire[] = (['normale', 'petitesCapitales', 'majuscules'] as const).map(x => [x, t(`ca_${x}`)]),
   PAPIERS: [Cle, number, number][] = [
-    ['pa_poche', 108, 177], ['pa_livre', 140, 205], ['pa_grand', 155, 240], ['pa_a5', 148, 210], ['pa_a4', 210, 297],
+    [
+      'pa_poche', 108, 177
+    ], [
+      'pa_petit', 129, 198
+    ], ['pa_livre', 140, 205], ['pa_moyen', 152, 229], ['pa_grand', 155, 240], ['pa_a5', 148, 210], ['pa_a4', 210, 297],
     ['pa_letter', 215.9, 279.4]
   ];
 
@@ -141,6 +150,7 @@ export function rubriques(a: Atelier): Nom[] {
 }
 /** Cette page a-t-elle un sens pour la sortie choisie ? */
 export const existe = (a: Atelier, p: Page): boolean => p.nom === 'tout'
+  || p.nom === 'galerie'
   || p.nom === 'element'
   || (p.nom === 'styles' || p.nom === 'image') && allure(a)
   || p.nom === 'composer' && pagine(a) || p.nom === 'texte' && pagine(a) || rubriques(a).includes(p.nom);
@@ -198,10 +208,50 @@ function valeur(a: Atelier, n: Nom): string {
     default: return '';
   }
 }
-const tout = (a: Atelier): Node[] => [h('div', { class: 'rubriques' }, ...rubriques(a).map(n => h('button', {
-  type: 'button', class: 'rubrique', 'data-rubrique': n,
-  onclick: () => a.aller(n === 'bandes' ? { nom: n, quoi: 'haut' } : { nom: n })
-}, h('span', {}, h('b', {}, T(`pr_${n}`)), h('small', {}, valeur(a, n))), pic('droite', 15))))];
+/** Les présentations livrées, dans l'ordre où la galerie les montre : des livres, puis des tirages de travail. */
+export const LIVREES = {
+  lire: ['numerique', 'classique', 'moderne', 'orne', 'poche', 'grands', 'livre'],
+  envoyer: ['manuscrit-fr', 'manuscrit-us', 'epreuve', 'synopsis']
+};
+/** Une présentation en quelques mots : les nôtres ont leur phrase, les autres disent leur papier et leur police. */
+const decrire = (f: Format) => f.integre
+  ? T(`fd_${f.id}`)
+  : `${Math.round(f.page.largeur)} × ${Math.round(f.page.hauteur)}\u00a0mm, ${f.texte.police}`;
+function galerie(a: Atelier): Node[] {
+  const l = a.presentations(), ici = a.format().id, groupe = (titre: Cle, v: Format[]) => v.length ? [
+    h('h4', {}, t(titre)),
+    M.tuiles(t(titre), 'presentations', v.map(f => ({
+      cle: f.id, nom: f.nom, aide: decrire(f), dessin: feuillet(f, a.dessins, 94)
+    })), ici, a.choisir)
+  ] : [], nos = (ids: string[]) => ids.map(i => l.find(f => f.id === i)).filter(f => !!f);
+  return [
+    ...groupe('ga_lire', nos(LIVREES.lire)), ...groupe('ga_envoyer', nos(LIVREES.envoyer)),
+    ...groupe('ga_miennes', l.filter(f => !f.integre))
+  ];
+}
+/** La présentation choisie, en tête : ce que devient le livre, quel que soit le fichier. */
+const choisie = (a: Atelier) => {
+  const f = a.format();
+  return h('button', {
+    type: 'button', class: 'presentee', 'data-cle': 'co_changer',
+    onclick: () => a.aller({ nom: 'galerie' })
+  }, h('span', {
+    'aria-hidden': 'true',
+    'data-format': f.id
+  }, feuillet(f, a.dessins, 98)), h('span', {}, h('b', {}, f.nom), h(
+    'small',
+    {},
+    decrire(f)
+  ), h('span', { class: 'changer' }, t('co_changer'))));
+};
+const tout = (a: Atelier): Node[] => [
+  choisie(a),
+  h('h4', {}, t('co_reglages')),
+  h('div', { class: 'rubriques' }, ...rubriques(a).map(n => h('button', {
+    type: 'button', class: 'rubrique', 'data-rubrique': n,
+    onclick: () => a.aller(n === 'bandes' ? { nom: n, quoi: 'haut' } : { nom: n })
+  }, h('span', {}, h('b', {}, T(`pr_${n}`)), h('small', {}, valeur(a, n))), pic('droite', 15))))
+];
 
 // ——— Titre et auteur ———
 function livre(a: Atelier): Node[] {
@@ -973,6 +1023,7 @@ export function cartes(a: Atelier, p: Page, exemple: (type: string) => string, n
 
 const PAGES: Record<Nom, (a: Atelier, p: Page) => Node[]> = {
   tout,
+  galerie,
   livre,
   ouvertures,
   element,

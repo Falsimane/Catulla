@@ -303,13 +303,13 @@ En bas de la fenêtre, la barre du manuscrit : ce livre visait deux mille cinq c
 **Statistiques…** compte les mots, les signes et les feuillets.
 
 === v7 texte 2 7. Le livre fini
-synopsis: Un bouton, et le manuscrit devient un fichier Word, un PDF ou un livre numérique.
+synopsis: Un bouton, et le manuscrit devient un fichier Word, un PDF ou un livre pour liseuse.
 
 Le bouton Compiler, en haut à droite, réunit les scènes, numérote les chapitres et met en page. L'aperçu change à mesure que vous choisissez.
 Ce livre a une page de dédicace, prise dans [Pages de début](debut). Ce qui est dans la Recherche n'entre jamais dans le livre, sauf si on le demande ainsi.
 En face du premier chapitre, [une carte](planche) : c'est une image en **Pleine page**, seule dans son texte. **Image…** en pose une où l'on écrit.
 ## À regarder
-Choisissez « Livre numérique », puis « PDF » : le même texte, deux livres. Cliquez sur un titre de chapitre, au centre : son réglage s'ouvre à droite. Essayez **Ouverture des chapitres**, et feuilletez.
+Choisissez « Liseuse », puis « PDF » : le même texte, deux fichiers. À droite, « Changer » donne au livre une autre allure. Cliquez sur un titre de chapitre, au centre : son réglage s'ouvre à droite. Essayez **Ouverture des chapitres**, et feuilletez.
 Quand vous aurez fait le tour, fermez ce projet et créez le vôtre : **Nouveau projet…**, modèle « Roman » ou « Recueil de nouvelles ».
 
 === trait separateur 1 Le livre

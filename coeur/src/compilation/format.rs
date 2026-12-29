@@ -647,9 +647,19 @@ pub fn integres() -> Vec<Format> {
         ..Default::default()
     };
     v.push(f);
-    let mut f = commun("numerique", "Livre numérique");
+    // L'allure du livre numérique, sur une page de papier : la même partout.
+    let mut f = commun("numerique", "Sobre");
+    f.page = Page {
+        largeur: 129.0,
+        hauteur: 198.0,
+        haut: 16.0,
+        bas: 19.0,
+        interieur: 15.0,
+        exterieur: 15.0,
+        vis_a_vis: false
+    };
     f.texte = Texte {
-        police: "Liberation Serif".into(),
+        police: "Noto Serif".into(),
         corps: 12.0,
         interligne: 1.2,
         alinea: 6.0,
@@ -669,6 +679,145 @@ pub fn integres() -> Vec<Format> {
     );
     f.entetes.pied = t3("", "{page}", "");
     f.table = Table { active: true, ..Default::default() };
+    v.push(f);
+    // Les livres : même construction, une allure chacun. Chaque ouverture est l'une des huit de l'écran (`ouvertures.ts`).
+    let livre = |id: &str, nom: &str, (l, h, haut, bas, int, ext): (f32, f32, f32, f32, f32, f32), police: &str,
+    corps: f32, interligne: f32, partie: AspectTitre| {
+        let mut f = commun(id, nom);
+        f.page = Page { largeur: l, hauteur: h, haut, bas, interieur: int, exterieur: ext, vis_a_vis: true };
+        f.texte = Texte {
+            police: police.into(),
+            corps,
+            interligne,
+            alinea: 5.0,
+            apres: 0.0,
+            justifie: true,
+            cesure: true,
+            grille: true
+        };
+        f.page_de_titre = PageTitre::Livre;
+        f.table = Table { active: true, fin: true, ..Default::default() };
+        f.entetes = Entetes {
+            pied: t3("", "{page}", ""),
+            pied_paire: t3("", "{page}", ""),
+            debut_sans_tete: true,
+            taille: 9.0,
+            ..Default::default()
+        };
+        f.mises_en_page = chapitres(partie, 5, Saut::Belle, Entre::Texte, "{n}\n");
+        for m in &mut f.mises_en_page { if m.id == "scene-titree" { m.aspect.taille = corps + 2.0 } }
+        f
+    };
+    let ouvrir = |f: &mut Format, prefixe: &str, g: &dyn Fn(&mut MiseEnPage)| for m in &mut f.mises_en_page {
+        if m.niveau == 2 { g(m) }
+        if m.id == "chapitre" { m.prefixe = prefixe.into() } else { m.numero = None }
+    };
+    let ligne = |taille: f32, gras: bool, aligne: Aligne, casse: Casse, ecart: f32, apres: f32| Element {
+        ecart,
+        apres,
+        ..Element::depuis(&asp(taille, gras, aligne, 0.0, 0.0), casse)
+    };
+    let courants = |e: &mut Entetes, gauche: [String; 3], droite: [String; 3]| {
+        e.tete_paire = gauche;
+        e.tete = droite
+    };
+    let titre = |taille: f32, apres: f32| asp(taille, false, Aligne::Centre, 0.0, apres);
+    let mut f = livre(
+        "classique",
+        "Classique",
+        (140.0, 205.0, 21.0, 22.0, 20.0, 17.0),
+        "EB Garamond",
+        12.0,
+        1.15,
+        titre(18.0, 30.0)
+    );
+    ouvrir(&mut f, "{n:ROMAIN}\n", &|m| {
+        m.aspect = titre(15.5, 30.0);
+        m.casse = Casse::PetitesCapitales;
+        m.intitule = Some(ligne(15.5, false, Aligne::Centre, Casse::PetitesCapitales, 5.0, 0.0));
+        m.numero = Some(ligne(23.0, false, Aligne::Centre, Casse::Normale, 0.0, 3.5));
+        m.lettrine = 3
+    });
+    courants(&mut f.entetes, t3("", "{titre}", ""), t3("", "{chapitre}", ""));
+    f.entetes.haut = Some(Bande { taille: 9.0, italique: true, ..Default::default() });
+    v.push(f);
+    let mut f = livre(
+        "moderne",
+        "Moderne",
+        (140.0, 205.0, 19.0, 22.0, 19.0, 18.0),
+        "Crimson Pro",
+        11.5,
+        1.2,
+        asp(23.0, true, Aligne::Gauche, 0.0, 29.0)
+    );
+    f.police_titres = "Liberation Sans".into();
+    ouvrir(&mut f, "{n}\n", &|m| {
+        m.aspect = asp(23.0, true, Aligne::Gauche, 0.0, 29.0);
+        m.numero = Some(Element {
+            couleur: "#6a6a6a".into(),
+            ..ligne(12.5, true, Aligne::Gauche, Casse::Normale, 0.0, 0.0)
+        });
+        m.filet_bas = Some(Filet { longueur: 12.0, epaisseur: 2.0, espace: 10.5, ..Default::default() })
+    });
+    for m in &mut f.mises_en_page { if m.id == "scene" { m.entre = Entre::Blanc } }
+    f.entetes.pied = t3("", "", "{page}");
+    f.entetes.pied_paire = t3("{page}", "", "");
+    v.push(f);
+    let mut f = livre(
+        "orne",
+        "Orné",
+        (148.0, 210.0, 23.0, 24.0, 21.0, 19.0),
+        "TeX Gyre Pagella",
+        11.0,
+        1.2,
+        titre(18.5, 25.5)
+    );
+    ouvrir(&mut f, "Chapitre {n:mot}\n", &|m| {
+        m.aspect = titre(18.5, 25.5);
+        m.blancs = 4;
+        m.numero = Some(ligne(11.5, false, Aligne::Centre, Casse::PetitesCapitales, 5.0, 3.5));
+        m.ornement = Some(Ornement { apres: 10.0, ..Default::default() });
+        m.lettrine = 3
+    });
+    for m in &mut f.mises_en_page { if m.id == "scene" { m.dessin = "fleuron".into() } }
+    f.dessin = "fleuron".into();
+    courants(&mut f.entetes, t3("", "{titre}", ""), t3("", "{chapitre}", ""));
+    v.push(f);
+    let mut f = livre(
+        "poche",
+        "Poche",
+        (108.0, 177.0, 14.0, 15.0, 14.0, 11.0),
+        "Crimson Pro",
+        10.5,
+        1.05,
+        titre(18.0, 27.5)
+    );
+    ouvrir(&mut f, "Chapitre {n:ordinal}\n", &|m| {
+        m.aspect = titre(18.0, 27.5);
+        m.numero = Some(ligne(9.0, false, Aligne::Centre, Casse::Majuscules, 22.0, 3.0));
+        m.filet_haut = Some(Filet { espace: 10.5, ..Default::default() });
+        m.filet_bas = m.filet_haut.clone()
+    });
+    for m in &mut f.mises_en_page { if m.id == "scene" { m.separateur = "*".into() } }
+    f.separateur = "*".into();
+    courants(&mut f.entetes, t3("{auteur}", "", ""), t3("", "", "{titre}"));
+    v.push(f);
+    let mut f = livre(
+        "grands",
+        "Grands caractères",
+        (155.0, 240.0, 20.0, 22.0, 19.0, 17.0),
+        "Baskervville",
+        16.0,
+        1.25,
+        AspectTitre { italique: true, ..titre(26.0, 40.0) }
+    );
+    (f.texte.justifie, f.texte.cesure) = (false, false);
+    ouvrir(&mut f, "{n}\n", &|m| {
+        m.aspect = AspectTitre { italique: true, ..titre(23.0, 40.0) };
+        m.blancs = 1;
+        m.numero = Some(ligne(80.0, false, Aligne::Centre, Casse::Normale, 0.0, 5.0))
+    });
+    f.entetes.taille = 15.0;
     v.push(f);
     // Les titres et les résumés, sans le texte : pour travailler ou pour un dossier d'éditeur.
     let mut f = commun("synopsis", "Synopsis");

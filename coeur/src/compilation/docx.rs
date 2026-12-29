@@ -313,12 +313,15 @@ fn id_role(mep: usize, r: Role) -> String {
 fn ppr(a: &Aspect, f: &Format) -> String {
     let jc = jc(a.aligne);
     format!(
-        "{}<w:widowControl/>{}<w:spacing w:before=\"{}\" w:after=\"{}\" w:line=\"{}\" w:lineRule=\"auto\"/><w:ind w:left=\"{}\" w:right=\"{}\" w:firstLine=\"{}\"/>{}<w:jc w:val=\"{jc}\"/>",
+        "{}<w:widowControl/>{}<w:spacing w:before=\"{}\" w:after=\"{}\" {}/><w:ind w:left=\"{}\" w:right=\"{}\" w:firstLine=\"{}\"/>{}<w:jc w:val=\"{jc}\"/>",
         if a.solidaire { "<w:keepNext/>" } else { "" },
         if f.texte.cesure && a.aligne == Aligne::Justifie { "" } else { "<w:suppressAutoHyphens/>" },
         tw(a.avant),
         tw(a.apres),
-        (a.interligne * 240.0).round() as i32,
+        match aspect::plancher(a, f) {
+            Some(h) => format!("w:line=\"{}\" w:lineRule=\"atLeast\"", tw(h)),
+            None => format!("w:line=\"{}\" w:lineRule=\"auto\"", (a.interligne * 240.0).round() as i32)
+        },
         mm(a.gauche),
         mm(a.droite),
         mm(a.alinea),

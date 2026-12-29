@@ -331,6 +331,7 @@ export function poserBande(e: Entetes, haut: boolean, plus: Partial<Bande>) {
 // ——— Réglages d'avant la 1.4.0 ———
 /** Les choix qui passaient outre au format (table, notes, page de titre, types de section) entrent dans la présentation de chaque sortie : l'écran ne montre plus qu'un réglage pour chaque chose. */
 export function verser(c: Compilation, formats: Format[], types: { id: string; nom: string }[]) {
+  rajeunir(c.retouches.numerique, formats.find(f => f.id === 'numerique'));
   const o = c.options;
   for (const id of new Set([...Object.values(c.formats), ...Object.keys(c.associations)])) {
     const base = c.retouches[id] ?? formats.find(f => f.id === id);
@@ -349,6 +350,16 @@ export function verser(c: Compilation, formats: Format[], types: { id: string; n
 }
 
 // ——— Sortes de texte ———
+/** « Sobre », avant la 1.6.0, était « Livre numérique » : une feuille A4 que personne n'avait choisie. Une retouche faite alors prend la page d'aujourd'hui, sauf si son papier ou son texte ont été réglés. */
+function rajeunir(f: Format | undefined, neuve: Format | undefined) {
+  if (!f || !neuve) return;
+  const { page: p, texte: x } = f;
+  if (p.largeur !== 210 || p.hauteur !== 297 || [p.haut, p.bas, p.interieur, p.exterieur].some(m => m !== 25)) return;
+  if (x.police !== 'Liberation Serif' || x.corps !== 12) return;
+  f.nom = neuve.nom;
+  f.page = { ...neuve.page, visAVis: p.visAVis };
+  f.texte = { ...x, police: neuve.texte.police };
+}
 /** Donne à un type sa propre mise en page dès qu'il en partage une avec un autre : le régler ne change que lui. */
 export function propre(
   f: Format,

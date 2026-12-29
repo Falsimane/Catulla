@@ -45,6 +45,12 @@ pub fn mesures(f: &Format) -> (f32, f32) {
     // Les liseuses mesurent une ligne avec les hauteurs « hhea ».
     (cap.clamp(0.4, 0.9), ((t.ascender() as f32 + t.descender() as f32) / 2.0 / u).clamp(0.1, 0.6))
 }
+/// Hauteur d'une ligne telle que la police la demande, en cadratins.
+pub fn hauteur(f: &Format) -> Option<f32> {
+    let (_, p) = presente(f, Police::Texte)?;
+    let t = p.ttf();
+    Some((t.ascender() as f32 - t.descender() as f32 + t.line_gap() as f32) / t.units_per_em() as f32)
+}
 /// Une police dont l'auteur interdit l'inclusion ne part pas dans un livre.
 fn permise(p: &Font) -> bool {
     use ttf_parser_024::Permissions::*;

@@ -138,8 +138,13 @@ export const puces = (l: readonly Paire[], v: string, f: (v: string) => void) =>
 }, ...l.map(([k, n]) => h('button', {
   type: 'button', 'data-cle': `puce:${k}`, 'aria-pressed': String(k === v), onclick: () => { if (k !== v) f(k); }
 }, n)));
-export const tuiles = (nom: string, classe: string, l: { cle: string; nom: string; dessin: Node }[], v: string, f: (
+export const tuiles = (nom: string, classe: string, l: {
+  cle: string;
+  nom: string;
+  dessin: Node;
+  aide?: string
+}[], v: string, f: (
   v: string
 ) => void) => h('div', { class: 'vignettes ' + classe, role: 'group', 'aria-label': nom }, ...l.map(x => h('button', {
-  type: 'button', 'data-tuile': x.cle, 'aria-pressed': String(x.cle === v), onclick: () => f(x.cle)
+  type: 'button', 'data-tuile': x.cle, 'aria-pressed': String(x.cle === v), title: x.aide, onclick: () => f(x.cle)
 }, h('span', { class: 'dessin', 'aria-hidden': 'true' }, x.dessin), h('span', { class: 'nom' }, x.nom))));

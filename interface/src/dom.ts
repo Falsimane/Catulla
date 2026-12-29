@@ -2,6 +2,11 @@ import { t, type Cle } from './textes.ts';
 import { pic } from './icones.ts';
 import { enTete, nomPolice } from './polices.ts';
 type Att = Record<string, unknown>; export type Enfant = Node | string | null | false | undefined;
+/**
+ * De quoi dessiner sur une toile que l'on garde. Sans cette option, WebKit la confie à la carte graphique et l'oublie quand elle
+ * quitte la page : elle revient blanche à l'écran, alors que ses points se lisent toujours.
+ */
+export const pinceau = (k: HTMLCanvasElement) => k.getContext('2d', { willReadFrequently: true })!;
 export function h<K extends keyof HTMLElementTagNameMap>(b: K, a: Att = {}, ...e: Enfant[]): HTMLElementTagNameMap[K] {
   const x = document.createElement(b);
   for (const [k, v] of Object.entries(a)) {

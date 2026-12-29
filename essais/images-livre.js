@@ -1,6 +1,6 @@
 // Les images du texte dans l'écran de compilation : les voir, les désigner, les régler, et retrouver leur taille dans le texte.
 (async () => {
-  const { K, S, planter, rac, para, cliche, dors, touche, fin, partie, pret, invoke, vrai, egal, attendre, $, $$, fils, boite, remplir } = outils();
+  const { presenter, K, S, planter, rac, para, cliche, dors, touche, fin, partie, pret, invoke, vrai, egal, attendre, $, $$, fils, boite, remplir } = outils();
   await pret();
   const dlg = () => $('dialog.compiler'), vue = () => $('.vue', dlg()).shadowRoot, calme = async () => {
     await dors(320);
@@ -162,8 +162,7 @@
   await partie('IMG-13', async () => {
     await sortie('pdf');
     await accueil();
-    const s = $('.compil [name=format]', dlg());
-    remplir(s, 'livre', 'change');
+    await presenter('livre');
     await calme();
     await attendre(() => $('.ou', dlg()).textContent.includes('sur'), 15000);
     egal(alertes().filter(x => x?.startsWith('image')), ['image_floue'], 'IMG-13 l’image trop petite est signalée');

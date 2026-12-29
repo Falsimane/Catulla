@@ -1,6 +1,6 @@
 // L'aperçu de la compilation : le vrai livre, que l'on feuillette, et où chaque élément se laisse désigner d'un clic.
 // Le noyau rend un extrait à la fois (`Vue`) ; ici, on le range en écrans : deux pages côte à côte, un téléphone, ou un texte qui défile.
-import { h } from './dom.ts';
+import { h, pinceau } from './dom.ts';
 import { pic } from './icones.ts';
 import { adresse } from './images.ts';
 import { groupe } from './manettes.ts';
@@ -512,7 +512,7 @@ a{color:inherit}`;
         style: `width:${v.width}px;height:${v.height}px`
       });
     await p.render({
-      canvas: k, canvasContext: k.getContext('2d')!, viewport: v, transform: z === 1 ? undefined : [z, 0, 0, z, 0, 0]
+      canvas: k, canvasContext: pinceau(k), viewport: v, transform: z === 1 ? undefined : [z, 0, 0, z, 0, 0]
     }).promise.catch(() => { });
     const par = new Map<string, Endroit>();
     for (const x of await lire(d, n)) {

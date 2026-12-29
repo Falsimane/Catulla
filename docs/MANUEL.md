@@ -381,9 +381,11 @@ Une scène peut avoir le sien : dans sa fiche, « Objectif », au moins ou au
 
 ![L’écran de compilation : le contenu à gauche, le livre au centre, la présentation à droite](../interface/manuel/compiler.png)
 
+Deux choix, qui ne dépendent pas l’un de l’autre : le **fichier** à produire, en haut, et la **présentation** du livre, à droite.
+
 ### Quel fichier
 
-- **Livre numérique** (EPUB) : pour les liseuses.
+- **Liseuse** (EPUB) : pour les liseuses, les tablettes et les librairies en ligne.
 - **PDF** : pour imprimer, ou pour relire tel quel. C’est le seul fichier exactement pareil à l’écran.
 - **Word** : pour un éditeur. **LibreOffice** : pour ce logiciel.
 - **Page web**, **Markdown** et **Texte** : pour tout le reste.
@@ -392,7 +394,14 @@ Une scène peut avoir le sien : dans sa fiche, « Objectif », au moins ou au
 
 Dans le livre, au centre, cliquez sur un titre, un numéro, un ornement, le signe entre deux scènes, un haut de page ou le texte : son réglage s’ouvre à droite, et la page montre ce qui va changer. La liste de droite mène aux mêmes endroits. **Ctrl+Z** défait un réglage.
 
-La **présentation**, en haut à droite, règle tout d’un coup : manuscrit pour un éditeur, livre imprimé, livre numérique, épreuve à corriger, synopsis. Partez de la plus proche, puis changez ce qui ne vous plaît pas.
+### Quelle présentation
+
+La **présentation** donne son allure au livre d’un seul coup. **Changer**, en haut à droite, ouvre la galerie : un clic, et le livre se refait.
+
+- **Pour lire et imprimer** : Sobre, Classique, Moderne, Orné, Poche, Grands caractères, Livre imprimé.
+- **Pour envoyer ou relire** : Manuscrit pour un éditeur, Manuscrit américain, Épreuve de relecture, Synopsis.
+
+Toutes servent à tous les fichiers : Sobre a la même allure sur une liseuse, en PDF et dans Word. Chaque fichier retient la sienne : par exemple Manuscrit en Word pour l’éditeur, et Classique en PDF pour vos lecteurs. Partez de la plus proche, puis changez ce qui ne vous plaît pas : tout se règle ensuite. **Ctrl+Z** rend la présentation d’avant.
 
 ### L’ouverture des chapitres
 
@@ -406,17 +415,17 @@ Huit ouvertures sont prêtes : sobre, classique, grand chiffre, filets, ornemen
 
 **Sortes de texte** montre une petite page pour chacune : partie, chapitre, scène, prologue… Cliquez sur l’une pour la régler. **Nouvelle sorte** sert à une lettre ou un journal intime, que vous voulez en italique ou en retrait : elle part de celle que vous regardiez, puis se choisit à gauche, en face du nom de chaque texte.
 
-### Livre numérique
+### Pour une liseuse
 
 **Fichier numérique** choisit la couverture, l’endroit où le livre s’ouvre et la table des matières. Tant que vous ne choisissez pas de police, le lecteur garde la sienne ; celle que vous choisissez voyage dans le livre. Lui seul règle la taille, et certaines liseuses simplifient les lettrines : c’est ainsi pour tous les livres. En bas du livre, **Téléphone** le montre sur un petit écran.
 
 Qui connaît le langage CSS peut ajouter sa feuille de style. Une faute est signalée, et la feuille laissée de côté.
 
-### Livre imprimé
+### Pour un livre de papier
 
 **Page et texte** règle le papier, les marges et le texte, et dit combien de pages fera le livre entier. **Haut et bas des pages** choisit ce qui s’écrit sur la page de gauche et sur celle de droite : titre, auteur, chapitre, numéro.
 
-**Lignes face à face**, page Texte, fait tomber les lignes de deux pages voisines à la même hauteur, comme dans un livre d’éditeur. De fins traits verts les montrent à l’écran ; ils ne s’impriment pas. La présentation « Livre imprimé » le fait d’elle-même.
+**Lignes face à face**, page Texte, fait tomber les lignes de deux pages voisines à la même hauteur, comme dans un livre d’éditeur. De fins traits verts les montrent à l’écran ; ils ne s’impriment pas. Les présentations de livres le font d’elles-mêmes, sauf « Sobre ».
 
 ### Les images du livre
 
@@ -426,7 +435,7 @@ Markdown et Texte ne prennent pas les images : un avertissement le rappelle.
 
 ### Garder votre présentation
 
-Vos réglages restent dans le livre. **Enregistrer…**, en bas à droite, en fait une présentation à votre nom, que vos autres livres verront aussi ; la flèche à côté revient à celle d’origine. Le bouton **⋯** sert à dupliquer, exporter ou supprimer.
+Vos réglages restent dans le livre. **Enregistrer…**, en bas à droite, en fait une présentation à votre nom, que vos autres livres verront aussi, dans la galerie ; la flèche à côté revient à celle d’origine. Le bouton **⋯** sert à dupliquer, exporter ou supprimer.
 
 ### Quelle police
 
