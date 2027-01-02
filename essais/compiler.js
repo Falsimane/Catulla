@@ -60,7 +60,7 @@
     ]
   });
   let ids, annexe, structure;
-  // « compiler:fichiers », « compiler:ecran » et « compiler:pages » jouent chacune sa part ; sans part, tout.
+  // « compiler:fichiers », « compiler:ecran », « compiler:galerie » et « compiler:pages » jouent chacune sa part ; sans part, tout.
   const P = window.__partie, part = (p, nom, f) => !P || P === p ? partie(nom, f) : null;
   await partie('préparation', async () => {
     await K.modifier(fils(rac().manuscrit), () => ({ inclureCompilation: false }));
@@ -667,7 +667,7 @@
     await calme();
     await fermer();
   });
-  await part('ecran', 'galerie', async () => {
+  await part('galerie', 'galerie', async () => {
     await ouvrir();
     await sortie('pdf');
     await presenter('manuscrit-fr');
@@ -774,7 +774,7 @@
     await presenter('manuscrit-fr');
     await fermer();
   });
-  await part('ecran', 'présentations', async () => {
+  await part('galerie', 'présentations', async () => {
     const siennes = () => invoke('formats').then(r => r.formats.filter(x => !x.integre)), n = 'Mon poche';
     await ouvrir();
     await sortie('pdf');
@@ -876,7 +876,7 @@
     await presenter('manuscrit-fr');
     await fermer();
   });
-  await part('ecran', 'sorte nouvelle', async () => {
+  await part('galerie', 'sorte nouvelle', async () => {
     const [, b1] = ids, avant = structuredClone(S.P.manifeste.reglages.typesSection);
     await ouvrir();
     await sortie('epub');
@@ -917,7 +917,7 @@
     await fermer();
     S.P.manifeste = await invoke('regler', { reglages: { typesSection: avant } });
   });
-  await part('ecran', 'couverture', async () => {
+  await part('galerie', 'couverture', async () => {
     await ouvrir();
     await sortie('epub');
     await reglage('fichier');

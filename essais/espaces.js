@@ -89,7 +89,7 @@
     await dors(250);
     K.lancer('classeur');
     await dors(100);
-    K.prefs.theme = 'clair';
+    K.prefs.theme = 'sepia';
     K.lancer('garder_espace');
     await boite();
     await dors(60);
@@ -112,7 +112,7 @@
       ratio: K.prefs.ratio,
       modes: ['texte', 'texte'],
       suivi: false,
-      theme: 'clair'
+      theme: 'sepia'
     }, 'NAV-09 ce qui est retenu');
     K.prefs.theme = 'sombre';
     await prendre('ecrire');
@@ -123,8 +123,8 @@
       etat()[2],
       K.prefs.theme,
       nom()
-    ], ['dessous', 'clair', 'Le soir'], 'NAV-09 Maj+F4 ramène le premier des vôtres');
-    vrai(document.documentElement.dataset.theme === 'clair', 'NAV-09 thème appliqué');
+    ], ['dessous', 'sepia', 'Le soir'], 'NAV-09 Maj+F4 ramène le premier des vôtres');
+    vrai(document.documentElement.dataset.theme === 'sepia', 'NAV-09 thème appliqué');
     K.lancer('aller_a');
     await boite();
     remplir($('dialog input'), 'construire');

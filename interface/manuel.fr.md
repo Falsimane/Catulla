@@ -435,7 +435,7 @@ Pour une seule scène, les versions suffisent : voyez [Garder les anciennes vers
 
 # Régler Catulla {regler}
 
-[[preferences]] tient en quelques pages : affichage, typographie, mode focus, orthographe, enregistrement. Le thème suit celui du bureau, ou reste clair ou sombre.
+[[preferences]] tient en quelques pages : affichage, typographie, mode focus, orthographe, enregistrement. Le thème habille toute la fenêtre : il suit le bureau, clair ou sombre, ou reste celui que vous choisissez. **Sépia** pose un texte brun sur un fond crème, **Anthracite** un texte ivoire sur un gris chaud : les deux fatiguent moins les yeux que le blanc et le noir. Le livre compilé ne change pas.
 
 - [[zoom_plus]], [[zoom_moins]] et [[zoom_normal]] changent la taille du texte à l'écran, pas dans le livre.
 - La **barre de menus**, en option dans la page Affichage, étale les menus en haut de la fenêtre.
