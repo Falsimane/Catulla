@@ -1,7 +1,7 @@
 // Préférences : forme, valeurs par défaut, lecture tolérante. Pur, essayé à part.
 import { REGLES, type Regles } from './typo.ts';
 import type { Aspect } from './passages.ts';
-import type { Espace } from './dispositions.ts';
+import type { Espace, Theme } from './dispositions.ts';
 export interface EtatVolet { sel: string[]; doc?: string; pos?: number; isole?: string[]; verrou?: boolean }
 export interface EtatProjet {
   doc?: string;
@@ -42,7 +42,7 @@ export type Cible = 'actif' | 'autre' | 'premier' | 'second' | 'aucun';
 export type Division = 'non' | 'cote' | 'dessous'; export type Onglet = 'fiche' | 'notes' | 'signets' | 'instantanes';
 export interface Prefs {
   apparence: number;
-  theme: 'auto' | 'clair' | 'sombre';
+  theme: 'auto' | Theme;
   police: string;
   taille: number;
   largeur: number;

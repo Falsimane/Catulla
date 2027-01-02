@@ -23,6 +23,26 @@
   --fleche:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%239caaa4' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
   --ombre:0 1px 2px rgba(0,0,0,.35); --haute:0 18px 50px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.35); color-scheme:dark;
 }
+/* Sépia et Anthracite donnent toutes leurs couleurs : un essai unitaire compare les quatre thèmes et leurs contrastes. */
+:root[data-theme=sepia] {
+  --r1:#a33226; --r2:#2b568f; --r3:#2d6a3c; --r4:#743c92; --r5:#825000; --jaune:#f3da86; --vert:#cbdda6; --bleu:#c3d8e0;
+  --rose:#efc9c4; --table:#e6dac3; --feuille:#f6eedd; --creux:#eee4d0; --champ:#fbf5e8; --trait:#dacdb3; --fort:#b7a686;
+  --encre:#3b3025; --doux:#64563f; --accent:#2b5a47; --sur:#fbf5e8; --teinte:#dcdfc4; --survol:#dccfb5;
+  --choisi:#fbf5e8; --segment:#fbf5e8; --abricot:#bf6632; --flottant:#fbf5e8; --voile:rgba(59,48,37,.34);
+  --rail:#d3c5a8; --alerte:#983a26; --pale:#7d6e55; --fond-apercu:#d6c8ad; --recherche:#eee4d0;
+  --fleche:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2364563f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+  --ombre:0 1px 2px rgba(74,56,30,.08); --haute:0 18px 50px rgba(74,56,30,.24),0 2px 8px rgba(74,56,30,.12);
+  color-scheme:light;
+}
+:root[data-theme=anthracite] {
+  --r1:#f3a093; --r2:#93bdf2; --r3:#93d3a0; --r4:#d3adee; --r5:#e8ba6c; --jaune:#5f5220; --vert:#3d5232; --bleu:#35495f;
+  --rose:#623a42; --table:#1f1c1a; --feuille:#2a2725; --creux:#252220; --champ:#35312e; --trait:#3c3733; --fort:#5b544d;
+  --encre:#dcd3c5; --doux:#ada294; --accent:#9cc9ae; --sur:#17231c; --teinte:#343f37; --survol:#312d2a;
+  --choisi:#3a3531; --segment:#3f3a35; --abricot:#e39a63; --flottant:#35312e; --voile:rgba(0,0,0,.5); --rail:#48423c;
+  --alerte:#ee907c; --pale:#8d8376; --fond-apercu:#171513; --recherche:#2a2725;
+  --fleche:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ada294' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+  --ombre:0 1px 2px rgba(0,0,0,.3); --haute:0 18px 50px rgba(0,0,0,.5),0 2px 8px rgba(0,0,0,.32); color-scheme:dark;
+}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{font:14px/1.4 var(--ui);color:var(--encre);background:var(--table);overflow:hidden}
@@ -903,6 +923,8 @@ dialog.prefs{width:840px;max-width:94vw}
 .fond{flex:1;min-width:0;height:min(66vh,480px);overflow:auto;padding:22px 26px 14px}
 .fond .champ{min-height:50px}
 .fond .champ select{max-width:240px}
+.fond .champ:has(>.segments){grid-template-columns:auto minmax(0,1fr)}
+.fond .champ>.segments{flex-wrap:wrap;justify-self:end}
 .glis{display:flex;align-items:center;gap:12px;font-size:13.5px;color:var(--doux);font-variant-numeric:tabular-nums}
 .glis input{width:180px}
 .glis output{min-width:124px;text-align:right}
@@ -2021,7 +2043,7 @@ dialog.depart .chapitres small{color:var(--doux)}
   position:absolute; border:1px solid var(--fort); border-radius:11px; background:var(--feuille);
   box-shadow:var(--ombre); cursor:pointer; transition:opacity .12s;
 }
-:root[data-theme=sombre] .gr-bloc{background:var(--choisi)}
+:root:is([data-theme=sombre],[data-theme=anthracite]) .gr-bloc{background:var(--choisi)}
 .gr-titre {
   height:54px; display:flex; align-items:center; justify-content:center; padding:0 9px; text-align:center;
   font-size:14px; line-height:17px; font-weight:650; text-wrap:balance;

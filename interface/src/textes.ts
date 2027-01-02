@@ -878,6 +878,8 @@ const fr = {
   p_theme: 'Thème',
   auto: 'Comme le bureau',
   clair: 'Clair',
+  sepia: 'Sépia',
+  anthracite: 'Anthracite',
   sombre: 'Sombre',
   p_police: 'Police',
   po_livre: 'Polices des romans imprimés',

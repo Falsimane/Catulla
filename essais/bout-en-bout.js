@@ -350,6 +350,42 @@
       && $('dialog [data-theme=sombre]').getAttribute('aria-pressed') === 'true',
       'PRF-03 thème sombre'
     );
+    egal(
+      [...document.querySelectorAll('dialog button[data-theme]')].map(x => x.textContent),
+      ['Comme le bureau', 'Clair', 'Sépia', 'Anthracite', 'Sombre'],
+      'PRF-03 les thèmes proposés'
+    );
+    // La couleur que la fenêtre montre vraiment, pas seulement le nom du thème.
+    const vues = {};
+    for (const x of ['clair', 'sepia', 'anthracite', 'sombre']) {
+      $(`dialog [data-theme=${x}]`).click();
+      await dors(120);
+      vues[x] = [
+        getComputedStyle(document.body).color,
+        getComputedStyle(document.querySelector('.volet')).backgroundColor,
+        getComputedStyle(document.documentElement).colorScheme
+      ];
+      await invoke('essai_cliche', { nom: `${window.__sortie}/theme-${x}.png` });
+    }
+    egal([vues.sepia, vues.anthracite], [
+      ['rgb(59, 48, 37)', 'rgb(246, 238, 221)', 'light'], ['rgb(220, 211, 197)', 'rgb(42, 39, 37)', 'dark']
+    ], 'PRF-03 Sépia et Anthracite à l’écran');
+    vrai(new Set(Object.values(vues).map(String)).size === 4, 'PRF-03 quatre thèmes différents', JSON.stringify(vues));
+    for (const [l, h] of [[760, 480], [640, 420]]) {
+      await invoke('essai_taille', { l, h });
+      await dors(400);
+      const d = $('dialog').getBoundingClientRect(), mot = document.createRange();
+      // Le mot « Thème », pas sa boîte : les boutons l'ont recouvert.
+      mot.selectNodeContents($('dialog .segments').previousElementSibling);
+      const hors = [...document.querySelectorAll('dialog button[data-theme]')].map(x => [x, x.getBoundingClientRect()])
+        .filter(([, r]) => r.left < mot.getBoundingClientRect().right
+          || r.right > d.right
+          || r.width < 30).map(([x]) => x.textContent);
+      await invoke('essai_cliche', { nom: `${window.__sortie}/theme-${l}.png` });
+      vrai(!hors.length, `PRF-03 thèmes à portée, ${l} × ${h}`, String(hors));
+    }
+    await invoke('essai_taille', { l: 1280, h: 860 });
+    await dors(300);
     const ta2 = $('dialog input[name=taille]');
     ta2.value = '22';
     ta2.dispatchEvent(new Event('change'));

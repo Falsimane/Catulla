@@ -11,11 +11,13 @@ export interface Disposition {
   modes: [Regard, Regard];
   suivi: boolean
 }
+/** Du plus clair au plus sombre : l'ordre des préférences. Leurs couleurs sont en tête de style.css. */
+export const THEMES = ['clair', 'sepia', 'anthracite', 'sombre'] as const; export type Theme = (typeof THEMES)[number];
 export interface Espace extends Disposition {
   nom: string;
   /** Livré avec Catulla : son nom vient des textes de l'interface. */
   fourni?: 'ecrire' | 'construire' | 'relire';
-  theme?: 'clair' | 'sombre'
+  theme?: Theme
 }
 
 export const FOURNIS: Espace[] = [
@@ -64,7 +66,7 @@ export function valide(x: unknown): Espace | null {
     ratio: typeof e.ratio === 'number' && e.ratio >= .15 && e.ratio <= .85 ? e.ratio : .5,
     modes: [parmi(REGARDS, m[0], 'texte'), parmi(REGARDS, m[1], 'texte')],
     suivi: e.suivi === true,
-    ...(e.theme === 'clair' || e.theme === 'sombre' ? { theme: e.theme } : {})
+    ...(THEMES.includes(e.theme as Theme) ? { theme: e.theme } : {})
   };
 }
 export const espacesDe = (l: unknown[]): Espace[] => [...FOURNIS, ...l.map(valide).filter((e): e is Espace => !!e)];

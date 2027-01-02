@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { correspond, espacesDe, FOURNIS, valide } from '../src/dispositions.ts';
+import { correspond, espacesDe, FOURNIS, THEMES, valide } from '../src/dispositions.ts';
 import { fusion } from '../src/defauts.ts';
 test('NAV-09 une préférence abîmée est écartée ou réparée', () => {
   assert.deepEqual([null, 3, 'x', {}, { nom: ' ' }, { nom: 4 }].map(valide), [null, null, null, null, null, null]);
@@ -23,6 +23,9 @@ test('NAV-09 une préférence abîmée est écartée ou réparée', () => {
   assert.equal(espacesDe([null, { nom: 'A' }]).length, 4);
   assert.equal(fusion({ apparence: 3, espaces: 'non' }).espaces.length, 0);
   assert.equal(fusion({ apparence: 3, espaces: [{ nom: 'A' }] }).espaces.length, 1);
+});
+test('NAV-09 une disposition retient chacun des thèmes', () => {
+  for (const theme of THEMES) assert.equal(valide({ nom: 'A', theme })?.theme, theme);
 });
 test('NAV-09 reconnaître la disposition courante', () => {
   const [e, c] = FOURNIS;

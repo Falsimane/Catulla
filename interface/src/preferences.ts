@@ -3,6 +3,7 @@ import { invoke } from './api.ts';
 import { boite, choixPolices, h, inter } from './dom.ts';
 import { pic, type Trace } from './icones.ts';
 import { t, type Cle } from './textes.ts';
+import { THEMES } from './dispositions.ts';
 import { DEFAUT, fusion, sansRangement, type Prefs } from './defauts.ts';
 export {
   DEFAUT, type Prefs, type Division, type Onglet, type EtatProjet, type EtatVolet,
@@ -120,7 +121,7 @@ export async function dialoguePrefs(change: () => void) {
     class: 'segments',
     role: 'group',
     'aria-label': t('p_theme')
-  }, ...(['auto', 'clair', 'sombre'] as const).map(x => {
+  }, ...(['auto', ...THEMES] as const).map(x => {
     const b = h('button', { type: 'button', 'data-theme': x, onclick: () => { prefs.theme = x; maj(); } }, t(x));
     dires.push(() => b.setAttribute('aria-pressed', String(prefs.theme === x)));
     return b;

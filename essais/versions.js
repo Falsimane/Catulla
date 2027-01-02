@@ -106,7 +106,8 @@
     ligne('Le registre').click();
     await dors(200);
     bout('ve_lire').click();
-    await dors(500);
+    // L'autre volet s'ouvre, puis lit la version sur le disque : on attend son texte, pas une durée.
+    await attendre(() => /bois était neuf/.test(K.volets[1]?.surface?.textContent ?? ''));
     const v1 = K.volets[1];
     vrai(
       K.prefs.division !== 'non'
